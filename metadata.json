@@ -1,0 +1,6 @@
+{
+  "name": "CINEVERSE",
+  "description": "Premium Movie & TV Series Streaming Platform with Cinematic Dark Theme, Watchlist, and Streaming Architecture",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

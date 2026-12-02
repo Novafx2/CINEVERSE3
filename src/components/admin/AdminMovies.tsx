@@ -1,0 +1,847 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  Plus, Search, Edit3, Trash2, Check, X, Film,
+  AlertCircle, Video, Eye, ChevronDown, ExternalLink,
+  Link2, Globe, EyeOff
+} from 'lucide-react';
+import { MovieItem } from '../../types/movie';
+import { languagesList } from '../../data/mockMovies';
+import { ImageUploadField, ImageUploadState } from './ImageUploadField';
+import {
+  classifyPlaybackLink,
+  getStreamingConfig,
+  saveMovieStreamingConfig,
+  removeStreamingSource
+} from '../../services/streamingService';
+
+interface AdminMoviesProps {
+  movies: MovieItem[];
+  onSaveMovie: (movie: MovieItem) => Promise<boolean>;
+  onRemoveMovie: (id: string) => Promise<boolean>;
+  onRefreshMovies?: () => Promise<void> | void;
+  onConfigureStreaming?: (movieId: string) => void;
+  onPreviewMovie?: (movie: MovieItem) => void;
+  initialEditMovieId?: string | null;
+  onClearInitialEdit?: () => void;
+}
+
+export const AdminMovies: React.FC<AdminMoviesProps> = ({
+  movies,
+  onSaveMovie,
+  onRemoveMovie,
+  onRefreshMovies,
+  onConfigureStreaming,
+  onPreviewMovie,
+  initialEditMovieId,
+  onClearInitialEdit
+}) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
+  const [editingMovie, setEditingMovie] = useState<Partial<MovieItem> | null>(null);
+  const [teraboxLink, setTeraboxLink] = useState('');
+  const [hadExistingStreamConfig, setHadExistingStreamConfig] = useState(false);
+  const [loadingStreamLink, setLoadingStreamLink] = useState(false);
+  const [showOptionalDetails, setShowOptionalDetails] = useState(false);
+
+  const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [posterUploadState, setPosterUploadState] = useState<ImageUploadState>({ uploading: false, error: null });
+  const [backdropUploadState, setBackdropUploadState] = useState<ImageUploadState>({ uploading: false, error: null });
+  const originalPosterUrlRef = useRef<string>('');
+
+  const featureMovies = movies.filter(m => m.type === 'movie');
+
+  useEffect(() => {
+    if (initialEditMovieId) {
+      const target = movies.find(m => m.id === initialEditMovieId && m.type === 'movie');
+      if (target) {
+        void handleStartEdit(target);
+      }
+      onClearInitialEdit?.();
+    }
+  }, [initialEditMovieId, movies, onClearInitialEdit]);
+
+  const filteredMovies = featureMovies.filter(m => {
+    const matchesSearch =
+      m.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (m.genres || []).some(g => g.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (m.director || '').toLowerCase().includes(searchTerm.toLowerCase());
+
+    const matchesStatus =
+      statusFilter === 'all' ||
+      (statusFilter === 'published' && (m.status === 'published' || !m.status)) ||
+      (statusFilter === 'draft' && m.status === 'draft');
+
+    return matchesSearch && matchesStatus;
+  });
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3200);
+  };
+
+  const linkPreview = useMemo(() => {
+    if (!teraboxLink.trim()) return null;
+    return classifyPlaybackLink(teraboxLink);
+  }, [teraboxLink]);
+
+  const handleStartCreate = () => {
+    const currentYear = new Date().getFullYear();
+    originalPosterUrlRef.current = '';
+    setFormError(null);
+    setShowOptionalDetails(false);
+    setTeraboxLink('');
+    setHadExistingStreamConfig(false);
+    setEditingMovie({
+      id: `movie_${Date.now()}`,
+      title: '',
+      slug: '',
+      type: 'movie',
+      genres: ['Movies'],
+      releaseYear: currentYear,
+      releaseDate: '',
+      duration: 'Feature Film',
+      runtime: '',
+      rating: 'PG-13',
+      imdbRating: 8.0,
+      matchScore: 95,
+      popularity: 9000,
+      language: 'English',
+      synopsis: '',
+      director: '',
+      posterUrl: '',
+      backdropUrl: '',
+      trailerUrl: '',
+      streamUrl: '',
+      videoSources: [],
+      featured: false,
+      trending: false,
+      status: 'published',
+      publishingStatus: 'published',
+      cast: [],
+      reviews: []
+    });
+  };
+
+  const handleStartEdit = async (movie: MovieItem) => {
+    originalPosterUrlRef.current = movie.posterUrl || '';
+    setFormError(null);
+    setShowOptionalDetails(false);
+    setEditingMovie(JSON.parse(JSON.stringify(movie)));
+    setTeraboxLink(movie.streamUrl || '');
+    setHadExistingStreamConfig(Boolean(movie.hasStreamingSource || movie.streamUrl));
+    setLoadingStreamLink(true);
+    try {
+      const cfg = await getStreamingConfig(movie.id);
+      if (cfg?.streamUrl) {
+        setTeraboxLink(cfg.streamUrl);
+        setHadExistingStreamConfig(true);
+      } else if (cfg?.qualities?.[0]?.url) {
+        setTeraboxLink(cfg.qualities[0].url);
+        setHadExistingStreamConfig(true);
+      }
+    } finally {
+      setLoadingStreamLink(false);
+    }
+  };
+
+  const handleCloseModal = () => {
+    originalPosterUrlRef.current = '';
+    setEditingMovie(null);
+    setTeraboxLink('');
+    setFormError(null);
+    setPosterUploadState({ uploading: false, error: null });
+    setBackdropUploadState({ uploading: false, error: null });
+  };
+
+  const anyUploadInProgress = posterUploadState.uploading || backdropUploadState.uploading;
+  const anyUploadFailed = Boolean(posterUploadState.error || backdropUploadState.error);
+
+  const handleSaveForm = async (e: React.FormEvent, forceStatus?: 'published' | 'draft') => {
+    e.preventDefault();
+    if (!editingMovie || isSaving) return;
+
+    if (anyUploadInProgress) {
+      setFormError('Please wait for the poster or backdrop upload to finish before publishing.');
+      return;
+    }
+
+    if (anyUploadFailed) {
+      setFormError('Poster or backdrop upload failed. Click Retry Upload, Keep Previous Image, or Remove before saving.');
+      return;
+    }
+
+    const cleanTitle = (editingMovie.title || '').trim();
+    if (!cleanTitle) {
+      setFormError('Please enter a movie title.');
+      return;
+    }
+
+    const trimmedLink = teraboxLink.trim();
+    if (trimmedLink) {
+      const check = classifyPlaybackLink(trimmedLink);
+      if (!check.valid) {
+        setFormError(check.error || 'Please enter a valid http:// or https:// TeraBox link.');
+        return;
+      }
+    }
+
+    setFormError(null);
+    setIsSaving(true);
+    try {
+      const statusToSave = forceStatus || editingMovie.status || 'published';
+      const currentYear = new Date().getFullYear();
+
+      const nextPosterUrl = editingMovie.posterUrl || '';
+      const shouldSyncBackdrop =
+        !editingMovie.backdropUrl ||
+        editingMovie.backdropUrl === originalPosterUrlRef.current;
+      const nextBackdropUrl = shouldSyncBackdrop
+        ? nextPosterUrl
+        : (editingMovie.backdropUrl || '');
+
+      const movieToSave: MovieItem = {
+        ...(editingMovie as MovieItem),
+        title: cleanTitle,
+        slug:
+          editingMovie.slug ||
+          cleanTitle
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)/g, ''),
+        type: 'movie',
+        genres: editingMovie.genres && editingMovie.genres.length > 0 ? editingMovie.genres : ['Movies'],
+        releaseYear: editingMovie.releaseYear || currentYear,
+        duration: editingMovie.duration || 'Feature Film',
+        rating: editingMovie.rating || 'PG-13',
+        imdbRating: typeof editingMovie.imdbRating === 'number' ? editingMovie.imdbRating : 8.0,
+        matchScore: typeof editingMovie.matchScore === 'number' ? editingMovie.matchScore : 95,
+        language: editingMovie.language || 'English',
+        synopsis: editingMovie.synopsis || '',
+        posterUrl: nextPosterUrl,
+        backdropUrl: nextBackdropUrl,
+        cast: editingMovie.cast || [],
+        reviews: editingMovie.reviews || [],
+        status: statusToSave,
+        publishingStatus: statusToSave,
+        hasStreamingSource: Boolean(trimmedLink) || false,
+        streamingMode: trimmedLink
+          ? classifyPlaybackLink(trimmedLink).mode === 'terabox_share'
+            ? 'terabox_share'
+            : 'direct'
+          : undefined,
+        streamUrl: '',
+        videoSources: [],
+        updatedAt: new Date().toISOString()
+      };
+
+      await onSaveMovie(movieToSave);
+
+      if (trimmedLink) {
+        const classified = classifyPlaybackLink(trimmedLink);
+        await saveMovieStreamingConfig(movieToSave, {
+          providerName: classified.isTeraBox ? 'TeraBox' : 'Direct Stream',
+          streamUrl: trimmedLink,
+          qualities: [],
+          subtitles: [],
+          enabled: true
+        });
+        await onRefreshMovies?.();
+      } else if (hadExistingStreamConfig) {
+        await removeStreamingSource(movieToSave);
+        await onRefreshMovies?.();
+      }
+
+      setErrorMessage(null);
+      showToast(
+        statusToSave === 'published'
+          ? `"${movieToSave.title}" published to CINEVERSE!`
+          : `"${movieToSave.title}" saved as draft.`
+      );
+      handleCloseModal();
+    } catch (err: any) {
+      setFormError(`Save failed: ${err.message || 'Permission denied'}`);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleTogglePublishStatus = async (movie: MovieItem) => {
+    const nextStatus = movie.status === 'draft' ? 'published' : 'draft';
+    try {
+      await onSaveMovie({
+        ...movie,
+        status: nextStatus,
+        publishingStatus: nextStatus,
+        updatedAt: new Date().toISOString()
+      });
+      showToast(`"${movie.title}" is now ${nextStatus}.`);
+    } catch (err: any) {
+      setErrorMessage(`Update failed: ${err.message || 'Permission denied'}`);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!isDeletingId) return;
+    try {
+      const target = featureMovies.find(m => m.id === isDeletingId);
+      if (target) {
+        await removeStreamingSource(target).catch(() => {});
+      }
+      await onRemoveMovie(isDeletingId);
+      setErrorMessage(null);
+      showToast('Movie deleted successfully');
+      setIsDeletingId(null);
+    } catch (err: any) {
+      setErrorMessage(`Delete error: ${err.message || 'Permission denied'}`);
+    }
+  };
+
+  const availableLanguages = Array.from(
+    new Set([
+      ...languagesList.filter(l => l !== 'All'),
+      'English',
+      'Japanese',
+      'Spanish',
+      'French',
+      'Korean',
+      'German',
+      'Hindi',
+      'Italian'
+    ])
+  );
+
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed top-20 right-6 z-50 p-4 rounded-2xl bg-emerald-600 text-white font-bold text-xs shadow-2xl flex items-center gap-2 animate-in fade-in duration-200">
+          <Check className="w-4 h-4" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="p-4 rounded-2xl bg-red-600/10 border border-red-500/30 text-red-400 text-xs flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+          <button onClick={() => setErrorMessage(null)} className="p-1 hover:bg-white/10 rounded-lg">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Header & Primary Add Movie CTA */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
+            <Film className="w-6 h-6 text-purple-400" />
+            <span>Movies &amp; TeraBox Catalog</span>
+          </h2>
+          <p className="text-xs text-slate-400 mt-1">
+            Upload a poster, enter the movie title, paste a TeraBox sharing or stream link, and publish ({featureMovies.length} movies)
+          </p>
+        </div>
+
+        <button
+          onClick={handleStartCreate}
+          className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-purple-600/30 transition-all hover:scale-105 shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Add Movie</span>
+        </button>
+      </div>
+
+      {/* Filter & Search Bar */}
+      <div className="p-4 rounded-2xl bg-[#12121c] border border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="relative flex-1 w-full">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Search movies by title..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full bg-[#181826] border border-white/5 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500"
+          />
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-xs text-slate-400 font-semibold">Status:</span>
+          {(['all', 'published', 'draft'] as const).map(s => (
+            <button
+              key={s}
+              onClick={() => setStatusFilter(s)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold capitalize transition-colors ${
+                statusFilter === s ? 'bg-purple-600 text-white' : 'bg-white/5 text-slate-400 hover:bg-white/10'
+              }`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Movies Management Table */}
+      <div className="rounded-3xl bg-[#12121c] border border-white/10 overflow-hidden shadow-xl">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="text-slate-400 uppercase tracking-wider bg-white/5 border-b border-white/10 text-[10px]">
+              <tr>
+                <th className="px-6 py-4">Poster &amp; Movie Title</th>
+                <th className="px-4 py-4">Publish Status</th>
+                <th className="px-4 py-4">TeraBox / Streaming Link</th>
+                <th className="px-6 py-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {filteredMovies.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-6 py-14 text-center text-slate-400 text-xs">
+                    No movies found. Click <strong className="text-white">Add Movie</strong> to upload a poster and publish your first title.
+                  </td>
+                </tr>
+              ) : (
+                filteredMovies.map(movie => {
+                  const hasStream = Boolean(
+                    movie.hasStreamingSource ||
+                    movie.streamUrl ||
+                    (movie.videoSources && movie.videoSources.length > 0)
+                  );
+                  const isDraft = movie.status === 'draft';
+
+                  return (
+                    <tr key={movie.id} className="hover:bg-white/5 transition-colors">
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3.5">
+                          {movie.posterUrl ? (
+                            <img
+                              src={movie.posterUrl}
+                              alt={movie.title}
+                              className="w-11 h-16 rounded-lg object-cover shrink-0 bg-slate-900 border border-white/10"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <div className="w-11 h-16 rounded-lg bg-slate-900 border border-white/10 flex items-center justify-center shrink-0">
+                              <Film className="w-4 h-4 text-slate-500" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="font-bold text-white text-sm truncate">{movie.title}</div>
+                            <div className="text-[11px] text-slate-400 mt-0.5">
+                              {movie.releaseYear} · {(movie.genres || []).join(', ') || 'Movies'}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePublishStatus(movie)}
+                          title={isDraft ? 'Click to Publish' : 'Click to Unpublish (Draft)'}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-colors ${
+                            isDraft
+                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/30 hover:bg-amber-500/30'
+                              : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/30'
+                          }`}
+                        >
+                          {isDraft ? <EyeOff className="w-3 h-3" /> : <Globe className="w-3 h-3" />}
+                          <span className="capitalize">{movie.status || 'published'}</span>
+                        </button>
+                      </td>
+
+                      <td className="px-4 py-4">
+                        {hasStream ? (
+                          <button
+                            type="button"
+                            onClick={() => onConfigureStreaming?.(movie.id)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-mono text-[11px] transition-colors"
+                          >
+                            {movie.streamingMode === 'terabox_share' ? (
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            ) : (
+                              <Video className="w-3.5 h-3.5" />
+                            )}
+                            <span>
+                              {movie.streamingMode === 'terabox_share' ? 'TeraBox Link Set' : 'Stream Configured'}
+                            </span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onConfigureStreaming?.(movie.id)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/5 hover:bg-purple-600/20 text-slate-300 hover:text-purple-300 border border-white/10 text-[11px] font-mono transition-colors"
+                          >
+                            <Link2 className="w-3.5 h-3.5" />
+                            <span>Add TeraBox Link</span>
+                          </button>
+                        )}
+                      </td>
+
+                      <td className="px-6 py-4 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          {onPreviewMovie && (
+                            <button
+                              onClick={() => onPreviewMovie(movie)}
+                              title="Preview Public Movie Page"
+                              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                          )}
+                          {onConfigureStreaming && (
+                            <button
+                              onClick={() => onConfigureStreaming(movie.id)}
+                              title="Configure TeraBox / Streaming Link"
+                              className="p-2 rounded-xl bg-blue-600/15 hover:bg-blue-600/30 text-blue-300 transition-colors"
+                            >
+                              <Video className="w-4 h-4" />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleStartEdit(movie)}
+                            aria-label="Edit movie"
+                            title="Edit Movie"
+                            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => setIsDeletingId(movie.id)}
+                            aria-label="Delete movie"
+                            title="Delete Movie"
+                            className="p-2 rounded-xl bg-white/5 hover:bg-red-600/20 text-red-400 transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Simple Add / Edit Movie Modal */}
+      {editingMovie && (
+        <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+          <div className="relative w-full max-w-2xl bg-[#09090e] rounded-3xl border border-white/10 p-6 sm:p-8 shadow-2xl my-auto flex flex-col gap-5">
+            <div className="flex items-center justify-between pb-4 border-b border-white/10">
+              <div className="flex items-center gap-2.5">
+                <Film className="w-5 h-5 text-purple-400" />
+                <h3 className="text-xl font-bold text-white">
+                  {editingMovie.title ? `Edit "${editingMovie.title}"` : 'Add New Movie'}
+                </h3>
+              </div>
+
+              <button
+                onClick={handleCloseModal}
+                className="p-2 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {formError && (
+              <div className="p-3.5 rounded-2xl bg-red-600/15 border border-red-500/30 text-red-300 text-xs flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+                <button type="button" onClick={() => setFormError(null)}>
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={(e) => handleSaveForm(e, 'published')} className="flex flex-col gap-5 max-h-[75vh] overflow-y-auto pr-1">
+              {/* 1. Movie Title */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                  1. Movie Title <span className="text-red-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingMovie.title || ''}
+                  onChange={(e) => setEditingMovie({ ...editingMovie, title: e.target.value })}
+                  className="bg-[#12121c] border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500"
+                  placeholder="Enter movie title..."
+                />
+              </div>
+
+              {/* 2. Movie Poster Image Upload */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                  2. Movie Poster Image Upload
+                </label>
+                <ImageUploadField
+                  label="Movie Poster (JPG, PNG, WebP)"
+                  folder="posters"
+                  contentId={editingMovie.id || 'movie'}
+                  value={editingMovie.posterUrl || ''}
+                  onChange={(url) => setEditingMovie(prev => (prev ? { ...prev, posterUrl: url } : prev))}
+                  onUploadStateChange={setPosterUploadState}
+                  aspect="poster"
+                />
+              </div>
+
+              {/* 3. TeraBox Sharing / Streaming Link */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                    3. TeraBox Sharing / Streaming Link
+                  </label>
+                  {teraboxLink && (
+                    <button
+                      type="button"
+                      onClick={() => setTeraboxLink('')}
+                      className="text-[11px] text-slate-400 hover:text-red-400 transition-colors"
+                    >
+                      Clear link
+                    </button>
+                  )}
+                </div>
+
+                <input
+                  type="url"
+                  value={teraboxLink}
+                  onChange={(e) => setTeraboxLink(e.target.value)}
+                  disabled={loadingStreamLink}
+                  placeholder="https://terabox.com/s/... or direct .mp4 / .m3u8 URL"
+                  className="bg-[#12121c] border border-white/15 rounded-xl px-4 py-3 text-xs text-white font-mono placeholder-slate-500 focus:outline-none focus:border-purple-500"
+                />
+
+                {loadingStreamLink ? (
+                  <span className="text-[11px] text-slate-400 font-mono">Loading saved link...</span>
+                ) : linkPreview ? (
+                  linkPreview.valid ? (
+                    <span
+                      className={`text-[11px] font-mono ${
+                        linkPreview.mode === 'terabox_share' ? 'text-blue-300' : 'text-emerald-400'
+                      }`}
+                    >
+                      {linkPreview.mode === 'terabox_share'
+                        ? 'TeraBox share link detected — viewers will see an "Open in TeraBox" button.'
+                        : `Direct ${linkPreview.type?.toUpperCase()} video detected — plays directly in the built-in player.`}
+                    </span>
+                  ) : (
+                    <span className="text-[11px] font-mono text-red-400">{linkPreview.error}</span>
+                  )
+                ) : (
+                  <span className="text-[11px] text-slate-500">
+                    Optional at upload time. You can publish the poster now and add or replace the TeraBox link anytime.
+                  </span>
+                )}
+              </div>
+
+              {/* Optional Collapsible Metadata Fields */}
+              <div className="border border-white/10 rounded-2xl bg-[#12121c]/60 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowOptionalDetails(prev => !prev)}
+                  className="w-full px-4 py-3 flex items-center justify-between text-xs font-bold text-slate-300 hover:text-white hover:bg-white/5 transition-colors"
+                >
+                  <span>Optional Movie Details (Description, Year, Genres, Backdrop)</span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform ${showOptionalDetails ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {showOptionalDetails && (
+                  <div className="p-4 pt-2 border-t border-white/10 flex flex-col gap-4">
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-bold text-slate-400 uppercase">Description</label>
+                      <textarea
+                        rows={3}
+                        value={editingMovie.synopsis || ''}
+                        onChange={(e) => setEditingMovie({ ...editingMovie, synopsis: e.target.value })}
+                        className="bg-[#09090e] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-purple-500 resize-none"
+                        placeholder="Optional movie description..."
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[11px] font-bold text-slate-400 uppercase">Year</label>
+                        <input
+                          type="number"
+                          value={editingMovie.releaseYear || new Date().getFullYear()}
+                          onChange={(e) => setEditingMovie({ ...editingMovie, releaseYear: Number(e.target.value) })}
+                          className="bg-[#09090e] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[11px] font-bold text-slate-400 uppercase">Duration</label>
+                        <input
+                          type="text"
+                          value={editingMovie.duration || ''}
+                          placeholder="e.g. 2h 10m"
+                          onChange={(e) => setEditingMovie({ ...editingMovie, duration: e.target.value })}
+                          className="bg-[#09090e] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[11px] font-bold text-slate-400 uppercase">Rating</label>
+                        <input
+                          type="text"
+                          value={editingMovie.rating || 'PG-13'}
+                          onChange={(e) => setEditingMovie({ ...editingMovie, rating: e.target.value })}
+                          className="bg-[#09090e] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[11px] font-bold text-slate-400 uppercase">Language</label>
+                        <select
+                          value={editingMovie.language || 'English'}
+                          onChange={(e) => setEditingMovie({ ...editingMovie, language: e.target.value })}
+                          className="bg-[#09090e] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                        >
+                          {availableLanguages.map(lang => (
+                            <option key={lang} value={lang}>
+                              {lang}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[11px] font-bold text-slate-400 uppercase">Genres (comma separated)</label>
+                        <input
+                          type="text"
+                          value={(editingMovie.genres || []).join(', ')}
+                          onChange={(e) =>
+                            setEditingMovie({
+                              ...editingMovie,
+                              genres: e.target.value
+                                .split(',')
+                                .map(s => s.trim())
+                                .filter(Boolean)
+                            })
+                          }
+                          placeholder="Action, Drama, Thriller"
+                          className="bg-[#09090e] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[11px] font-bold text-slate-400 uppercase">Director</label>
+                        <input
+                          type="text"
+                          value={editingMovie.director || ''}
+                          onChange={(e) => setEditingMovie({ ...editingMovie, director: e.target.value })}
+                          placeholder="Optional director name"
+                          className="bg-[#09090e] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <ImageUploadField
+                      label="Backdrop Image (Optional 16:9)"
+                      folder="backdrops"
+                      contentId={editingMovie.id || 'movie'}
+                      value={editingMovie.backdropUrl || ''}
+                      onChange={(url) => setEditingMovie(prev => (prev ? { ...prev, backdropUrl: url } : prev))}
+                      onUploadStateChange={setBackdropUploadState}
+                      aspect="backdrop"
+                    />
+
+                    <div className="flex flex-wrap items-center gap-6 pt-1">
+                      <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={editingMovie.featured || false}
+                          onChange={(e) => setEditingMovie({ ...editingMovie, featured: e.target.checked })}
+                          className="accent-purple-600 rounded"
+                        />
+                        <span>Featured on Homepage</span>
+                      </label>
+
+                      <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={editingMovie.trending || false}
+                          onChange={(e) => setEditingMovie({ ...editingMovie, trending: e.target.checked })}
+                          className="accent-purple-600 rounded"
+                        />
+                        <span>Trending</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 4. Publish / Draft Actions */}
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/10 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleCloseModal}
+                  className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-semibold text-xs"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isSaving || anyUploadInProgress}
+                  onClick={(e) => handleSaveForm(e, 'draft')}
+                  className="px-5 py-2.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 font-bold text-xs transition-colors disabled:opacity-50"
+                >
+                  Save as Draft
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={isSaving || anyUploadInProgress}
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-bold text-xs shadow-lg shadow-purple-600/30 transition-all disabled:opacity-50"
+                >
+                  {anyUploadInProgress ? 'Waiting for Upload...' : isSaving ? 'Publishing...' : 'Publish Movie'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {isDeletingId && (
+        <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="w-full max-w-sm bg-[#09090e] rounded-3xl border border-red-500/30 p-6 flex flex-col gap-4 shadow-2xl">
+            <div className="w-12 h-12 rounded-2xl bg-red-600/20 text-red-400 flex items-center justify-center mx-auto">
+              <AlertCircle className="w-6 h-6" />
+            </div>
+            <div className="text-center">
+              <h4 className="text-lg font-bold text-white">Delete Movie?</h4>
+              <p className="text-xs text-slate-400 mt-1">
+                Are you sure you want to permanently remove this movie and its streaming link from Firestore?
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <button
+                onClick={() => setIsDeletingId(null)}
+                className="py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-semibold text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmDelete}
+                className="py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-lg shadow-red-600/30"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

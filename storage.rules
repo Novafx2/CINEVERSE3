@@ -1,0 +1,45 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'novafx22007@gmail.com' && request.auth.token.email_verified == true) ||
+        request.auth.token.admin == true
+      );
+    }
+
+    // Posters & Backdrops: public read, admin-only write up to 5 MB for JPG/JPEG/PNG/WebP
+    match /posters/{fileName} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
+      allow delete: if isAdmin();
+    }
+
+    match /backdrops/{fileName} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
+      allow delete: if isAdmin();
+    }
+
+    // Subtitle tracks (.vtt / .srt): public read, admin-only write up to 2 MB
+    match /subtitles/{fileName} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.size <= 2 * 1024 * 1024;
+      allow delete: if isAdmin();
+    }
+
+    // Deny all other paths by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

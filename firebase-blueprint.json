@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "Movie": {
+      "title": "Movie",
+      "description": "A feature film available on CINEVERSE",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "slug": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "posterUrl": { "type": "string", "maxLength": 500 },
+        "backdropUrl": { "type": "string", "maxLength": 500 },
+        "releaseDate": { "type": "string", "maxLength": 50 },
+        "releaseYear": { "type": "integer" },
+        "genres": { "type": "array" },
+        "language": { "type": "string", "maxLength": 50 },
+        "runtime": { "type": "string", "maxLength": 50 },
+        "rating": { "type": "string", "maxLength": 20 },
+        "director": { "type": "string", "maxLength": 100 },
+        "featured": { "type": "boolean" },
+        "trending": { "type": "boolean" },
+        "status": { "type": "string", "maxLength": 50 },
+        "publishingStatus": { "type": "string", "maxLength": 50 },
+        "hasStreamingSource": { "type": "boolean" },
+        "streamingMode": { "type": "string", "maxLength": 30 }
+      },
+      "required": ["id", "title", "releaseYear"]
+    },
+    "Series": {
+      "title": "Series",
+      "description": "A TV series available on CINEVERSE",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "slug": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "posterUrl": { "type": "string", "maxLength": 500 },
+        "backdropUrl": { "type": "string", "maxLength": 500 },
+        "releaseYear": { "type": "integer" },
+        "genres": { "type": "array" },
+        "language": { "type": "string", "maxLength": 50 },
+        "rating": { "type": "string", "maxLength": 20 },
+        "director": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "maxLength": 50 },
+        "publishingStatus": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "title", "releaseYear"]
+    },
+    "Season": {
+      "title": "Season",
+      "description": "A season belonging to a TV series",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "seriesId": { "type": "string", "maxLength": 128 },
+        "seasonNumber": { "type": "integer" },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["id", "seriesId", "seasonNumber", "title"]
+    },
+    "Episode": {
+      "title": "Episode",
+      "description": "An episode belonging to a TV season",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "seriesId": { "type": "string", "maxLength": 128 },
+        "seasonId": { "type": "string", "maxLength": 128 },
+        "episodeNumber": { "type": "integer" },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "thumbnailUrl": { "type": "string", "maxLength": 500 },
+        "duration": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "seriesId", "seasonId", "episodeNumber", "title"]
+    },
+    "Watchlist": {
+      "title": "Watchlist",
+      "description": "User saved movies and series",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "movieId": { "type": "string", "maxLength": 128 },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+        "required": ["id", "userId", "movieId"]
+    },
+    "StreamingConfig": {
+      "title": "StreamingConfig",
+      "description": "Private authorized streaming URLs, quality options, provider metadata, and subtitles separated from public movie metadata",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "movieId": { "type": "string", "maxLength": 128 },
+        "contentType": { "type": "string", "maxLength": 20 },
+        "providerName": { "type": "string", "maxLength": 200 },
+        "streamUrl": { "type": "string", "maxLength": 1000 },
+        "streamType": { "type": "string", "maxLength": 20 },
+        "qualities": { "type": "array" },
+        "subtitles": { "type": "array" },
+        "episodes": { "type": "object" },
+        "enabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 50 },
+        "updatedBy": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["id", "movieId", "contentType", "enabled"]
+    }
+  },
+  "firestore": {
+    "/movies/{movieId}": {
+      "schema": { "$ref": "#/entities/Movie" },
+      "description": "Movies collection"
+    },
+    "/series/{seriesId}": {
+      "schema": { "$ref": "#/entities/Series" },
+      "description": "TV Series collection"
+    },
+    "/seasons/{seasonId}": {
+      "schema": { "$ref": "#/entities/Season" },
+      "description": "Seasons collection"
+    },
+    "/episodes/{episodeId}": {
+      "schema": { "$ref": "#/entities/Episode" },
+      "description": "Episodes collection"
+    },
+    "/genres/{genreId}": {
+      "schema": { "$ref": "#/entities/Movie" },
+      "description": "Genres collection"
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Movie" },
+      "description": "Categories collection"
+    },
+    "/featuredContent/{contentId}": {
+      "schema": { "$ref": "#/entities/Movie" },
+      "description": "Featured content collection"
+    },
+    "/streamingConfigs/{contentId}": {
+      "schema": { "$ref": "#/entities/StreamingConfig" },
+      "description": "Authorized streaming URLs and subtitle configs separated from public catalog metadata"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/Watchlist" },
+      "description": "Users profile collection"
+    },
+    "/watchlists/{watchlistId}": {
+      "schema": { "$ref": "#/entities/Watchlist" },
+      "description": "Watchlist collection"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Watchlist" },
+      "description": "Admin registry collection"
+    }
+  }
+}

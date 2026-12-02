@@ -1,0 +1,88 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Role-based admin check: verified primary owner or designated admin document
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'novafx22007@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Public catalogs: published content is readable publicly; drafts/archived & writes are Admin-only
+    match /movies/{movieId} {
+      allow read: if isAdmin() || resource.data.status == 'published';
+      allow write: if isAdmin();
+    }
+
+    match /series/{seriesId} {
+      allow read: if isAdmin() || resource.data.status == 'published';
+      allow write: if isAdmin();
+    }
+
+    match /seasons/{seasonId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /episodes/{episodeId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /genres/{genreId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /featuredContent/{contentId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Separate authorized streaming configuration (no public collection listing; admin-only writes)
+    match /streamingConfigs/{contentId} {
+      allow list: if isAdmin();
+      allow get: if isAdmin() || (
+        exists(/databases/$(database)/documents/movies/$(contentId)) &&
+        get(/databases/$(database)/documents/movies/$(contentId)).data.status == 'published'
+      );
+      allow write: if isAdmin();
+    }
+
+    // Admin authorization registry
+    match /admins/{adminId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Secure user collection & subcollections
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+
+      match /watchlist/{contentId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+
+      match /watchProgress/{contentId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+    }
+  }
+}

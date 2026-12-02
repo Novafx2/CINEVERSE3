@@ -1,0 +1,135 @@
+export type ContentType = 'movie' | 'tv';
+
+export interface CastMember {
+  name: string;
+  role: string;
+  avatar: string;
+}
+
+export interface Review {
+  id: string;
+  author: string;
+  rating: number;
+  comment: string;
+  date: string;
+  avatar: string;
+}
+
+export interface Episode {
+  episodeNumber: number;
+  title: string;
+  duration: string;
+  synopsis: string;
+  thumbnail: string;
+  streamUrl?: string;
+  airDate?: string;
+}
+
+export interface Season {
+  seasonNumber: number;
+  title: string;
+  episodes: Episode[];
+  overview?: string;
+  posterPath?: string;
+}
+
+export interface MovieItem {
+  id: string;
+  title: string;
+  type: ContentType;
+  genres: string[];
+  releaseYear: number;
+  rating: string; // e.g. "PG-13", "R", "TV-MA"
+  imdbRating: number; // e.g. 8.9
+  matchScore: number; // e.g. 98
+  duration: string; // e.g. "2h 35m" or "3 Seasons"
+  synopsis: string;
+  posterUrl: string;
+  backdropUrl: string;
+  cast: CastMember[];
+  director: string;
+  reviews: Review[];
+  seasons?: Season[]; // For TV series
+  trending?: boolean;
+  featured?: boolean;
+  heroFeatured?: boolean;
+  streamUrl?: string;
+  language?: string;
+  popularity?: number;
+  slug?: string;
+  status?: 'published' | 'draft' | 'archived';
+  trailerUrl?: string;
+  videoSources?: string[];
+  releaseDate?: string;
+  runtime?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  publishingStatus?: 'published' | 'draft' | 'archived';
+  tagline?: string;
+  voteCount?: number;
+  originalLanguage?: string;
+
+  // Non-sensitive public streaming status flags (actual URLs stored separately in streamingConfigs)
+  hasStreamingSource?: boolean;
+  streamingMode?: 'direct' | 'terabox_share';
+  streamingEpisodeKeys?: string[];
+}
+
+export type StreamType = 'mp4' | 'hls' | 'terabox_share';
+
+export interface QualitySource {
+  label: string;
+  url: string;
+}
+
+export interface SubtitleTrack {
+  id: string;
+  language: string; // e.g. 'en', 'es', 'fr'
+  label: string;    // e.g. 'English (CC)'
+  format: 'vtt' | 'srt';
+  url?: string;
+  content?: string; // Inline SRT/VTT text if uploaded directly
+}
+
+export interface EpisodeStreamingConfig {
+  seasonNumber: number;
+  episodeNumber: number;
+  providerName: string;
+  streamUrl: string;
+  streamType: StreamType;
+  qualities: QualitySource[];
+  subtitles: SubtitleTrack[];
+  updatedAt?: string;
+}
+
+export interface StreamingConfig {
+  id: string; // matches MovieItem.id
+  movieId: string;
+  contentType: ContentType;
+  providerName: string;
+  streamUrl: string;
+  streamType: StreamType;
+  qualities: QualitySource[];
+  subtitles: SubtitleTrack[];
+  episodes?: Record<string, EpisodeStreamingConfig>; // key: s{seasonNumber}_e{episodeNumber}
+  enabled: boolean;
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  avatar: string;
+  role: 'admin' | 'editor' | 'member';
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ContentCategory {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+}
