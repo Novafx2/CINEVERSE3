@@ -23,16 +23,58 @@ import {
   hasDismissedWelcomeNotice,
   markWelcomeNoticeDismissed
 } from './components/WelcomeNoticeModal';
+import { PrivacyPolicyView } from './components/PrivacyPolicyView';
+
+function isPrivacyPolicyPathname(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.location.pathname.replace(/\/+$/, '') === '/privacy-policy';
+}
 
 function MainAppContent() {
-  const [currentTab, setCurrentTab] = useState<string>('home');
+  const [currentTab, setCurrentTabState] = useState<string>(() =>
+    isPrivacyPolicyPathname() ? 'privacy-policy' : 'home'
+  );
   const [selectedMovie, setSelectedMovie] = useState<MovieItem | null>(null);
   const [playingState, setPlayingState] = useState<{
     movie: MovieItem;
     seasonIdx?: number;
     episodeIdx?: number;
   } | null>(null);
-  const [isWelcomeNoticeOpen, setIsWelcomeNoticeOpen] = useState<boolean>(() => !hasDismissedWelcomeNotice());
+  const [isWelcomeNoticeOpen, setIsWelcomeNoticeOpen] = useState<boolean>(() =>
+    isPrivacyPolicyPathname() ? false : !hasDismissedWelcomeNotice()
+  );
+
+  const setCurrentTab = (nextTab: string) => {
+    setCurrentTabState(nextTab);
+    try {
+      const currentlyPrivacy = isPrivacyPolicyPathname();
+      if (nextTab === 'privacy-policy' && !currentlyPrivacy) {
+        window.history.pushState({}, '', '/privacy-policy');
+      } else if (nextTab !== 'privacy-policy' && currentlyPrivacy) {
+        window.history.pushState({}, '', '/');
+      }
+      if (nextTab === 'privacy-policy') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    } catch {
+      // Ignore history/scroll restrictions in sandboxed environments
+    }
+  };
+
+  React.useEffect(() => {
+    const handlePopState = () => {
+      setCurrentTabState(isPrivacyPolicyPathname() ? 'privacy-policy' : 'home');
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  React.useEffect(() => {
+    document.title =
+      currentTab === 'privacy-policy'
+        ? 'Privacy Policy — CINEVERSE'
+        : 'CINEVERSE — Premium Movie & TV Streaming';
+  }, [currentTab]);
 
   const handleCloseWelcomeNotice = () => {
     markWelcomeNoticeDismissed();
@@ -204,6 +246,16 @@ function MainAppContent() {
         {currentTab === 'profile' && (
           <ProfileView />
         )}
+
+        {currentTab === 'privacy-policy' && (
+          <PrivacyPolicyView
+            onBackHome={() => {
+              setCurrentTab('home');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenTeraBoxNotice={() => setIsWelcomeNoticeOpen(true)}
+          />
+        )}
       </main>
 
       {/* Modals */}
@@ -235,6 +287,7 @@ function MainAppContent() {
       <Footer
         onOpenAdmin={() => setCurrentTab('admin')}
         onOpenWelcomeNotice={() => setIsWelcomeNoticeOpen(true)}
+        onOpenPrivacyPolicy={() => setCurrentTab('privacy-policy')}
       />
     </div>
   );

@@ -5,10 +5,29 @@ import { useAuth } from '../context/AuthContext';
 interface FooterProps {
   onOpenAdmin?: () => void;
   onOpenWelcomeNotice?: () => void;
+  onOpenPrivacyPolicy?: () => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onOpenAdmin, onOpenWelcomeNotice }) => {
+export const Footer: React.FC<FooterProps> = ({
+  onOpenAdmin,
+  onOpenWelcomeNotice,
+  onOpenPrivacyPolicy
+}) => {
   const { isAdmin } = useAuth();
+
+  const handlePrivacyClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (
+      onOpenPrivacyPolicy &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.shiftKey &&
+      !e.altKey &&
+      e.button === 0
+    ) {
+      e.preventDefault();
+      onOpenPrivacyPolicy();
+    }
+  };
 
   return (
     <footer className="bg-[#030306] border-t border-white/10 mt-20 pt-16 pb-12 px-6">
@@ -67,8 +86,14 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin, onOpenWelcomeNotice
                 TeraBox Notice
               </button>
             )}
+            <a
+              href="/privacy-policy"
+              onClick={handlePrivacyClick}
+              className="text-xs text-purple-300 hover:text-white transition-colors text-left underline underline-offset-4 decoration-purple-500/40"
+            >
+              Privacy Policy
+            </a>
             <span className="text-xs text-slate-400">Terms of Service</span>
-            <span className="text-xs text-slate-400">Privacy Policy</span>
             <span className="text-xs text-slate-400">Cookie Preferences</span>
           </div>
 
@@ -88,6 +113,13 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin, onOpenWelcomeNotice
                 TeraBox Notice
               </button>
             )}
+            <a
+              href="/privacy-policy"
+              onClick={handlePrivacyClick}
+              className="text-xs text-slate-400 hover:text-purple-300 transition-colors"
+            >
+              Privacy Policy
+            </a>
             <span>English (US)</span>
             <span>Privacy & Security</span>
           </div>
