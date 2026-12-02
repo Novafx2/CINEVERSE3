@@ -24,15 +24,28 @@ import {
   markWelcomeNoticeDismissed
 } from './components/WelcomeNoticeModal';
 import { PrivacyPolicyView } from './components/PrivacyPolicyView';
+import { TermsOfServiceView } from './components/TermsOfServiceView';
 
-function isPrivacyPolicyPathname(): boolean {
-  if (typeof window === 'undefined') return false;
-  return window.location.pathname.replace(/\/+$/, '') === '/privacy-policy';
+function normalizePathname(): string {
+  if (typeof window === 'undefined') return '/';
+  return window.location.pathname.replace(/\/+$/, '') || '/';
+}
+
+function getInitialTabFromPathname(): string {
+  const p = normalizePathname();
+  if (p === '/privacy-policy') return 'privacy-policy';
+  if (p === '/terms') return 'terms';
+  return 'home';
+}
+
+function isLegalPathname(): boolean {
+  const p = normalizePathname();
+  return p === '/privacy-policy' || p === '/terms';
 }
 
 function MainAppContent() {
   const [currentTab, setCurrentTabState] = useState<string>(() =>
-    isPrivacyPolicyPathname() ? 'privacy-policy' : 'home'
+    getInitialTabFromPathname()
   );
   const [selectedMovie, setSelectedMovie] = useState<MovieItem | null>(null);
   const [playingState, setPlayingState] = useState<{
@@ -41,19 +54,21 @@ function MainAppContent() {
     episodeIdx?: number;
   } | null>(null);
   const [isWelcomeNoticeOpen, setIsWelcomeNoticeOpen] = useState<boolean>(() =>
-    isPrivacyPolicyPathname() ? false : !hasDismissedWelcomeNotice()
+    isLegalPathname() ? false : !hasDismissedWelcomeNotice()
   );
 
   const setCurrentTab = (nextTab: string) => {
     setCurrentTabState(nextTab);
     try {
-      const currentlyPrivacy = isPrivacyPolicyPathname();
-      if (nextTab === 'privacy-policy' && !currentlyPrivacy) {
+      const currentPath = normalizePathname();
+      if (nextTab === 'privacy-policy' && currentPath !== '/privacy-policy') {
         window.history.pushState({}, '', '/privacy-policy');
-      } else if (nextTab !== 'privacy-policy' && currentlyPrivacy) {
+      } else if (nextTab === 'terms' && currentPath !== '/terms') {
+        window.history.pushState({}, '', '/terms');
+      } else if (nextTab !== 'privacy-policy' && nextTab !== 'terms' && isLegalPathname()) {
         window.history.pushState({}, '', '/');
       }
-      if (nextTab === 'privacy-policy') {
+      if (nextTab === 'privacy-policy' || nextTab === 'terms') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } catch {
@@ -63,17 +78,20 @@ function MainAppContent() {
 
   React.useEffect(() => {
     const handlePopState = () => {
-      setCurrentTabState(isPrivacyPolicyPathname() ? 'privacy-policy' : 'home');
+      setCurrentTabState(getInitialTabFromPathname());
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   React.useEffect(() => {
-    document.title =
-      currentTab === 'privacy-policy'
-        ? 'Privacy Policy — CINEVERSE'
-        : 'CINEVERSE — Premium Movie & TV Streaming';
+    if (currentTab === 'privacy-policy') {
+      document.title = 'Privacy Policy — CINEVERSE';
+    } else if (currentTab === 'terms') {
+      document.title = 'Terms of Service — CINEVERSE';
+    } else {
+      document.title = 'CINEVERSE — Premium Movie & TV Streaming';
+    }
   }, [currentTab]);
 
   const handleCloseWelcomeNotice = () => {
@@ -256,6 +274,16 @@ function MainAppContent() {
             onOpenTeraBoxNotice={() => setIsWelcomeNoticeOpen(true)}
           />
         )}
+
+        {currentTab === 'terms' && (
+          <TermsOfServiceView
+            onBackHome={() => {
+              setCurrentTab('home');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenPrivacyPolicy={() => setCurrentTab('privacy-policy')}
+          />
+        )}
       </main>
 
       {/* Modals */}
@@ -288,6 +316,7 @@ function MainAppContent() {
         onOpenAdmin={() => setCurrentTab('admin')}
         onOpenWelcomeNotice={() => setIsWelcomeNoticeOpen(true)}
         onOpenPrivacyPolicy={() => setCurrentTab('privacy-policy')}
+        onOpenTerms={() => setCurrentTab('terms')}
       />
     </div>
   );

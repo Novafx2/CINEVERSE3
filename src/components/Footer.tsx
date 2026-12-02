@@ -6,12 +6,14 @@ interface FooterProps {
   onOpenAdmin?: () => void;
   onOpenWelcomeNotice?: () => void;
   onOpenPrivacyPolicy?: () => void;
+  onOpenTerms?: () => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({
   onOpenAdmin,
   onOpenWelcomeNotice,
-  onOpenPrivacyPolicy
+  onOpenPrivacyPolicy,
+  onOpenTerms
 }) => {
   const { isAdmin } = useAuth();
 
@@ -26,6 +28,20 @@ export const Footer: React.FC<FooterProps> = ({
     ) {
       e.preventDefault();
       onOpenPrivacyPolicy();
+    }
+  };
+
+  const handleTermsClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (
+      onOpenTerms &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.shiftKey &&
+      !e.altKey &&
+      e.button === 0
+    ) {
+      e.preventDefault();
+      onOpenTerms();
     }
   };
 
@@ -93,7 +109,13 @@ export const Footer: React.FC<FooterProps> = ({
             >
               Privacy Policy
             </a>
-            <span className="text-xs text-slate-400">Terms of Service</span>
+            <a
+              href="/terms"
+              onClick={handleTermsClick}
+              className="text-xs text-purple-300 hover:text-white transition-colors text-left underline underline-offset-4 decoration-purple-500/40"
+            >
+              Terms of Service
+            </a>
             <span className="text-xs text-slate-400">Cookie Preferences</span>
           </div>
 
@@ -119,6 +141,13 @@ export const Footer: React.FC<FooterProps> = ({
               className="text-xs text-slate-400 hover:text-purple-300 transition-colors"
             >
               Privacy Policy
+            </a>
+            <a
+              href="/terms"
+              onClick={handleTermsClick}
+              className="text-xs text-slate-400 hover:text-purple-300 transition-colors"
+            >
+              Terms of Service
             </a>
             <span>English (US)</span>
             <span>Privacy & Security</span>
