@@ -130,22 +130,22 @@ export const AdminUsers: React.FC = () => {
       </div>
 
       {/* Search Input */}
-      <div className="p-4 rounded-2xl bg-[#12121c] border border-white/10 flex items-center">
+      <div className="p-4 rounded-2xl bg-[#14060c] border border-red-500/20 flex items-center">
         <Search className="w-4 h-4 text-slate-400 mr-3 shrink-0" />
         <input
           type="text"
           placeholder="Search members by name or email..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full bg-transparent text-xs text-white placeholder-slate-500 focus:outline-none"
+          className="w-full bg-transparent text-xs text-white placeholder-slate-400 focus:outline-none"
         />
       </div>
 
       {/* Users Table */}
-      <div className="rounded-3xl bg-[#12121c] border border-white/10 overflow-hidden shadow-xl">
+      <div className="rounded-3xl bg-[#14060c] border border-red-500/20 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="text-slate-400 uppercase tracking-wider bg-white/5 border-b border-white/10 text-[10px]">
+            <thead className="text-slate-300 uppercase tracking-wider bg-white/5 border-b border-red-500/15 text-[10px]">
               <tr>
                 <th className="px-6 py-4">User</th>
                 <th className="px-4 py-4">Email</th>
@@ -168,7 +168,7 @@ export const AdminUsers: React.FC = () => {
                           referrerPolicy="no-referrer"
                         />
                       ) : (
-                        <div className="w-9 h-9 rounded-xl bg-purple-600/20 flex items-center justify-center text-xs font-bold text-white shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-[#dc143c]/25 flex items-center justify-center text-xs font-bold text-white shrink-0">
                           {u.name?.[0] || 'U'}
                         </div>
                       )}
@@ -181,17 +181,17 @@ export const AdminUsers: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] text-slate-500 font-mono">UID: {u.id.slice(0, 12)}...</div>
+                        <div className="text-[10px] text-slate-400 font-mono">UID: {u.id.slice(0, 12)}...</div>
                       </div>
                     </td>
-                    <td className="px-4 py-4 text-slate-300 font-mono">{u.email}</td>
+                    <td className="px-4 py-4 text-slate-200 font-mono">{u.email}</td>
                     <td className="px-4 py-4">
-                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border uppercase tracking-wider flex items-center gap-1 w-max ${u.role === 'admin' ? 'bg-purple-600/20 text-purple-300 border-purple-500/40' : u.role === 'editor' ? 'bg-blue-600/20 text-blue-300 border-blue-500/40' : 'bg-white/5 text-slate-400 border-white/10'}`}>
+                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border uppercase tracking-wider flex items-center gap-1 w-max ${u.role === 'admin' ? 'bg-[#dc143c]/20 text-pink-300 border-red-500/40' : u.role === 'editor' ? 'bg-[#ff2e88]/20 text-pink-200 border-pink-500/40' : 'bg-white/5 text-slate-300 border-white/10'}`}>
                         <Shield className="w-3 h-3" />
                         <span>{u.role || 'Member'}</span>
                       </span>
                     </td>
-                    <td className="px-4 py-4 text-slate-400 text-[11px]">
+                    <td className="px-4 py-4 text-slate-300 text-[11px]">
                       {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'Active'}
                     </td>
                     <td className="px-6 py-4 text-right">
@@ -203,7 +203,7 @@ export const AdminUsers: React.FC = () => {
                         <select
                           value={u.role || 'member'}
                           onChange={(e) => handleUpdateRole(u, e.target.value as any)}
-                          className="bg-[#181826] border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-purple-500 cursor-pointer"
+                          className="bg-[#16070d] border border-red-500/20 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#e11d48] cursor-pointer"
                         >
                           <option value="member">Member</option>
                           <option value="editor">Editor</option>

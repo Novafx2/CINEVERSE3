@@ -33,12 +33,12 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
   onOpenTeraBoxNotice
 }) => {
   return (
-    <div className="min-h-screen bg-[#050509] text-slate-100 pb-20">
-      {/* Subtle Ambient Purple Backdrop */}
-      <div className="relative overflow-hidden border-b border-white/10 bg-[#090910]">
+    <div className="min-h-screen bg-[#070204] text-slate-100 pb-20">
+      {/* Subtle Ambient Crimson/Pink Backdrop */}
+      <div className="relative overflow-hidden border-b border-red-500/15 bg-[#090205]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[42rem] h-[22rem] rounded-full bg-purple-600/15 blur-[120px]"
+          className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[42rem] h-[22rem] rounded-full bg-[#dc143c]/20 blur-[120px]"
         />
 
         <div className="relative max-w-5xl mx-auto px-4 sm:px-6 pt-10 pb-12 flex flex-col gap-6">
@@ -46,9 +46,9 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
             <button
               type="button"
               onClick={onBackHome}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-purple-600/20 text-slate-200 hover:text-white border border-white/10 hover:border-purple-500/40 text-xs sm:text-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-rose-600/20 text-slate-200 hover:text-white border border-red-500/20 hover:border-pink-400/50 text-xs sm:text-sm font-semibold transition-colors"
             >
-              <ArrowLeft className="w-4 h-4 text-purple-400" />
+              <ArrowLeft className="w-4 h-4 text-pink-400" />
               <span>Back to Catalog</span>
             </button>
 
@@ -62,8 +62,8 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           </div>
 
           <div className="flex flex-col gap-3 max-w-3xl">
-            <div className="flex items-center gap-2.5 text-xs font-semibold text-purple-300 tracking-wide">
-              <ShieldCheck className="w-4 h-4 text-purple-400 shrink-0" />
+            <div className="flex items-center gap-2.5 text-xs font-semibold text-pink-300 tracking-wide">
+              <ShieldCheck className="w-4 h-4 text-pink-400 shrink-0" />
               <span>CINEVERSE Legal &amp; Transparency</span>
             </div>
             <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight text-balance">
@@ -81,7 +81,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
       {/* Main Content Container */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Sticky Table of Contents (Desktop) / Compact Quick Nav (Mobile) */}
-        <aside className="lg:col-span-4 lg:sticky lg:top-24 rounded-2xl bg-[#10101a] border border-white/10 p-5 flex flex-col gap-3">
+        <aside className="cine-card-glass lg:col-span-4 lg:sticky lg:top-24 rounded-2xl p-5 flex flex-col gap-3">
           <h2 className="text-xs font-bold text-slate-200 uppercase tracking-wider">
             On This Page
           </h2>
@@ -90,7 +90,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
               <a
                 key={item.id}
                 href={`#${item.id}`}
-                className="px-3 py-2 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-purple-600/15 transition-colors font-medium"
+                className="px-3 py-2 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-rose-600/20 transition-colors font-medium"
               >
                 {item.label}
               </a>
@@ -98,11 +98,11 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           </nav>
 
           {onOpenTeraBoxNotice && (
-            <div className="pt-3 mt-1 border-t border-white/10">
+            <div className="pt-3 mt-1 border-t border-red-500/15">
               <button
                 type="button"
                 onClick={onOpenTeraBoxNotice}
-                className="w-full px-4 py-2.5 rounded-xl bg-purple-600/15 hover:bg-purple-600/25 text-purple-200 border border-purple-500/30 text-xs font-semibold transition-colors text-center"
+                className="w-full px-4 py-2.5 rounded-xl bg-rose-600/15 hover:bg-rose-600/25 text-pink-200 border border-red-500/30 text-xs font-semibold transition-colors text-center"
               >
                 Read TeraBox Viewing Notice
               </button>
@@ -113,31 +113,31 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
         {/* Policy Body */}
         <article className="lg:col-span-8 flex flex-col gap-6 text-sm leading-relaxed text-slate-300">
           {/* Quick Summary Strip */}
-          <section className="rounded-2xl bg-[#12121c] border border-white/10 p-6 flex flex-col gap-4">
+          <section className="cine-card-glass rounded-2xl p-6 flex flex-col gap-4">
             <h2 className="text-base sm:text-lg font-bold text-white">
               Summary of Our Actual Data Practices
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm">
-              <div className="p-4 rounded-xl bg-[#090910] border border-white/5 flex flex-col gap-1.5">
-                <span className="font-semibold text-purple-300">Browsing Without Sign-In</span>
+              <div className="p-4 rounded-xl bg-[#090205] border border-red-500/15 flex flex-col gap-1.5">
+                <span className="font-semibold text-pink-300">Browsing Without Sign-In</span>
                 <p className="text-slate-400 text-xs leading-relaxed">
                   You can browse published movies, TV series, genres, search results, and this Privacy Policy without creating an account or signing in.
                 </p>
               </div>
-              <div className="p-4 rounded-xl bg-[#090910] border border-white/5 flex flex-col gap-1.5">
-                <span className="font-semibold text-purple-300">Optional Google Sign-In</span>
+              <div className="p-4 rounded-xl bg-[#090205] border border-red-500/15 flex flex-col gap-1.5">
+                <span className="font-semibold text-pink-300">Optional Google Sign-In</span>
                 <p className="text-slate-400 text-xs leading-relaxed">
                   Signing in via Google &amp; Firebase Auth is only needed to sync your Watchlist, save playback progress, or access authorized Admin tools.
                 </p>
               </div>
-              <div className="p-4 rounded-xl bg-[#090910] border border-white/5 flex flex-col gap-1.5">
-                <span className="font-semibold text-purple-300">No Advertising Trackers</span>
+              <div className="p-4 rounded-xl bg-[#090205] border border-red-500/15 flex flex-col gap-1.5">
+                <span className="font-semibold text-pink-300">No Advertising Trackers</span>
                 <p className="text-slate-400 text-xs leading-relaxed">
                   CINEVERSE does not sell personal information, run ad networks, or set third-party marketing cookies.
                 </p>
               </div>
-              <div className="p-4 rounded-xl bg-[#090910] border border-white/5 flex flex-col gap-1.5">
-                <span className="font-semibold text-purple-300">External TeraBox Links</span>
+              <div className="p-4 rounded-xl bg-[#090205] border border-red-500/15 flex flex-col gap-1.5">
+                <span className="font-semibold text-pink-300">External TeraBox Links</span>
                 <p className="text-slate-400 text-xs leading-relaxed">
                   TeraBox and other external video hosts operate independently under their own privacy policies and terms when you leave CINEVERSE.
                 </p>
@@ -146,9 +146,9 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           </section>
 
           {/* 01. Google Sign-In & Firebase Authentication */}
-          <section id="overview" className="scroll-mt-24 rounded-2xl bg-[#10101a] border border-white/10 p-6 flex flex-col gap-3">
+          <section id="overview" className="scroll-mt-24 rounded-2xl bg-[#11050a]/90 border border-red-500/20 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <UserCheck className="w-5 h-5 text-purple-400 shrink-0" />
+              <UserCheck className="w-5 h-5 text-pink-400 shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">
                 01. Account Information, Google Sign-In &amp; Firebase Authentication
               </h2>
@@ -172,9 +172,9 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           </section>
 
           {/* 02. Cloud Firestore Data Storage */}
-          <section id="firestore" className="scroll-mt-24 rounded-2xl bg-[#10101a] border border-white/10 p-6 flex flex-col gap-3">
+          <section id="firestore" className="scroll-mt-24 rounded-2xl bg-[#11050a]/90 border border-red-500/20 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <Database className="w-5 h-5 text-purple-400 shrink-0" />
+              <Database className="w-5 h-5 text-pink-400 shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">
                 02. Cloud Firestore Data Storage
               </h2>
@@ -184,7 +184,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
             </p>
             <ul className="list-disc pl-5 space-y-1.5 text-slate-300">
               <li>
-                <strong className="text-white">User Profiles:</strong> For signed-in accounts, stores your UID, name, email, avatar URL, assigned role (<code className="text-purple-300 font-mono text-xs">member</code> or <code className="text-purple-300 font-mono text-xs">admin</code>), and last profile update timestamp.
+                <strong className="text-white">User Profiles:</strong> For signed-in accounts, stores your UID, name, email, avatar URL, assigned role (<code className="text-pink-300 font-mono text-xs">member</code> or <code className="text-pink-300 font-mono text-xs">admin</code>), and last profile update timestamp.
               </li>
               <li>
                 <strong className="text-white">Personal Watchlist:</strong> Stores the catalog IDs of movies or series you bookmark along with the date added.
@@ -199,9 +199,9 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           </section>
 
           {/* 03. Sessions, Local Storage & Cookies */}
-          <section id="cookies" className="scroll-mt-24 rounded-2xl bg-[#10101a] border border-white/10 p-6 flex flex-col gap-3">
+          <section id="cookies" className="scroll-mt-24 rounded-2xl bg-[#11050a]/90 border border-red-500/20 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <Cookie className="w-5 h-5 text-purple-400 shrink-0" />
+              <Cookie className="w-5 h-5 text-pink-400 shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">
                 03. Browser Storage, Sessions &amp; Cookies
               </h2>
@@ -214,10 +214,10 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
                 <strong className="text-white">No First-Party Advertising Cookies:</strong> CINEVERSE application code does not create tracking, analytics, or advertising cookies.
               </li>
               <li>
-                <strong className="text-white">Firebase Authentication Session Persistence:</strong> The Firebase Auth SDK stores authentication tokens in browser storage (such as IndexedDB or <code className="text-purple-300 font-mono text-xs">localStorage</code>) so you remain signed in across reloads until you click Sign Out or clear site data.
+                <strong className="text-white">Firebase Authentication Session Persistence:</strong> The Firebase Auth SDK stores authentication tokens in browser storage (such as IndexedDB or <code className="text-pink-300 font-mono text-xs">localStorage</code>) so you remain signed in across reloads until you click Sign Out or clear site data.
               </li>
               <li>
-                <strong className="text-white">Welcome Notice Preference:</strong> When you close the CINEVERSE Welcome / TeraBox notice, a single preference flag (<code className="text-purple-300 font-mono text-xs">cineverse_welcome_notice_dismissed_v1</code>) is saved in your browser&apos;s <code className="text-purple-300 font-mono text-xs">localStorage</code> so the notice does not reappear automatically on every visit.
+                <strong className="text-white">Welcome Notice Preference:</strong> When you close the CINEVERSE Welcome / TeraBox notice, a single preference flag (<code className="text-pink-300 font-mono text-xs">cineverse_welcome_notice_dismissed_v1</code>) is saved in your browser&apos;s <code className="text-pink-300 font-mono text-xs">localStorage</code> so the notice does not reappear automatically on every visit.
               </li>
               <li>
                 <strong className="text-white">Third-Party Authentication Cookies:</strong> During Google Sign-In popups, Google sets and reads cookies necessary to authenticate your Google account under Google&apos;s own Privacy Policy.
@@ -226,9 +226,9 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           </section>
 
           {/* 04. Cloudinary Poster & Backdrop Uploads */}
-          <section id="cloudinary" className="scroll-mt-24 rounded-2xl bg-[#10101a] border border-white/10 p-6 flex flex-col gap-3">
+          <section id="cloudinary" className="scroll-mt-24 rounded-2xl bg-[#11050a]/90 border border-red-500/20 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <ImageIcon className="w-5 h-5 text-purple-400 shrink-0" />
+              <ImageIcon className="w-5 h-5 text-pink-400 shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">
                 04. Cloudinary Poster &amp; Backdrop Images
               </h2>
@@ -238,7 +238,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
             </p>
             <ul className="list-disc pl-5 space-y-1.5 text-slate-300">
               <li>
-                <strong className="text-white">Public Visitors:</strong> Public users never upload files to Cloudinary. When browsing CINEVERSE, your browser loads the saved HTTPS poster URLs from Cloudinary&apos;s CDN (<code className="text-purple-300 font-mono text-xs">res.cloudinary.com</code>) with <code className="text-purple-300 font-mono text-xs">no-referrer</code> headers enabled.
+                <strong className="text-white">Public Visitors:</strong> Public users never upload files to Cloudinary. When browsing CINEVERSE, your browser loads the saved HTTPS poster URLs from Cloudinary&apos;s CDN (<code className="text-pink-300 font-mono text-xs">res.cloudinary.com</code>) with <code className="text-pink-300 font-mono text-xs">no-referrer</code> headers enabled.
               </li>
               <li>
                 <strong className="text-white">Authorized Administrators Only:</strong> Poster and backdrop uploads are restricted to verified administrators in the Admin Panel. Uploaded JPG, JPEG, PNG, or WebP files (up to 5 MB) are sent directly over HTTPS to Cloudinary via an unsigned upload preset, and no Cloudinary API secret is stored or exposed in browser code.
@@ -247,15 +247,15 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           </section>
 
           {/* 05. External Streaming Links (TeraBox) */}
-          <section id="third-party" className="scroll-mt-24 rounded-2xl bg-[#10101a] border border-white/10 p-6 flex flex-col gap-3">
+          <section id="third-party" className="scroll-mt-24 rounded-2xl bg-[#11050a]/90 border border-red-500/20 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <ExternalLink className="w-5 h-5 text-purple-400 shrink-0" />
+              <ExternalLink className="w-5 h-5 text-pink-400 shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">
                 05. External Streaming Links &amp; Third-Party Services (TeraBox)
               </h2>
             </div>
             <p>
-              Many titles on CINEVERSE point to external sharing or streaming links—most commonly <strong className="text-white">TeraBox</strong> (such as <code className="text-purple-300 font-mono text-xs">terabox.com</code> or <code className="text-purple-300 font-mono text-xs">1024terabox.com</code>)—or external video URLs configured by an administrator.
+              Many titles on CINEVERSE point to external sharing or streaming links—most commonly <strong className="text-white">TeraBox</strong> (such as <code className="text-pink-300 font-mono text-xs">terabox.com</code> or <code className="text-pink-300 font-mono text-xs">1024terabox.com</code>)—or external video URLs configured by an administrator.
             </p>
             <p>
               When you choose to watch a title hosted on TeraBox or another external site, CINEVERSE redirects or opens that third-party service outside our platform:
@@ -274,7 +274,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           </section>
 
           {/* 06. Data Usage & Sharing */}
-          <section id="usage-sharing" className="scroll-mt-24 rounded-2xl bg-[#10101a] border border-white/10 p-6 flex flex-col gap-3">
+          <section id="usage-sharing" className="scroll-mt-24 rounded-2xl bg-[#11050a]/90 border border-red-500/20 p-6 flex flex-col gap-3">
             <h2 className="text-lg sm:text-xl font-bold text-white">
               06. How We Use &amp; Share Information
             </h2>
@@ -291,9 +291,9 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           </section>
 
           {/* 07. Data Security */}
-          <section id="security" className="scroll-mt-24 rounded-2xl bg-[#10101a] border border-white/10 p-6 flex flex-col gap-3">
+          <section id="security" className="scroll-mt-24 rounded-2xl bg-[#11050a]/90 border border-red-500/20 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <Lock className="w-5 h-5 text-purple-400 shrink-0" />
+              <Lock className="w-5 h-5 text-pink-400 shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">
                 07. Data Security &amp; Access Controls
               </h2>
@@ -304,7 +304,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
                 <strong className="text-white">Encrypted Transport:</strong> All communication with Firebase Authentication, Cloud Firestore, and Cloudinary takes place over HTTPS/TLS.
               </li>
               <li>
-                <strong className="text-white">Firestore Security Rules:</strong> Our database uses a default-deny catch-all rule. Access to user profiles, Watchlist items, and playback progress is strictly limited to the signed-in owner (<code className="text-purple-300 font-mono text-xs">request.auth.uid == userId</code>) or verified administrators.
+                <strong className="text-white">Firestore Security Rules:</strong> Our database uses a default-deny catch-all rule. Access to user profiles, Watchlist items, and playback progress is strictly limited to the signed-in owner (<code className="text-pink-300 font-mono text-xs">request.auth.uid == userId</code>) or verified administrators.
               </li>
               <li>
                 <strong className="text-white">Admin Isolation:</strong> Creating, editing, or deleting catalog records, streaming URLs, and draft titles is restricted to verified administrator accounts.
@@ -316,7 +316,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           </section>
 
           {/* 08. User Privacy Rights */}
-          <section id="rights" className="scroll-mt-24 rounded-2xl bg-[#10101a] border border-white/10 p-6 flex flex-col gap-3">
+          <section id="rights" className="scroll-mt-24 rounded-2xl bg-[#11050a]/90 border border-red-500/20 p-6 flex flex-col gap-3">
             <h2 className="text-lg sm:text-xl font-bold text-white">
               08. Your Privacy Rights &amp; Controls
             </h2>
@@ -341,9 +341,9 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           </section>
 
           {/* 09. Policy Updates & Contact */}
-          <section id="contact" className="scroll-mt-24 rounded-2xl bg-[#12121c] border border-purple-500/25 p-6 flex flex-col gap-3">
+          <section id="contact" className="scroll-mt-24 cine-card-glass rounded-2xl p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <Mail className="w-5 h-5 text-purple-400 shrink-0" />
+              <Mail className="w-5 h-5 text-pink-400 shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">
                 09. Updates to This Policy &amp; Contact
               </h2>
@@ -355,7 +355,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
               If you have privacy questions, data access inquiries, or a request to remove your stored user record from Firestore, please contact the CINEVERSE administrator at{' '}
               <a
                 href="mailto:novafx22007@gmail.com"
-                className="text-purple-300 hover:text-purple-200 underline underline-offset-4 font-semibold"
+                className="text-pink-300 hover:text-pink-200 underline underline-offset-4 font-semibold"
               >
                 novafx22007@gmail.com
               </a>
@@ -365,7 +365,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
               <button
                 type="button"
                 onClick={onBackHome}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-purple-600/25 transition-all"
+                className="cine-btn-primary px-5 py-2.5 rounded-xl text-white font-bold text-xs sm:text-sm transition-all"
               >
                 Return to CINEVERSE Home
               </button>

@@ -6,6 +6,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { MovieItem } from '../types/movie';
 import { getLiveSuggestions } from '../services/searchService';
+import { getDescriptivePosterAlt, getOptimizedImageUrl } from '../utils/seoImage';
 
 interface NavbarProps {
   currentTab: string;
@@ -117,54 +118,56 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#050509]/90 backdrop-blur-md border-b border-white/10 px-6 py-4 transition-all">
+    <header className="sticky top-0 z-40 bg-[#090205]/92 backdrop-blur-xl border-b border-red-500/20 px-6 py-4 transition-all shadow-[0_10px_30px_-15px_rgba(220,20,60,0.35)]">
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-6">
         
-        {/* Zone 1: Brand Wordmark */}
-        <button
-          onClick={() => setCurrentTab('home')}
-          className="flex items-center gap-2 text-xl font-bold tracking-wider text-white whitespace-nowrap shrink-0 group focus:outline-none"
+        {/* Zone 1: Brand Wordmark with Uploaded Logo */}
+        <a
+          href="/"
+          onClick={(e) => {
+            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+              e.preventDefault();
+              setCurrentTab('home');
+            }
+          }}
+          className="flex items-center gap-2.5 text-xl font-bold tracking-wider text-white whitespace-nowrap shrink-0 group focus:outline-none"
         >
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-blue-500 flex items-center justify-center shadow-lg shadow-purple-500/20 group-hover:scale-105 transition-transform">
-            <Film className="w-5 h-5 text-white" />
-          </div>
-          <span className="bg-gradient-to-r from-white via-slate-200 to-purple-300 bg-clip-text text-transparent">
+          <img
+            src="/icon-192.png"
+            alt="Cinverse Movies logo"
+            width={36}
+            height={36}
+            decoding="async"
+            className="w-9 h-9 rounded-xl object-cover shadow-lg shadow-red-600/35 border border-pink-500/35 group-hover:scale-105 transition-transform"
+          />
+          <span className="bg-gradient-to-r from-white via-rose-100 to-pink-300 bg-clip-text text-transparent font-extrabold">
             CINEVERSE
           </span>
-        </button>
+        </a>
 
         {/* Zone 2: Navigation Links */}
-        <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-slate-300">
-          <button
-            onClick={() => setCurrentTab('home')}
-            className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${currentTab === 'home' ? 'text-white font-semibold border-b-2 border-purple-500 pb-1' : ''}`}
-          >
-            Home
-          </button>
-          <button
-            onClick={() => setCurrentTab('movies')}
-            className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${currentTab === 'movies' ? 'text-white font-semibold border-b-2 border-purple-500 pb-1' : ''}`}
-          >
-            Movies
-          </button>
-          <button
-            onClick={() => setCurrentTab('tv')}
-            className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${currentTab === 'tv' ? 'text-white font-semibold border-b-2 border-purple-500 pb-1' : ''}`}
-          >
-            TV Series
-          </button>
-          <button
-            onClick={() => setCurrentTab('trending')}
-            className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${currentTab === 'trending' ? 'text-white font-semibold border-b-2 border-purple-500 pb-1' : ''}`}
-          >
-            Trending
-          </button>
-          <button
-            onClick={() => setCurrentTab('categories')}
-            className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${currentTab === 'categories' ? 'text-white font-semibold border-b-2 border-purple-500 pb-1' : ''}`}
-          >
-            Categories
-          </button>
+        <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-7 text-sm font-medium text-white/80">
+          {[
+            { id: 'home', href: '/', label: 'Home' },
+            { id: 'movies', href: '/movies', label: 'Movies' },
+            { id: 'tv', href: '/tv-series', label: 'TV Series' },
+            { id: 'trending', href: '/trending', label: 'Trending' },
+            { id: 'categories', href: '/categories', label: 'Categories' }
+          ].map(nav => (
+            <a
+              key={nav.id}
+              href={nav.href}
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                  e.preventDefault();
+                  setCurrentTab(nav.id);
+                }
+              }}
+              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${currentTab === nav.id ? 'text-white font-semibold border-b-2 border-[#ff2e88] pb-1 shadow-[0_4px_12px_-4px_rgba(255,46,136,0.7)]' : ''}`}
+            >
+              {nav.label}
+            </a>
+          ))}
         </nav>
 
         {/* Zone 3: Search, Watchlist, User Profile Controls */}
@@ -172,7 +175,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           
           {/* Integrated Interactive Live Search Bar */}
           <div className="relative" ref={searchContainerRef}>
-            <div className={`flex items-center rounded-2xl bg-white/5 border border-white/10 transition-all ${searchExpanded ? 'w-56 sm:w-72 bg-[#12121c] border-purple-500/50 shadow-lg shadow-purple-900/20' : 'w-10 sm:w-60'}`}>
+            <div className={`flex items-center rounded-2xl bg-[#16070d]/90 border transition-all duration-200 ${searchExpanded ? 'w-56 sm:w-72 border-[#e11d48] shadow-[0_0_24px_-4px_rgba(225,29,72,0.55)]' : 'w-10 sm:w-60 border-red-500/25 focus-within:border-[#e11d48] focus-within:shadow-[0_0_24px_-4px_rgba(225,29,72,0.55)]'}`}>
               <button
                 onClick={() => {
                   setSearchExpanded(true);
@@ -211,13 +214,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Live Search Suggestions Dropdown */}
             {suggestionsOpen && suggestions.length > 0 && (
-              <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-[#09090e]/95 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                <div className="p-3 border-b border-white/5 flex items-center justify-between text-[11px] text-slate-400">
+              <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-[#11050a]/95 backdrop-blur-2xl border border-red-500/30 rounded-2xl shadow-2xl shadow-red-950/50 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                <div className="p-3 border-b border-red-500/15 flex items-center justify-between text-[11px] text-rose-200/75">
                   <span className="font-semibold uppercase tracking-wider text-[10px]">Top Results</span>
                   <span className="font-mono">{suggestions.length} matches</span>
                 </div>
 
-                <div className="flex flex-col divide-y divide-white/5">
+                <div className="flex flex-col divide-y divide-red-500/10">
                   {suggestions.map((item, idx) => (
                     <button
                       key={item.id}
@@ -226,28 +229,32 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setSuggestionsOpen(false);
                       }}
                       onMouseEnter={() => setHighlightedIndex(idx)}
-                      className={`flex items-center gap-3 p-3 text-left transition-colors ${highlightedIndex === idx ? 'bg-purple-900/30' : 'hover:bg-white/5'}`}
+                      className={`flex items-center gap-3 p-3 text-left transition-colors ${highlightedIndex === idx ? 'bg-red-900/35' : 'hover:bg-white/5'}`}
                     >
                       {item.posterUrl ? (
                         <img
-                          src={item.posterUrl}
-                          alt={item.title}
-                          className="w-10 h-14 rounded-lg object-cover shrink-0 bg-slate-900"
+                          src={getOptimizedImageUrl(item.posterUrl, 120)}
+                          alt={getDescriptivePosterAlt(item)}
+                          width={40}
+                          height={56}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-10 h-14 rounded-lg object-cover shrink-0 bg-[#18070f]"
                           referrerPolicy="no-referrer"
                         />
                       ) : (
-                        <div className="w-10 h-14 rounded-lg bg-slate-900 border border-white/10 flex items-center justify-center shrink-0">
-                          <Film className="w-4 h-4 text-purple-400/60" />
+                        <div className="w-10 h-14 rounded-lg bg-[#18070f] border border-red-500/20 flex items-center justify-center shrink-0">
+                          <Film className="w-4 h-4 text-pink-400/70" />
                         </div>
                       )}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
                           <h4 className="text-xs font-bold text-white truncate">{item.title}</h4>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-slate-300 uppercase font-mono shrink-0">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-pink-200 uppercase font-mono shrink-0">
                             {item.type === 'tv' ? 'TV' : 'Movie'}
                           </span>
                         </div>
-                        <div className="flex items-center gap-2 text-[10px] text-slate-400 mt-1">
+                        <div className="flex items-center gap-2 text-[10px] text-slate-300 mt-1">
                           <span>{item.releaseYear}</span>
                           <span aria-hidden="true">·</span>
                           <span className="flex items-center gap-0.5 text-amber-400 font-semibold">
@@ -255,7 +262,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             {item.imdbRating}
                           </span>
                           <span aria-hidden="true">·</span>
-                          <span className="truncate text-purple-300">{(item.genres || []).slice(0, 2).join(', ')}</span>
+                          <span className="truncate text-pink-300">{(item.genres || []).slice(0, 2).join(', ')}</span>
                         </div>
                       </div>
                     </button>
@@ -264,7 +271,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                 <button
                   onClick={handleSubmitSearch}
-                  className="w-full py-2.5 px-4 bg-white/5 hover:bg-purple-600/30 text-purple-300 hover:text-white text-xs font-semibold flex items-center justify-between transition-colors border-t border-white/5"
+                  className="w-full py-2.5 px-4 bg-[#1a0710] hover:bg-[#dc143c]/30 text-pink-300 hover:text-white text-xs font-semibold flex items-center justify-between transition-colors border-t border-red-500/15"
                 >
                   <span>View all results for "{debouncedQuery}"</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -277,10 +284,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => setCurrentTab('watchlist')}
             aria-label="My Watchlist"
-            className="relative p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors hidden sm:flex items-center gap-2"
+            className="relative p-2.5 rounded-xl bg-[#16070d]/90 hover:bg-red-950/60 border border-red-500/20 text-white/90 hover:text-white transition-colors hidden sm:flex items-center gap-2"
           >
             <Bookmark className="w-4 h-4" />
-            <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-purple-600 text-white">
+            <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-[#dc143c] text-white">
               {watchlist.length}
             </span>
           </button>
@@ -296,12 +303,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {user.avatar ? (
                   <img
                     src={user.avatar}
-                    alt={user.name}
+                    alt={`${user.name} profile avatar`}
+                    width={28}
+                    height={28}
+                    decoding="async"
                     className="w-7 h-7 rounded-lg object-cover"
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="w-7 h-7 rounded-lg bg-purple-600/30 flex items-center justify-center text-xs font-bold text-white">
+                  <div className="w-7 h-7 rounded-lg bg-[#dc143c]/35 flex items-center justify-center text-xs font-bold text-white">
                     {user.name?.[0] || 'U'}
                   </div>
                 )}
@@ -312,51 +322,51 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               {/* Profile Dropdown Menu */}
               {profileDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-64 bg-[#12121c] border border-white/10 rounded-2xl p-2 shadow-2xl flex flex-col gap-1 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                  <div className="px-3 py-2.5 border-b border-white/5 flex flex-col gap-0.5">
+                <div className="absolute right-0 mt-2 w-64 bg-[#12050a]/95 backdrop-blur-xl border border-red-500/25 rounded-2xl p-2 shadow-2xl flex flex-col gap-1 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                  <div className="px-3 py-2.5 border-b border-red-500/15 flex flex-col gap-0.5">
                     <span className="text-sm font-bold text-white truncate">{user.name}</span>
-                    <span className="text-xs text-slate-400 truncate">{user.email}</span>
+                    <span className="text-xs text-rose-200/70 truncate">{user.email}</span>
                   </div>
 
                   <button
                     onClick={() => { setCurrentTab('profile'); setProfileDropdownOpen(false); }}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-white/5 transition-colors text-left"
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-white/85 hover:text-white hover:bg-red-950/50 transition-colors text-left"
                   >
-                    <UserIcon className="w-4 h-4 text-purple-400" />
+                    <UserIcon className="w-4 h-4 text-pink-400" />
                     <span>My Profile</span>
                   </button>
 
                   <button
                     onClick={() => { setCurrentTab('watchlist'); setProfileDropdownOpen(false); }}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-white/5 transition-colors text-left"
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-white/85 hover:text-white hover:bg-red-950/50 transition-colors text-left"
                   >
-                    <Bookmark className="w-4 h-4 text-purple-400" />
+                    <Bookmark className="w-4 h-4 text-pink-400" />
                     <span>My Watchlist ({watchlist.length})</span>
                   </button>
 
                   <button
                     onClick={() => { setCurrentTab('home'); setProfileDropdownOpen(false); }}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-white/5 transition-colors text-left"
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-white/85 hover:text-white hover:bg-red-950/50 transition-colors text-left"
                   >
-                    <Clock className="w-4 h-4 text-purple-400" />
+                    <Clock className="w-4 h-4 text-pink-400" />
                     <span>Continue Watching</span>
                   </button>
 
                   {isAdmin && (
                     <button
                       onClick={() => { setCurrentTab('admin'); setProfileDropdownOpen(false); }}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-amber-300 bg-purple-900/30 hover:bg-purple-900/50 border border-purple-500/40 transition-colors text-left"
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-amber-300 bg-red-950/50 hover:bg-red-900/60 border border-pink-500/35 transition-colors text-left"
                     >
                       <ShieldCheck className="w-4 h-4 text-amber-400" />
                       <span>Admin CMS Dashboard</span>
                     </button>
                   )}
 
-                  <div className="h-px bg-white/5 my-1" />
+                  <div className="h-px bg-red-500/15 my-1" />
 
                   <button
                     onClick={() => { signOut(); setProfileDropdownOpen(false); }}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-red-400 hover:bg-red-500/10 transition-colors text-left"
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-rose-400 hover:bg-red-500/15 transition-colors text-left"
                   >
                     <LogOut className="w-4 h-4" />
                     <span>Sign Out</span>
@@ -367,7 +377,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           ) : (
             <button
               onClick={openAuthModal}
-              className="px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 rounded-xl shadow-lg shadow-purple-600/25 transition-all whitespace-nowrap flex items-center gap-2"
+              className="cine-btn-primary px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap flex items-center gap-2"
             >
               <LogIn className="w-4 h-4" />
               <span>Sign In</span>
@@ -377,7 +387,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Mobile menu toggle */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded-xl bg-white/5 text-slate-300 hover:text-white lg:hidden"
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className="p-2 rounded-xl bg-[#16070d] border border-red-500/20 text-white/85 hover:text-white lg:hidden"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -386,43 +397,35 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden absolute top-full left-0 right-0 bg-[#09090e]/95 backdrop-blur-xl border-b border-white/10 px-6 py-5 flex flex-col gap-4 shadow-2xl animate-in fade-in slide-in-from-top-4 duration-200">
-          <button
-            onClick={() => { setCurrentTab('home'); setMobileMenuOpen(false); }}
-            className={`text-left py-2 text-base font-medium ${currentTab === 'home' ? 'text-purple-400 font-semibold' : 'text-slate-300'}`}
-          >
-            Home
-          </button>
-          <button
-            onClick={() => { setCurrentTab('movies'); setMobileMenuOpen(false); }}
-            className={`text-left py-2 text-base font-medium ${currentTab === 'movies' ? 'text-purple-400 font-semibold' : 'text-slate-300'}`}
-          >
-            Movies
-          </button>
-          <button
-            onClick={() => { setCurrentTab('tv'); setMobileMenuOpen(false); }}
-            className={`text-left py-2 text-base font-medium ${currentTab === 'tv' ? 'text-purple-400 font-semibold' : 'text-slate-300'}`}
-          >
-            TV Series
-          </button>
-          <button
-            onClick={() => { setCurrentTab('trending'); setMobileMenuOpen(false); }}
-            className={`text-left py-2 text-base font-medium ${currentTab === 'trending' ? 'text-purple-400 font-semibold' : 'text-slate-300'}`}
-          >
-            Trending
-          </button>
-          <button
-            onClick={() => { setCurrentTab('categories'); setMobileMenuOpen(false); }}
-            className={`text-left py-2 text-base font-medium ${currentTab === 'categories' ? 'text-purple-400 font-semibold' : 'text-slate-300'}`}
-          >
-            Categories
-          </button>
+        <nav aria-label="Mobile navigation" className="lg:hidden absolute top-full left-0 right-0 bg-[#0d0308]/95 backdrop-blur-xl border-b border-red-500/25 px-6 py-5 flex flex-col gap-4 shadow-2xl animate-in fade-in slide-in-from-top-4 duration-200">
+          {[
+            { id: 'home', href: '/', label: 'Home' },
+            { id: 'movies', href: '/movies', label: 'Movies' },
+            { id: 'tv', href: '/tv-series', label: 'TV Series' },
+            { id: 'trending', href: '/trending', label: 'Trending' },
+            { id: 'categories', href: '/categories', label: 'Categories' }
+          ].map(nav => (
+            <a
+              key={nav.id}
+              href={nav.href}
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                  e.preventDefault();
+                  setCurrentTab(nav.id);
+                  setMobileMenuOpen(false);
+                }
+              }}
+              className={`text-left py-2 text-base font-medium ${currentTab === nav.id ? 'text-[#ff2e88] font-semibold' : 'text-white/85'}`}
+            >
+              {nav.label}
+            </a>
+          ))}
           <button
             onClick={() => { setCurrentTab('watchlist'); setMobileMenuOpen(false); }}
-            className={`text-left py-2 text-base font-medium flex items-center justify-between ${currentTab === 'watchlist' ? 'text-purple-400 font-semibold' : 'text-slate-300'}`}
+            className={`text-left py-2 text-base font-medium flex items-center justify-between ${currentTab === 'watchlist' ? 'text-[#ff2e88] font-semibold' : 'text-white/85'}`}
           >
             <span>Watchlist</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-purple-600 text-white">{watchlist.length}</span>
+            <span className="text-xs px-2 py-0.5 rounded-full bg-[#dc143c] text-white">{watchlist.length}</span>
           </button>
           {isAdmin && (
             <button
@@ -436,12 +439,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           {user && (
             <button
               onClick={() => { signOut(); setMobileMenuOpen(false); }}
-              className="text-left py-2 text-base font-medium text-red-400"
+              className="text-left py-2 text-base font-medium text-rose-400"
             >
               Sign Out
             </button>
           )}
-        </div>
+        </nav>
       )}
     </header>
   );

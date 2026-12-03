@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { useFirestoreData } from './hooks/useFirestoreData';
 import { MovieItem } from './types/movie';
@@ -25,144 +25,553 @@ import {
 } from './components/WelcomeNoticeModal';
 import { PrivacyPolicyView } from './components/PrivacyPolicyView';
 import { TermsOfServiceView } from './components/TermsOfServiceView';
+import { GenreCollectionView } from './components/GenreCollectionView';
+import { MovieDetailPage } from './components/MovieDetailPage';
+import { AboutView } from './components/AboutView';
+import { ContactView } from './components/ContactView';
+import {
+  COLLECTION_DEFINITIONS,
+  GENRE_SEO_PROFILES,
+  getMovieCanonicalPath,
+  getMovieSlug,
+  resolveGenreProfile,
+  slugifyText
+} from './data/seoKeywords';
+import {
+  applySeoHead,
+  buildBreadcrumbSchema,
+  buildMovieSchemas
+} from './services/seoService';
 
-function normalizePathname(): string {
-  if (typeof window === 'undefined') return '/';
-  return window.location.pathname.replace(/\/+$/, '') || '/';
+type RouteState =
+  | { kind: 'home' }
+  | { kind: 'movies' }
+  | { kind: 'tv' }
+  | { kind: 'trending' }
+  | { kind: 'categories' }
+  | { kind: 'genre'; slug: string }
+  | { kind: 'collection'; slug: string }
+  | { kind: 'movie'; slugOrId: string }
+  | { kind: 'search'; q?: string }
+  | { kind: 'watchlist' }
+  | { kind: 'profile' }
+  | { kind: 'about' }
+  | { kind: 'contact' }
+  | { kind: 'privacy-policy' }
+  | { kind: 'terms' }
+  | { kind: 'admin' }
+  | { kind: 'not-found'; path: string };
+
+function normalizePathname(rawPath?: string): string {
+  const input =
+    rawPath !== undefined
+      ? rawPath.split('?')[0].split('#')[0]
+      : typeof window !== 'undefined'
+        ? window.location.pathname
+        : '/';
+  return input.replace(/\/+$/, '') || '/';
 }
 
-function getInitialTabFromPathname(): string {
-  const p = normalizePathname();
-  if (p === '/privacy-policy') return 'privacy-policy';
-  if (p === '/terms') return 'terms';
-  return 'home';
+function parseRouteFromLocation(): RouteState {
+  const pathname = normalizePathname();
+  const search = typeof window !== 'undefined' ? window.location.search : '';
+  const params = new URLSearchParams(search);
+
+  if (pathname === '/') return { kind: 'home' };
+  if (pathname === '/movies') return { kind: 'movies' };
+  if (pathname === '/tv-series') return { kind: 'tv' };
+  if (pathname === '/trending') return { kind: 'trending' };
+  if (pathname === '/categories') return { kind: 'categories' };
+  if (pathname === '/about') return { kind: 'about' };
+  if (pathname === '/contact') return { kind: 'contact' };
+  if (pathname === '/privacy-policy') return { kind: 'privacy-policy' };
+  if (pathname === '/terms') return { kind: 'terms' };
+  if (pathname === '/watchlist') return { kind: 'watchlist' };
+  if (pathname === '/profile') return { kind: 'profile' };
+  if (pathname === '/admin') return { kind: 'admin' };
+  if (pathname === '/search') {
+    return { kind: 'search', q: params.get('q') || '' };
+  }
+
+  if (pathname.startsWith('/genre/')) {
+    const slug = decodeURIComponent(pathname.slice('/genre/'.length));
+    if (slug) return { kind: 'genre', slug: slugifyText(slug) || slug };
+  }
+
+  if (pathname.startsWith('/collections/')) {
+    const slug = decodeURIComponent(pathname.slice('/collections/'.length));
+    if (slug && COLLECTION_DEFINITIONS[slug]) {
+      return { kind: 'collection', slug };
+    }
+    return { kind: 'not-found', path: pathname };
+  }
+
+  if (pathname.startsWith('/movie/')) {
+    const slugOrId = decodeURIComponent(pathname.slice('/movie/'.length));
+    if (slugOrId) return { kind: 'movie', slugOrId };
+  }
+
+  return { kind: 'not-found', path: pathname };
 }
 
-function isLegalPathname(): boolean {
-  const p = normalizePathname();
-  return p === '/privacy-policy' || p === '/terms';
+function routeToNavTab(route: RouteState): string {
+  switch (route.kind) {
+    case 'home':
+    case 'movies':
+    case 'tv':
+    case 'trending':
+    case 'categories':
+    case 'search':
+    case 'watchlist':
+    case 'profile':
+    case 'admin':
+    case 'privacy-policy':
+    case 'terms':
+      return route.kind;
+    case 'genre':
+    case 'collection':
+      return 'categories';
+    default:
+      return '';
+  }
+}
+
+function tabToPath(tab: string): string {
+  switch (tab) {
+    case 'home':
+      return '/';
+    case 'movies':
+      return '/movies';
+    case 'tv':
+      return '/tv-series';
+    case 'trending':
+      return '/trending';
+    case 'categories':
+      return '/categories';
+    case 'search':
+      return '/search';
+    case 'watchlist':
+      return '/watchlist';
+    case 'profile':
+      return '/profile';
+    case 'privacy-policy':
+      return '/privacy-policy';
+    case 'terms':
+      return '/terms';
+    case 'admin':
+      return '/admin';
+    default:
+      return '/';
+  }
 }
 
 function MainAppContent() {
-  const [currentTab, setCurrentTabState] = useState<string>(() =>
-    getInitialTabFromPathname()
-  );
-  const [selectedMovie, setSelectedMovie] = useState<MovieItem | null>(null);
+  const [route, setRoute] = useState<RouteState>(() => parseRouteFromLocation());
+  const [modalMovie, setModalMovie] = useState<MovieItem | null>(null);
   const [playingState, setPlayingState] = useState<{
     movie: MovieItem;
     seasonIdx?: number;
     episodeIdx?: number;
   } | null>(null);
-  const [isWelcomeNoticeOpen, setIsWelcomeNoticeOpen] = useState<boolean>(() =>
-    isLegalPathname() ? false : !hasDismissedWelcomeNotice()
-  );
 
-  const setCurrentTab = (nextTab: string) => {
-    setCurrentTabState(nextTab);
-    try {
-      const currentPath = normalizePathname();
-      if (nextTab === 'privacy-policy' && currentPath !== '/privacy-policy') {
-        window.history.pushState({}, '', '/privacy-policy');
-      } else if (nextTab === 'terms' && currentPath !== '/terms') {
-        window.history.pushState({}, '', '/terms');
-      } else if (nextTab !== 'privacy-policy' && nextTab !== 'terms' && isLegalPathname()) {
-        window.history.pushState({}, '', '/');
-      }
-      if (nextTab === 'privacy-policy' || nextTab === 'terms') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-    } catch {
-      // Ignore history/scroll restrictions in sandboxed environments
-    }
-  };
+  const [isWelcomeNoticeOpen, setIsWelcomeNoticeOpen] = useState<boolean>(() => {
+    const initial = parseRouteFromLocation();
+    return initial.kind === 'home' ? !hasDismissedWelcomeNotice() : false;
+  });
 
-  React.useEffect(() => {
-    const handlePopState = () => {
-      setCurrentTabState(getInitialTabFromPathname());
-    };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
-
-  React.useEffect(() => {
-    if (currentTab === 'privacy-policy') {
-      document.title = 'Privacy Policy — CINEVERSE';
-    } else if (currentTab === 'terms') {
-      document.title = 'Terms of Service — CINEVERSE';
-    } else {
-      document.title = 'CINEVERSE — Premium Movie & TV Streaming';
-    }
-  }, [currentTab]);
-
-  const handleCloseWelcomeNotice = () => {
-    markWelcomeNoticeDismissed();
-    setIsWelcomeNoticeOpen(false);
-  };
-
-  // Search & discovery routing state
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  // Search & discovery state
+  const [searchQuery, setSearchQuery] = useState<string>(() => {
+    const initial = parseRouteFromLocation();
+    return initial.kind === 'search' ? initial.q || '' : '';
+  });
   const [searchGenre, setSearchGenre] = useState<string>('All');
   const [searchLanguage, setSearchLanguage] = useState<string>('All');
 
   const { movies, isLoading } = useFirestoreData();
   const { watchProgress } = useAuth();
 
-  const publishedMovies = movies.filter(isPublishedContent);
+  const publishedMovies = useMemo(
+    () => movies.filter(isPublishedContent),
+    [movies]
+  );
 
-  // Open ?title=<movieId> automatically if present in URL
-  React.useEffect(() => {
-    if (isLoading) return;
-    const params = new URLSearchParams(window.location.search);
-    const titleId = params.get('title');
-    if (titleId && !selectedMovie && publishedMovies.length > 0) {
-      const match = publishedMovies.find(m => m.id === titleId || m.slug === titleId);
-      if (match) {
-        setSelectedMovie(match);
-      }
-    }
-  }, [isLoading, movies]);
-
-  const handleOpenDetails = (movie: MovieItem) => {
-    setSelectedMovie(movie);
+  const navigateToPath = (rawPath: string, replace = false) => {
+    const targetPath = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
     try {
-      const url = new URL(window.location.href);
-      url.searchParams.set('title', movie.id);
-      window.history.replaceState({}, '', url.toString());
+      const currentFull = `${window.location.pathname}${window.location.search}`;
+      if (currentFull !== targetPath) {
+        if (replace) {
+          window.history.replaceState({}, '', targetPath);
+        } else {
+          window.history.pushState({}, '', targetPath);
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
-      // Ignore history restrictions in sandboxed environments
+      // Ignore history/scroll restrictions in sandboxed environments
+    }
+
+    const nextRoute = parseRouteFromLocation();
+    setRoute(nextRoute);
+    if (nextRoute.kind === 'search' && nextRoute.q !== undefined) {
+      setSearchQuery(nextRoute.q);
     }
   };
 
-  const handleCloseDetails = () => {
-    setSelectedMovie(null);
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('title');
-      window.history.replaceState({}, '', url.toString());
-    } catch {
-      // Ignore history restrictions
+  const setCurrentTab = (nextTab: string) => {
+    navigateToPath(tabToPath(nextTab));
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const next = parseRouteFromLocation();
+      setRoute(next);
+      if (next.kind === 'search' && next.q !== undefined) {
+        setSearchQuery(next.q);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Canonicalize legacy ?title=<movieId> URLs to clean /movie/<slug> pages
+  useEffect(() => {
+    if (isLoading || publishedMovies.length === 0) return;
+    const params = new URLSearchParams(window.location.search);
+    const legacyTitleId = params.get('title');
+    if (legacyTitleId) {
+      const match = publishedMovies.find(
+        m => m.id === legacyTitleId || m.slug === legacyTitleId || getMovieSlug(m) === legacyTitleId
+      );
+      if (match) {
+        navigateToPath(getMovieCanonicalPath(match), true);
+      }
     }
+  }, [isLoading, publishedMovies]);
+
+  // Resolve current movie on /movie/:slugOrId
+  const activeDetailMovie = useMemo(() => {
+    if (route.kind !== 'movie') return null;
+    const needle = route.slugOrId.toLowerCase();
+    return (
+      publishedMovies.find(
+        m =>
+          getMovieSlug(m).toLowerCase() === needle ||
+          m.id.toLowerCase() === needle ||
+          (m.slug && m.slug.toLowerCase() === needle)
+      ) || null
+    );
+  }, [route, publishedMovies]);
+
+  // If /movie/:id was opened using raw Firestore ID, canonicalize to /movie/:slug
+  useEffect(() => {
+    if (route.kind === 'movie' && activeDetailMovie) {
+      const canonical = getMovieCanonicalPath(activeDetailMovie);
+      const current = normalizePathname();
+      if (current !== canonical) {
+        try {
+          window.history.replaceState({}, '', canonical);
+        } catch {
+          // Ignore sandboxed history errors
+        }
+      }
+    }
+  }, [route, activeDetailMovie]);
+
+  // Apply complete dynamic SEO head metadata & JSON-LD structured data per route
+  useEffect(() => {
+    if (route.kind === 'home') {
+      applySeoHead({
+        title: 'CINEVERSE — Free & Authorized Movies and TV Series Discovery',
+        description:
+          'Discover free and authorized movies, public-domain classics, and TV series on CINEVERSE. Explore genres, cast credits, trailers, and verified watch links.',
+        canonicalPath: '/',
+        robots: 'index, follow',
+        keywords:
+          'free movies online, watch movies online free legally, public domain movies, free classic movies, action movies, sci-fi movies, documentary movies'
+      });
+      return;
+    }
+
+    if (route.kind === 'movies') {
+      applySeoHead({
+        title: 'Free & Authorized Movies Catalog — Browse Online | CINEVERSE',
+        description:
+          'Browse published feature films on CINEVERSE by genre, language, and release year with synopses, trailers, and direct or TeraBox watch links.',
+        canonicalPath: '/movies',
+        robots: 'index, follow',
+        keywords: 'free movies online, watch movies online free legally, movie catalog, feature films',
+        structuredData: [
+          buildBreadcrumbSchema([
+            { name: 'Home', path: '/' },
+            { name: 'Movies', path: '/movies' }
+          ])
+        ]
+      });
+      return;
+    }
+
+    if (route.kind === 'tv') {
+      applySeoHead({
+        title: 'TV Series & Episodic Catalog — Seasons & Guides | CINEVERSE',
+        description:
+          'Explore multi-season TV series on CINEVERSE with complete episode synopses, cast credits, trailers, and verified watch options.',
+        canonicalPath: '/tv-series',
+        robots: 'index, follow',
+        structuredData: [
+          buildBreadcrumbSchema([
+            { name: 'Home', path: '/' },
+            { name: 'TV Series', path: '/tv-series' }
+          ])
+        ]
+      });
+      return;
+    }
+
+    if (route.kind === 'trending') {
+      applySeoHead({
+        title: 'Trending Movies & Featured Releases — CINEVERSE',
+        description:
+          'Browse featured and trending movies and TV series currently highlighted in the CINEVERSE catalog.',
+        canonicalPath: '/trending',
+        robots: 'index, follow',
+        structuredData: [
+          buildBreadcrumbSchema([
+            { name: 'Home', path: '/' },
+            { name: 'Trending', path: '/trending' }
+          ])
+        ]
+      });
+      return;
+    }
+
+    if (route.kind === 'categories') {
+      applySeoHead({
+        title: 'Movie Genres & Categories — Action, Horror, Sci-Fi & More | CINEVERSE',
+        description:
+          'Explore curated movie and TV genres on CINEVERSE including Action, Sci-Fi, Thriller, Horror, Comedy, Romance, Adventure, and Documentary.',
+        canonicalPath: '/categories',
+        robots: 'index, follow',
+        structuredData: [
+          buildBreadcrumbSchema([
+            { name: 'Home', path: '/' },
+            { name: 'Categories', path: '/categories' }
+          ])
+        ]
+      });
+      return;
+    }
+
+    if (route.kind === 'genre') {
+      const profile = resolveGenreProfile(route.slug);
+      const isKnown = Boolean(GENRE_SEO_PROFILES[profile.slug]);
+      const hasMatches = publishedMovies.some(m =>
+        (m.genres || []).some(g => slugifyText(g) === profile.slug)
+      );
+      applySeoHead({
+        title: `${profile.name} Movies — Discover ${profile.name} Titles | CINEVERSE`,
+        description: profile.metaDescription,
+        canonicalPath: `/genre/${profile.slug}`,
+        robots: isKnown || hasMatches ? 'index, follow' : 'noindex, follow',
+        keywords: `${profile.name.toLowerCase()} movies, watch ${profile.name.toLowerCase()} films online, CINEVERSE ${profile.name.toLowerCase()}`,
+        structuredData: [
+          buildBreadcrumbSchema([
+            { name: 'Home', path: '/' },
+            { name: 'Categories', path: '/categories' },
+            { name: `${profile.name} Movies`, path: `/genre/${profile.slug}` }
+          ])
+        ]
+      });
+      return;
+    }
+
+    if (route.kind === 'collection') {
+      const col = COLLECTION_DEFINITIONS[route.slug];
+      if (col) {
+        applySeoHead({
+          title: col.seoTitle,
+          description: col.metaDescription,
+          canonicalPath: `/collections/${col.slug}`,
+          robots: 'index, follow',
+          structuredData: [
+            buildBreadcrumbSchema([
+              { name: 'Home', path: '/' },
+              { name: col.title, path: `/collections/${col.slug}` }
+            ])
+          ]
+        });
+      }
+      return;
+    }
+
+    if (route.kind === 'movie') {
+      if (activeDetailMovie) {
+        const yearPart = activeDetailMovie.releaseYear ? ` (${activeDetailMovie.releaseYear})` : '';
+        const mediaLabel = activeDetailMovie.type === 'tv' ? 'TV Series' : 'Movie';
+        const canonical = getMovieCanonicalPath(activeDetailMovie);
+        const breadcrumb = buildBreadcrumbSchema([
+          { name: 'Home', path: '/' },
+          {
+            name: activeDetailMovie.type === 'tv' ? 'TV Series' : 'Movies',
+            path: activeDetailMovie.type === 'tv' ? '/tv-series' : '/movies'
+          },
+          { name: activeDetailMovie.title, path: canonical }
+        ]);
+        applySeoHead({
+          title: `${activeDetailMovie.title}${yearPart} — ${mediaLabel} Details & Watch Links | CINEVERSE`,
+          description:
+            activeDetailMovie.synopsis?.trim() ||
+            `Explore ${activeDetailMovie.title}${yearPart} on CINEVERSE including cast credits, genres, trailers, and viewing options.`,
+          canonicalPath: canonical,
+          robots: 'index, follow',
+          ogType: activeDetailMovie.type === 'tv' ? 'video.tv_show' : 'video.movie',
+          image: activeDetailMovie.posterUrl || activeDetailMovie.backdropUrl,
+          keywords: [
+            activeDetailMovie.title,
+            ...(activeDetailMovie.genres || []),
+            activeDetailMovie.language || 'English',
+            mediaLabel
+          ].join(', '),
+          structuredData: [breadcrumb, ...buildMovieSchemas(activeDetailMovie)]
+        });
+      } else if (!isLoading) {
+        applySeoHead({
+          title: 'Title Not Found — CINEVERSE',
+          description: 'The requested movie or TV series could not be found in the CINEVERSE catalog.',
+          canonicalPath: `/movie/${route.slugOrId}`,
+          robots: 'noindex, nofollow'
+        });
+      }
+      return;
+    }
+
+    if (route.kind === 'about') {
+      applySeoHead({
+        title: 'About CINEVERSE — Free & Authorized Movie Discovery Platform',
+        description:
+          'Learn how CINEVERSE helps viewers discover free and authorized movies, classic cinema, trailers, and external watch links.',
+        canonicalPath: '/about',
+        robots: 'index, follow',
+        structuredData: [
+          buildBreadcrumbSchema([
+            { name: 'Home', path: '/' },
+            { name: 'About Us', path: '/about' }
+          ])
+        ]
+      });
+      return;
+    }
+
+    if (route.kind === 'contact') {
+      applySeoHead({
+        title: 'Contact Us — CINEVERSE Support & Inquiries',
+        description:
+          'Contact the CINEVERSE site administrator for catalog updates, external link feedback, copyright notices, or privacy inquiries.',
+        canonicalPath: '/contact',
+        robots: 'index, follow',
+        structuredData: [
+          buildBreadcrumbSchema([
+            { name: 'Home', path: '/' },
+            { name: 'Contact Us', path: '/contact' }
+          ])
+        ]
+      });
+      return;
+    }
+
+    if (route.kind === 'privacy-policy') {
+      applySeoHead({
+        title: 'Privacy Policy — CINEVERSE',
+        description:
+          'Read how CINEVERSE handles Google Sign-In, Firebase Authentication, Cloud Firestore data, Cloudinary poster assets, and third-party TeraBox links.',
+        canonicalPath: '/privacy-policy',
+        robots: 'index, follow',
+        structuredData: [
+          buildBreadcrumbSchema([
+            { name: 'Home', path: '/' },
+            { name: 'Privacy Policy', path: '/privacy-policy' }
+          ])
+        ]
+      });
+      return;
+    }
+
+    if (route.kind === 'terms') {
+      applySeoHead({
+        title: 'Terms of Service — CINEVERSE',
+        description:
+          'Review CINEVERSE Terms of Service covering catalog access, user accounts, Google Sign-In, third-party TeraBox links, and service limitations.',
+        canonicalPath: '/terms',
+        robots: 'index, follow',
+        structuredData: [
+          buildBreadcrumbSchema([
+            { name: 'Home', path: '/' },
+            { name: 'Terms of Service', path: '/terms' }
+          ])
+        ]
+      });
+      return;
+    }
+
+    if (route.kind === 'search') {
+      applySeoHead({
+        title: searchQuery
+          ? `Search: ${searchQuery} — CINEVERSE`
+          : 'Search Movies & TV Series — CINEVERSE',
+        description: 'Search movies, TV series, actors, directors, and genres across the CINEVERSE catalog.',
+        canonicalPath: '/search',
+        robots: 'noindex, follow'
+      });
+      return;
+    }
+
+    if (route.kind === 'watchlist' || route.kind === 'profile' || route.kind === 'admin') {
+      applySeoHead({
+        title: `${route.kind.charAt(0).toUpperCase() + route.kind.slice(1)} — CINEVERSE`,
+        description: 'User account and catalog management area on CINEVERSE.',
+        canonicalPath: `/${route.kind}`,
+        robots: 'noindex, nofollow'
+      });
+      return;
+    }
+
+    applySeoHead({
+      title: 'Page Not Found — CINEVERSE',
+      description: 'The requested page could not be found on CINEVERSE.',
+      canonicalPath: '/',
+      robots: 'noindex, nofollow'
+    });
+  }, [route, activeDetailMovie, isLoading, publishedMovies, searchQuery]);
+
+  const handleCloseWelcomeNotice = () => {
+    markWelcomeNoticeDismissed();
+    setIsWelcomeNoticeOpen(false);
+  };
+
+  const handleOpenMoviePage = (movie: MovieItem) => {
+    setModalMovie(null);
+    navigateToPath(getMovieCanonicalPath(movie));
   };
 
   const handleStartPlay = (movie: MovieItem, seasonIdx = 0, episodeIdx = 0) => {
     setPlayingState({ movie, seasonIdx, episodeIdx });
   };
 
-  // If in Admin Dashboard view, render full-screen Admin CMS
-  if (currentTab === 'admin') {
-    return <AdminDashboard onExitAdmin={() => setCurrentTab('home')} />;
+  if (route.kind === 'admin') {
+    return <AdminDashboard onExitAdmin={() => navigateToPath('/')} />;
   }
 
-  const heroMovie = publishedMovies.find(m => m.heroFeatured) ||
-                    publishedMovies[0] ||
-                    movies[0];
+  const heroMovie =
+    publishedMovies.find(m => m.heroFeatured) ||
+    publishedMovies[0] ||
+    movies[0];
 
   const continueWatchingMovies = publishedMovies.filter(m => watchProgress[m.id]);
   const trendingMovies = publishedMovies.filter(m => m.trending);
+  const currentTab = routeToNavTab(route);
 
   return (
-    <div className="min-h-screen bg-[#050509] text-slate-100 flex flex-col selection:bg-purple-600 selection:text-white">
-      {/* Top Navbar with live multi-field search and instant suggestions */}
+    <div className="min-h-screen bg-transparent text-white flex flex-col selection:bg-[#dc143c] selection:text-white">
       <Navbar
         currentTab={currentTab}
         setCurrentTab={setCurrentTab}
@@ -170,127 +579,226 @@ function MainAppContent() {
           setSearchQuery('');
           setSearchGenre('All');
           setSearchLanguage('All');
-          setCurrentTab('search');
+          navigateToPath('/search');
         }}
         movies={movies}
-        onSelectMovie={handleOpenDetails}
+        onSelectMovie={handleOpenMoviePage}
         onSearchSubmit={(q) => {
           setSearchQuery(q);
           setSearchGenre('All');
           setSearchLanguage('All');
-          setCurrentTab('search');
+          navigateToPath(q.trim() ? `/search?q=${encodeURIComponent(q.trim())}` : '/search');
         }}
       />
 
-      {/* Main Content Router */}
       <main className="flex-1">
-        {currentTab === 'home' && (
+        {route.kind === 'home' && (
           <div className="flex flex-col gap-2 pb-12">
             <HeroBanner
               movie={heroMovie}
               onPlay={(m) => handleStartPlay(m)}
-              onDetails={handleOpenDetails}
+              onDetails={handleOpenMoviePage}
             />
 
             <div className="-mt-16">
               <DiscoverySections
                 movies={movies}
                 continueWatchingMovies={continueWatchingMovies}
-                onSelect={handleOpenDetails}
+                onSelect={handleOpenMoviePage}
                 onPlay={(m) => handleStartPlay(m)}
                 onFilterByGenre={(genre) => {
-                  setSearchGenre(genre);
-                  setSearchLanguage('All');
-                  setSearchQuery('');
-                  setCurrentTab('search');
+                  navigateToPath(`/genre/${slugifyText(genre)}`);
                 }}
                 onFilterByLanguage={(lang) => {
                   setSearchLanguage(lang);
                   setSearchGenre('All');
                   setSearchQuery('');
-                  setCurrentTab('search');
+                  navigateToPath('/search');
                 }}
+                onNavigatePath={(path) => navigateToPath(path)}
               />
             </div>
           </div>
         )}
 
-        {currentTab === 'movies' && (
-          <MoviesView movies={movies} onSelect={handleOpenDetails} onPlay={(m) => handleStartPlay(m)} />
+        {route.kind === 'movies' && (
+          <MoviesView
+            movies={movies}
+            onSelect={handleOpenMoviePage}
+            onPlay={(m) => handleStartPlay(m)}
+          />
         )}
 
-        {currentTab === 'tv' && (
-          <TvSeriesView movies={movies} onSelect={handleOpenDetails} onPlay={(m) => handleStartPlay(m)} />
+        {route.kind === 'tv' && (
+          <TvSeriesView
+            movies={movies}
+            onSelect={handleOpenMoviePage}
+            onPlay={(m) => handleStartPlay(m)}
+          />
         )}
 
-        {currentTab === 'trending' && (
+        {route.kind === 'trending' && (
           <div className="max-w-7xl mx-auto px-6 py-12 flex flex-col gap-8">
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-3">
-                <div className="w-1.5 h-7 rounded-full bg-gradient-to-b from-purple-500 to-blue-500" />
-                <h1 className="text-3xl font-extrabold text-white tracking-tight">Trending Worldwide</h1>
+                <div className="w-1.5 h-7 rounded-full bg-gradient-to-b from-[#dc143c] to-[#ff2e88]" />
+                <h1 className="text-3xl font-extrabold text-white tracking-tight">
+                  Trending Worldwide
+                </h1>
               </div>
-              <p className="text-sm text-slate-400">Most streamed content across all global territories</p>
+              <p className="text-sm text-slate-300">
+                Most popular featured movies and TV series across CINEVERSE
+              </p>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
               {trendingMovies.map(movie => (
                 <div key={movie.id}>
-                  <MovieCard movie={movie} onSelect={handleOpenDetails} onPlay={(m) => handleStartPlay(m)} />
+                  <MovieCard
+                    movie={movie}
+                    onSelect={handleOpenMoviePage}
+                    onPlay={(m) => handleStartPlay(m)}
+                  />
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        {currentTab === 'categories' && (
-          <CategoriesView movies={movies} onSelect={handleOpenDetails} onPlay={(m) => handleStartPlay(m)} />
+        {route.kind === 'categories' && (
+          <CategoriesView
+            movies={movies}
+            onSelect={handleOpenMoviePage}
+            onPlay={(m) => handleStartPlay(m)}
+            onNavigatePath={(path) => navigateToPath(path)}
+          />
         )}
 
-        {currentTab === 'search' && (
+        {route.kind === 'genre' && (
+          <GenreCollectionView
+            mode="genre"
+            slug={route.slug}
+            movies={movies}
+            onSelectMovie={handleOpenMoviePage}
+            onPlayMovie={(m) => handleStartPlay(m)}
+            onNavigatePath={(path) => navigateToPath(path)}
+          />
+        )}
+
+        {route.kind === 'collection' && (
+          <GenreCollectionView
+            mode="collection"
+            slug={route.slug}
+            movies={movies}
+            onSelectMovie={handleOpenMoviePage}
+            onPlayMovie={(m) => handleStartPlay(m)}
+            onNavigatePath={(path) => navigateToPath(path)}
+          />
+        )}
+
+        {route.kind === 'movie' && (
+          isLoading && !activeDetailMovie ? (
+            <div className="max-w-5xl mx-auto px-6 py-24 text-center text-sm text-slate-400">
+              Loading title details...
+            </div>
+          ) : (
+            <MovieDetailPage
+              movie={activeDetailMovie}
+              allMovies={movies}
+              onSelectMovie={handleOpenMoviePage}
+              onPlay={(m, sIdx, eIdx) => handleStartPlay(m, sIdx, eIdx)}
+              onNavigatePath={(path) => navigateToPath(path)}
+            />
+          )
+        )}
+
+        {route.kind === 'search' && (
           <SearchView
             movies={movies}
             initialQuery={searchQuery}
             initialGenre={searchGenre}
             initialLanguage={searchLanguage}
-            onSelect={handleOpenDetails}
+            onSelect={handleOpenMoviePage}
             onPlay={(m) => handleStartPlay(m)}
           />
         )}
 
-        {currentTab === 'watchlist' && (
-          <WatchlistView movies={movies} onSelect={handleOpenDetails} onPlay={(m) => handleStartPlay(m)} />
+        {route.kind === 'watchlist' && (
+          <WatchlistView
+            movies={movies}
+            onSelect={handleOpenMoviePage}
+            onPlay={(m) => handleStartPlay(m)}
+          />
         )}
 
-        {currentTab === 'profile' && (
-          <ProfileView />
+        {route.kind === 'profile' && <ProfileView />}
+
+        {route.kind === 'about' && (
+          <AboutView
+            onBackHome={() => navigateToPath('/')}
+            onNavigatePath={(path) => navigateToPath(path)}
+          />
         )}
 
-        {currentTab === 'privacy-policy' && (
+        {route.kind === 'contact' && (
+          <ContactView
+            onBackHome={() => navigateToPath('/')}
+            onNavigatePath={(path) => navigateToPath(path)}
+          />
+        )}
+
+        {route.kind === 'privacy-policy' && (
           <PrivacyPolicyView
-            onBackHome={() => {
-              setCurrentTab('home');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onBackHome={() => navigateToPath('/')}
             onOpenTeraBoxNotice={() => setIsWelcomeNoticeOpen(true)}
           />
         )}
 
-        {currentTab === 'terms' && (
+        {route.kind === 'terms' && (
           <TermsOfServiceView
-            onBackHome={() => {
-              setCurrentTab('home');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onOpenPrivacyPolicy={() => setCurrentTab('privacy-policy')}
+            onBackHome={() => navigateToPath('/')}
+            onOpenPrivacyPolicy={() => navigateToPath('/privacy-policy')}
           />
+        )}
+
+        {route.kind === 'not-found' && (
+          <div className="max-w-3xl mx-auto px-6 py-24 text-center flex flex-col items-center gap-5">
+            <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
+              Page Not Found (404)
+            </h1>
+            <p className="text-sm text-slate-300 max-w-md leading-relaxed">
+              The page <span className="font-mono text-pink-300">{route.path}</span> does not exist on CINEVERSE. Explore our movies, TV series, and genre hubs below.
+            </p>
+            <div className="flex items-center gap-3 flex-wrap justify-center pt-2">
+              <a
+                href="/"
+                onClick={(e) => { e.preventDefault(); navigateToPath('/'); }}
+                className="cine-btn-primary px-5 py-2.5 rounded-xl text-xs font-bold"
+              >
+                Back to Home
+              </a>
+              <a
+                href="/movies"
+                onClick={(e) => { e.preventDefault(); navigateToPath('/movies'); }}
+                className="px-5 py-2.5 rounded-xl bg-[#15060c] hover:bg-red-950/60 text-white text-xs font-semibold border border-red-500/25 hover:border-pink-500/50 transition-colors"
+              >
+                Browse Movies
+              </a>
+              <a
+                href="/categories"
+                onClick={(e) => { e.preventDefault(); navigateToPath('/categories'); }}
+                className="px-5 py-2.5 rounded-xl bg-[#15060c] hover:bg-red-950/60 text-white text-xs font-semibold border border-red-500/25 hover:border-pink-500/50 transition-colors"
+              >
+                Browse Genres
+              </a>
+            </div>
+          </div>
         )}
       </main>
 
-      {/* Modals */}
-      {selectedMovie && (
+      {modalMovie && (
         <MovieDetailsModal
-          movie={selectedMovie}
-          onClose={handleCloseDetails}
+          movie={modalMovie}
+          onClose={() => setModalMovie(null)}
           onPlay={(m, sIdx, eIdx) => handleStartPlay(m, sIdx, eIdx)}
         />
       )}
@@ -311,12 +819,12 @@ function MainAppContent() {
         onClose={handleCloseWelcomeNotice}
       />
 
-      {/* Footer */}
       <Footer
-        onOpenAdmin={() => setCurrentTab('admin')}
+        onOpenAdmin={() => navigateToPath('/admin')}
         onOpenWelcomeNotice={() => setIsWelcomeNoticeOpen(true)}
-        onOpenPrivacyPolicy={() => setCurrentTab('privacy-policy')}
-        onOpenTerms={() => setCurrentTab('terms')}
+        onOpenPrivacyPolicy={() => navigateToPath('/privacy-policy')}
+        onOpenTerms={() => navigateToPath('/terms')}
+        onNavigatePath={(path) => navigateToPath(path)}
       />
     </div>
   );

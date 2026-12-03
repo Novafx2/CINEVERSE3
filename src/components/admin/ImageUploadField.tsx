@@ -175,17 +175,17 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
     : 'w-44 h-24 rounded-xl';
 
   return (
-    <div className="flex flex-col gap-2 p-3.5 rounded-2xl bg-[#12121c] border border-white/10">
+    <div className="flex flex-col gap-2 p-3.5 rounded-2xl bg-[#14060c] border border-red-500/20">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-          <ImageIcon className="w-3.5 h-3.5 text-purple-400" />
+        <span className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+          <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
           <span>{label}</span>
         </span>
         <button
           type="button"
           disabled={uploading}
           onClick={() => setShowUrlInput(!showUrlInput)}
-          className="text-[10px] text-slate-400 hover:text-purple-300 flex items-center gap-1 font-mono disabled:opacity-50"
+          className="text-[10px] text-slate-300 hover:text-pink-300 flex items-center gap-1 font-mono disabled:opacity-50"
         >
           <Link2 className="w-3 h-3" />
           <span>{showUrlInput ? 'Hide URL' : 'Paste URL (Optional)'}</span>
@@ -202,8 +202,8 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
         onDrop={handleDrop}
         className={`relative rounded-xl border-2 border-dashed p-3 transition-colors flex flex-col sm:flex-row items-center gap-4 ${
           isDragging && !uploading
-            ? 'border-purple-500 bg-purple-600/10'
-            : 'border-white/10 bg-[#09090e]/60 hover:border-purple-500/40'
+            ? 'border-[#ff2e88] bg-[#dc143c]/15'
+            : 'border-red-500/25 bg-[#090205]/75 hover:border-[#ff2e88]/50'
         }`}
       >
         {displayPreviewUrl ? (
@@ -221,26 +221,26 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
             )}
           </div>
         ) : (
-          <div className={`${previewClass} bg-white/5 border border-white/10 flex flex-col items-center justify-center text-slate-500 shrink-0`}>
-            <UploadCloud className="w-6 h-6 mb-1 text-purple-400/70" />
+          <div className={`${previewClass} bg-white/5 border border-white/10 flex flex-col items-center justify-center text-slate-400 shrink-0`}>
+            <UploadCloud className="w-6 h-6 mb-1 text-pink-400/75" />
             <span className="text-[10px] font-mono">No Image</span>
           </div>
         )}
 
         <div className="flex-1 flex flex-col gap-2 text-center sm:text-left min-w-0">
-          <div className="text-[11px] text-slate-300 font-medium">
+          <div className="text-[11px] text-slate-200 font-medium">
             Drag & drop or choose a JPG, JPEG, PNG, or WebP file (max 5 MB)
           </div>
 
           {uploading ? (
             <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between text-[10px] font-mono text-purple-300">
+              <div className="flex items-center justify-between text-[10px] font-mono text-pink-300">
                 <span>Uploading to Cloudinary...</span>
                 <span className="tabular-nums">{progress}%</span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-purple-500 to-blue-500 transition-all duration-200"
+                  className="h-full bg-gradient-to-r from-[#dc143c] to-[#ff2e88] transition-all duration-200"
                   style={{ width: `${progress}%` }}
                 />
               </div>
@@ -283,7 +283,7 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
                 type="button"
                 disabled={uploading}
                 onClick={() => fileInputRef.current?.click()}
-                className="px-3 py-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 text-[11px] font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                className="px-3 py-1.5 rounded-lg bg-[#dc143c]/20 hover:bg-[#dc143c]/35 text-pink-200 border border-red-500/35 text-[11px] font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
               >
                 {displayPreviewUrl ? <RefreshCw className="w-3 h-3" /> : <UploadCloud className="w-3 h-3" />}
                 <span>{displayPreviewUrl ? 'Replace Image' : 'Upload Image'}</span>
@@ -362,7 +362,7 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
             onChange(e.target.value);
           }}
           placeholder="https://res.cloudinary.com/..."
-          className="bg-[#09090e] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono text-[11px] focus:outline-none focus:border-purple-500"
+          className="bg-[#090205] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white font-mono text-[11px] focus:outline-none focus:border-[#e11d48]"
         />
       )}
     </div>

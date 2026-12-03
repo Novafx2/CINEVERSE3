@@ -428,23 +428,23 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
-            <Video className="w-6 h-6 text-purple-400" />
+            <Video className="w-6 h-6 text-pink-400" />
             <span>TeraBox &amp; Streaming Configuration</span>
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-300 mt-1">
             Attach or update TeraBox sharing links, direct MP4/HLS streams, resolution variants, and subtitles for any movie or episode.
           </p>
         </div>
 
-        <div className="px-3.5 py-2 rounded-xl bg-purple-600/10 border border-purple-500/30 text-purple-300 text-[11px] font-mono flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-purple-400 shrink-0" />
+        <div className="px-3.5 py-2 rounded-xl bg-[#dc143c]/15 border border-red-500/30 text-pink-300 text-[11px] font-mono flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-pink-400 shrink-0" />
           <span>Stored in streamingConfigs</span>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Panel: Content Picker */}
-        <div className="p-5 rounded-3xl bg-[#12121c] border border-white/10 flex flex-col gap-4 max-h-[78vh]">
+        <div className="p-5 rounded-3xl bg-[#14060c] border border-red-500/20 flex flex-col gap-4 max-h-[78vh]">
           <div className="relative">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
@@ -452,7 +452,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search movies or series..."
-              className="w-full bg-[#181826] border border-white/10 rounded-xl pl-10 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500"
+              className="w-full bg-[#16070d] border border-red-500/20 rounded-xl pl-10 pr-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#e11d48]"
             />
           </div>
 
@@ -462,7 +462,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                 key={t}
                 onClick={() => setTypeFilter(t)}
                 className={`flex-1 py-1.5 rounded-xl text-xs font-semibold capitalize transition-colors ${
-                  typeFilter === t ? 'bg-purple-600 text-white' : 'bg-white/5 text-slate-400 hover:bg-white/10'
+                  typeFilter === t ? 'bg-gradient-to-r from-[#dc143c] to-[#ff2e88] text-white shadow-md shadow-red-600/25' : 'bg-white/5 text-slate-300 hover:bg-white/10'
                 }`}
               >
                 {t === 'tv' ? 'TV Series' : t === 'movie' ? 'Movies' : 'All'}
@@ -486,8 +486,8 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                   onClick={() => setSelectedId(item.id)}
                   className={`w-full text-left p-3 rounded-2xl border transition-all flex items-center gap-3 ${
                     isSelected
-                      ? 'bg-purple-900/30 border-purple-500 shadow-lg'
-                      : 'bg-white/5 border-white/5 hover:border-white/20'
+                      ? 'bg-[#dc143c]/20 border-[#ff2e88] shadow-lg shadow-red-600/15'
+                      : 'bg-white/5 border-white/5 hover:border-red-500/35'
                   }`}
                 >
                   {item.posterUrl ? (
@@ -506,8 +506,8 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-bold text-white truncate">{item.title}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
-                      {item.type === 'tv' ? <Tv className="w-3 h-3 text-blue-400" /> : <Film className="w-3 h-3 text-purple-400" />}
+                    <div className="flex items-center gap-1.5 text-[10px] text-slate-300 mt-0.5">
+                      {item.type === 'tv' ? <Tv className="w-3 h-3 text-rose-400" /> : <Film className="w-3 h-3 text-pink-400" />}
                       <span>{item.releaseYear}</span>
                       <span>·</span>
                       <span className={item.status === 'draft' ? 'text-amber-400' : 'text-emerald-400'}>
@@ -518,7 +518,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                       <span className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-mono font-bold ${
                         configured
                           ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                          : 'bg-slate-800 text-slate-400 border border-white/10'
+                          : 'bg-black/40 text-slate-300 border border-white/10'
                       }`}>
                         {configured ? 'Stream Configured' : 'Not Configured'}
                       </span>
@@ -531,19 +531,19 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
         </div>
 
         {/* Right Panel: Streaming Form */}
-        <div className="lg:col-span-2 p-6 rounded-3xl bg-[#12121c] border border-white/10 flex flex-col gap-6">
+        <div className="lg:col-span-2 p-6 rounded-3xl bg-[#14060c] border border-red-500/20 flex flex-col gap-6">
           {!selectedMovie ? (
             <div className="py-28 flex flex-col items-center justify-center text-center gap-3">
-              <Video className="w-12 h-12 text-slate-600" />
+              <Video className="w-12 h-12 text-pink-400/50" />
               <h3 className="text-base font-bold text-white">Select a Movie or TV Series</h3>
-              <p className="text-xs text-slate-400 max-w-md">
+              <p className="text-xs text-slate-300 max-w-md">
                 Choose any title on the left to attach or update a TeraBox sharing link, direct MP4/HLS streaming URL, resolution options, and subtitles.
               </p>
             </div>
           ) : (
             <form onSubmit={handleSaveConfig} className="flex flex-col gap-6">
               {/* Target Title Banner */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-red-500/15">
                 <div className="flex items-center gap-4 min-w-0">
                   {selectedMovie.posterUrl ? (
                     <img
@@ -596,9 +596,9 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
 
               {/* TV Series Episode Selector */}
               {selectedMovie.type === 'tv' && (
-                <div className="p-4 rounded-2xl bg-[#09090e] border border-white/10 flex flex-col gap-3">
+                <div className="p-4 rounded-2xl bg-[#090205] border border-red-500/20 flex flex-col gap-3">
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                    <span className="text-xs font-bold text-slate-200 uppercase tracking-wider">
                       Select Season & Episode
                     </span>
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -609,8 +609,8 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                           onClick={() => { setSelectedSeasonIdx(sIdx); setSelectedEpisodeIdx(0); }}
                           className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
                             selectedSeasonIdx === sIdx
-                              ? 'bg-purple-600 text-white'
-                              : 'bg-white/5 text-slate-400 hover:text-white'
+                              ? 'bg-gradient-to-r from-[#dc143c] to-[#ff2e88] text-white'
+                              : 'bg-white/5 text-slate-300 hover:text-white'
                           }`}
                         >
                           {s.title}
@@ -631,15 +631,15 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                             onClick={() => setSelectedEpisodeIdx(eIdx)}
                             className={`p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors ${
                               selectedEpisodeIdx === eIdx
-                                ? 'bg-purple-600/20 border-purple-500 text-white'
-                                : 'bg-white/5 border-white/5 text-slate-300 hover:bg-white/10'
+                                ? 'bg-[#dc143c]/20 border-[#ff2e88] text-white'
+                                : 'bg-white/5 border-white/5 text-slate-200 hover:bg-white/10'
                             }`}
                           >
                             <span className="text-xs font-semibold truncate">
                               E{ep.episodeNumber}: {ep.title}
                             </span>
                             <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
-                              hasEpStream ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-slate-400'
+                              hasEpStream ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-slate-300'
                             }`}>
                               {hasEpStream ? 'Set' : 'None'}
                             </span>
@@ -648,7 +648,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                       })}
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-slate-300">
                       No episodes found on this series yet. Add seasons/episodes in TV Series & Episodes CMS first.
                     </p>
                   )}
@@ -656,7 +656,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
               )}
 
               {loadingConfig ? (
-                <div className="py-10 text-center text-xs text-slate-400 font-mono">
+                <div className="py-10 text-center text-xs text-slate-300 font-mono">
                   Loading streaming configuration...
                 </div>
               ) : (selectedMovie.type === 'movie' || activeEpisode) && (
@@ -664,18 +664,18 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                   {/* Primary TeraBox Link / Direct Stream & Provider */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-slate-400 uppercase">Provider / Label</label>
+                      <label className="text-xs font-bold text-slate-300 uppercase">Provider / Label</label>
                       <input
                         type="text"
                         value={providerName}
                         onChange={(e) => setProviderName(e.target.value)}
                         placeholder="e.g. TeraBox, Direct CDN"
-                        className="bg-[#09090e] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500"
+                        className="bg-[#090205] border border-red-500/20 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#e11d48]"
                       />
                     </div>
 
                     <div className="sm:col-span-2 flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-slate-400 uppercase">
+                      <label className="text-xs font-bold text-slate-300 uppercase">
                         TeraBox Sharing Link or Direct MP4 / HLS (.m3u8) URL
                       </label>
                       <input
@@ -683,14 +683,14 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                         value={streamUrl}
                         onChange={(e) => setStreamUrl(e.target.value)}
                         placeholder="https://terabox.com/s/... or https://.../video.mp4"
-                        className="bg-[#09090e] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-purple-500"
+                        className="bg-[#090205] border border-red-500/20 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-[#e11d48]"
                       />
                       {urlValidation && (
                         <span className={`text-[10px] font-mono ${
                           !urlValidation.valid
                             ? 'text-red-400'
                             : urlValidation.mode === 'terabox_share'
-                              ? 'text-blue-300'
+                              ? 'text-pink-300'
                               : 'text-emerald-400'
                         }`}>
                           {!urlValidation.valid
@@ -704,7 +704,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                   </div>
 
                   {/* Genuine Video Quality Variants */}
-                  <div className="p-4 rounded-2xl bg-[#09090e] border border-white/10 flex flex-col gap-3">
+                  <div className="p-4 rounded-2xl bg-[#090205] border border-red-500/20 flex flex-col gap-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-white uppercase tracking-wider">
                         Genuine Available Video Qualities ({qualities.length})
@@ -717,12 +717,12 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                     {qualities.length > 0 && (
                       <div className="flex flex-col gap-2">
                         {qualities.map((q, idx) => (
-                          <div key={idx} className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[#12121c] border border-white/10 text-xs">
+                          <div key={idx} className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[#14060c] border border-red-500/20 text-xs">
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className="px-2 py-0.5 rounded bg-purple-600/30 text-purple-300 font-mono text-[10px] shrink-0">
+                              <span className="px-2 py-0.5 rounded bg-[#dc143c]/25 text-pink-300 font-mono text-[10px] shrink-0">
                                 {q.label}
                               </span>
-                              <span className="text-slate-300 font-mono text-[11px] truncate">{q.url}</span>
+                              <span className="text-slate-200 font-mono text-[11px] truncate">{q.url}</span>
                             </div>
                             <button
                               type="button"
@@ -740,7 +740,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                       <select
                         value={newQualityLabel}
                         onChange={(e) => setNewQualityLabel(e.target.value)}
-                        className="bg-[#12121c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                        className="bg-[#14060c] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
                       >
                         {GENUINE_QUALITY_LABELS.map(lbl => (
                           <option key={lbl} value={lbl}>{lbl}</option>
@@ -751,12 +751,12 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                         value={newQualityUrl}
                         onChange={(e) => setNewQualityUrl(e.target.value)}
                         placeholder="https://... (MP4 or .m3u8 for this quality)"
-                        className="sm:col-span-2 bg-[#12121c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono text-[11px]"
+                        className="sm:col-span-2 bg-[#14060c] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white font-mono text-[11px] focus:outline-none focus:border-[#e11d48]"
                       />
                       <button
                         type="button"
                         onClick={handleAddQuality}
-                        className="px-3 py-2 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 text-xs font-semibold flex items-center justify-center gap-1"
+                        className="px-3 py-2 rounded-xl bg-[#dc143c]/20 hover:bg-[#dc143c]/30 text-pink-200 border border-red-500/30 text-xs font-semibold flex items-center justify-center gap-1"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add Quality</span>
@@ -765,10 +765,10 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                   </div>
 
                   {/* Subtitles (.srt / .vtt upload or URL) */}
-                  <div className="p-4 rounded-2xl bg-[#09090e] border border-white/10 flex flex-col gap-3">
+                  <div className="p-4 rounded-2xl bg-[#090205] border border-red-500/20 flex flex-col gap-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                        <Subtitles className="w-4 h-4 text-blue-400" />
+                        <Subtitles className="w-4 h-4 text-pink-400" />
                         <span>Subtitles (.SRT & .VTT) ({subtitles.length})</span>
                       </span>
                     </div>
@@ -776,9 +776,9 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                     {subtitles.length > 0 && (
                       <div className="flex flex-col gap-2">
                         {subtitles.map(sub => (
-                          <div key={sub.id} className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[#12121c] border border-white/10 text-xs">
+                          <div key={sub.id} className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[#14060c] border border-red-500/20 text-xs">
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className="px-2 py-0.5 rounded bg-blue-600/20 text-blue-300 font-mono text-[10px] uppercase shrink-0">
+                              <span className="px-2 py-0.5 rounded bg-[#ff2e88]/20 text-pink-200 font-mono text-[10px] uppercase shrink-0">
                                 {sub.language} · {sub.format}
                               </span>
                               <span className="text-white font-semibold truncate">{sub.label}</span>
@@ -804,30 +804,30 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                         value={newSubLang}
                         onChange={(e) => setNewSubLang(e.target.value)}
                         placeholder="Code (en)"
-                        className="bg-[#12121c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono"
+                        className="bg-[#14060c] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-[#e11d48]"
                       />
                       <input
                         type="text"
                         value={newSubLabel}
                         onChange={(e) => setNewSubLabel(e.target.value)}
                         placeholder="Label (English CC)"
-                        className="bg-[#12121c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                        className="bg-[#14060c] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
                       />
                       <input
                         type="url"
                         value={newSubUrl}
                         onChange={(e) => setNewSubUrl(e.target.value)}
                         placeholder="Subtitle URL (.vtt / .srt)..."
-                        className="sm:col-span-2 bg-[#12121c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono text-[11px]"
+                        className="sm:col-span-2 bg-[#14060c] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white font-mono text-[11px] focus:outline-none focus:border-[#e11d48]"
                       />
                       <button
                         type="button"
                         onClick={handleAddSubtitleUrl}
-                        className="px-3 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 text-xs font-semibold"
+                        className="px-3 py-2 rounded-xl bg-[#ff2e88]/20 hover:bg-[#ff2e88]/30 text-pink-200 border border-pink-500/30 text-xs font-semibold"
                       >
                         + Add URL
                       </button>
-                      <label className="px-3 py-2 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 text-xs font-semibold text-center cursor-pointer flex items-center justify-center gap-1">
+                      <label className="px-3 py-2 rounded-xl bg-[#dc143c]/20 hover:bg-[#dc143c]/30 text-pink-200 border border-red-500/30 text-xs font-semibold text-center cursor-pointer flex items-center justify-center gap-1">
                         <UploadCloud className="w-3.5 h-3.5" />
                         <span>Upload</span>
                         <input
@@ -841,12 +841,12 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="flex items-center justify-between flex-wrap gap-3 pt-4 border-t border-white/10">
+                  <div className="flex items-center justify-between flex-wrap gap-3 pt-4 border-t border-red-500/15">
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={handleTestPlayback}
-                        className="px-4 py-2.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 font-bold text-xs flex items-center gap-2 transition-colors"
+                        className="px-4 py-2.5 rounded-xl bg-[#ff2e88]/20 hover:bg-[#ff2e88]/30 text-pink-200 border border-pink-500/30 font-bold text-xs flex items-center gap-2 transition-colors"
                       >
                         <Play className="w-3.5 h-3.5 fill-current" />
                         <span>Test Playback</span>
@@ -866,7 +866,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                     <button
                       type="submit"
                       disabled={isSaving}
-                      className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-purple-600/30 transition-all disabled:opacity-50"
+                      className="px-6 py-2.5 rounded-xl cine-btn-primary text-white font-bold text-xs flex items-center gap-2 transition-all disabled:opacity-50"
                     >
                       <Save className="w-4 h-4" />
                       <span>{isSaving ? 'Saving...' : 'Save Streaming Configuration'}</span>

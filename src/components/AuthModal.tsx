@@ -16,32 +16,34 @@ export const AuthModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-[#09090e] rounded-3xl overflow-hidden border border-white/10 shadow-2xl p-8 flex flex-col gap-6">
+      <div className="cine-card-glass relative w-full max-w-md rounded-3xl overflow-hidden shadow-2xl p-8 flex flex-col gap-6">
         
         <button
           onClick={closeAuthModal}
           aria-label="Close modal"
-          className="absolute top-6 right-6 p-2.5 rounded-full bg-white/5 hover:bg-red-600/80 text-white transition-colors"
+          className="absolute top-6 right-6 p-2.5 rounded-full bg-white/5 hover:bg-[#dc143c] text-white transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center gap-2">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-purple-600 to-blue-500 flex items-center justify-center shadow-xl shadow-purple-600/30 mb-1">
-            <Film className="w-6 h-6 text-white" />
-          </div>
+          <img
+            src="/icon-192.png"
+            alt="Cinverse Movies Logo"
+            className="w-14 h-14 rounded-2xl object-cover shadow-xl shadow-rose-600/30 border border-red-500/35 mb-1"
+          />
           <h2 className="text-2xl font-extrabold text-white tracking-tight">
             Sign In to CINEVERSE
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-300">
             Access your watchlist, 4K HDR streaming, and personalized profile across devices.
           </p>
         </div>
 
         {/* Error Message Display */}
         {errorMessage && (
-          <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center gap-3 text-red-400 text-xs">
+          <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center gap-3 text-red-300 text-xs">
             <AlertCircle className="w-5 h-5 shrink-0" />
             <span>{errorMessage}</span>
           </div>
@@ -55,7 +57,7 @@ export const AuthModal: React.FC = () => {
             className="w-full py-4 px-6 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-sm shadow-xl flex items-center justify-center gap-3 transition-all hover:scale-[1.02] disabled:opacity-50 disabled:pointer-events-none"
           >
             {isSigningIn ? (
-              <Loader2 className="w-5 h-5 animate-spin text-purple-600" />
+              <Loader2 className="w-5 h-5 animate-spin text-[#dc143c]" />
             ) : (
               <svg className="w-5 h-5" viewBox="0 0 24 24">
                 <path

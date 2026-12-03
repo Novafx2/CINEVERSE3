@@ -260,17 +260,17 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
-            <Tv className="w-6 h-6 text-blue-400" />
+            <Tv className="w-6 h-6 text-pink-400" />
             <span>TV Series & Episodic CMS</span>
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-300">
             Manage multi-season episodic television, episode thumbnails, and TeraBox or direct stream URLs ({tvSeries.length} total)
           </p>
         </div>
 
         <button
           onClick={handleStartCreateSeries}
-          className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-purple-600/30 transition-all hover:scale-105 shrink-0"
+          className="px-5 py-2.5 rounded-xl cine-btn-primary text-white font-bold text-xs flex items-center gap-2 transition-all hover:scale-105 shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Add New TV Series</span>
@@ -281,8 +281,8 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
         {/* Left Column: Series List */}
-        <div className="p-6 rounded-3xl bg-[#12121c] border border-white/10 flex flex-col gap-4">
-          <h3 className="text-sm font-bold text-slate-300 uppercase tracking-wider">
+        <div className="p-6 rounded-3xl bg-[#14060c] border border-red-500/20 flex flex-col gap-4">
+          <h3 className="text-sm font-bold text-slate-200 uppercase tracking-wider">
             Series Catalog
           </h3>
 
@@ -291,7 +291,7 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
               <div
                 key={series.id}
                 onClick={() => setSelectedSeries(series)}
-                className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${selectedSeries?.id === series.id ? 'bg-purple-900/30 border-purple-500 shadow-lg' : 'bg-white/5 border-white/5 hover:border-white/20'}`}
+                className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${selectedSeries?.id === series.id ? 'bg-[#dc143c]/20 border-[#ff2e88] shadow-lg shadow-red-600/15' : 'bg-white/5 border-white/5 hover:border-red-500/35'}`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   {series.posterUrl ? (
@@ -344,12 +344,12 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
         </div>
 
         {/* Right Column: Seasons & Episodes Manager */}
-        <div className="lg:col-span-2 p-6 rounded-3xl bg-[#12121c] border border-white/10 flex flex-col gap-6">
+        <div className="lg:col-span-2 p-6 rounded-3xl bg-[#14060c] border border-red-500/20 flex flex-col gap-6">
           {selectedSeries ? (
             <div className="flex flex-col gap-6">
               
               {/* Active Series Header */}
-              <div className="flex items-center justify-between pb-4 border-b border-white/10 flex-wrap gap-4">
+              <div className="flex items-center justify-between pb-4 border-b border-red-500/15 flex-wrap gap-4">
                 <div className="flex items-center gap-4">
                   {selectedSeries.posterUrl ? (
                     <img
@@ -365,7 +365,7 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                   )}
                   <div>
                     <h3 className="text-lg font-bold text-white">{selectedSeries.title}</h3>
-                    <p className="text-xs text-purple-300">
+                    <p className="text-xs text-pink-300">
                       {(selectedSeries.genres || []).join(', ')} · {selectedSeries.rating} · {selectedSeries.language || 'English'}
                     </p>
                   </div>
@@ -375,7 +375,7 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                   {onPreviewMovie && (
                     <button
                       onClick={() => onPreviewMovie(selectedSeries)}
-                      className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 font-semibold text-xs border border-white/10 flex items-center gap-1.5"
+                      className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 font-semibold text-xs border border-red-500/20 flex items-center gap-1.5"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       <span>Preview</span>
@@ -384,7 +384,7 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                   {onConfigureStreaming && (
                     <button
                       onClick={() => onConfigureStreaming(selectedSeries.id)}
-                      className="px-3.5 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 font-semibold text-xs border border-blue-500/30 flex items-center gap-1.5"
+                      className="px-3.5 py-2 rounded-xl bg-[#ff2e88]/15 hover:bg-[#ff2e88]/25 text-pink-200 font-semibold text-xs border border-pink-500/30 flex items-center gap-1.5"
                     >
                       <Video className="w-3.5 h-3.5" />
                       <span>Configure Streaming</span>
@@ -392,9 +392,9 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                   )}
                   <button
                     onClick={handleAddSeason}
-                    className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white font-semibold text-xs border border-white/10 flex items-center gap-2"
+                    className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white font-semibold text-xs border border-red-500/20 flex items-center gap-2"
                   >
-                    <Plus className="w-3.5 h-3.5 text-purple-400" />
+                    <Plus className="w-3.5 h-3.5 text-pink-400" />
                     <span>Add Season</span>
                   </button>
                 </div>
@@ -403,12 +403,12 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
               {/* Seasons List */}
               <div className="flex flex-col gap-6">
                 {(selectedSeries.seasons || []).map((season, seasonIdx) => (
-                  <div key={season.seasonNumber} className="p-4 rounded-2xl bg-white/5 border border-white/5 flex flex-col gap-4">
+                  <div key={season.seasonNumber} className="p-4 rounded-2xl bg-white/5 border border-red-500/15 flex flex-col gap-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <Layers className="w-4 h-4 text-purple-400" />
+                        <Layers className="w-4 h-4 text-pink-400" />
                         <h4 className="font-bold text-white text-sm">{season.title}</h4>
-                        <span className="text-xs text-slate-400">({season.episodes.length} Episodes)</span>
+                        <span className="text-xs text-slate-300">({season.episodes.length} Episodes)</span>
                       </div>
 
                       <button
@@ -423,7 +423,7 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                             streamUrl: ''
                           }
                         })}
-                        className="px-3 py-1 rounded-lg bg-purple-600/30 hover:bg-purple-600 text-purple-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                        className="px-3 py-1 rounded-lg bg-[#dc143c]/25 hover:bg-[#dc143c] text-pink-200 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
                       >
                         <Plus className="w-3 h-3" />
                         <span>Add Episode</span>
@@ -433,7 +433,7 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                     {/* Episodes list */}
                     <div className="flex flex-col gap-2 pt-1">
                       {season.episodes.map((ep, epIdx) => (
-                        <div key={ep.episodeNumber} className="flex items-center justify-between p-3 rounded-xl bg-[#09090e] border border-white/5 hover:border-purple-500/30 transition-colors gap-3">
+                        <div key={ep.episodeNumber} className="flex items-center justify-between p-3 rounded-xl bg-[#090205] border border-red-500/15 hover:border-[#ff2e88]/40 transition-colors gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             {(ep.thumbnail || selectedSeries.backdropUrl) ? (
                               <img
@@ -503,13 +503,13 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
       {/* Add / Edit Series Modal */}
       {editingSeries && (
         <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="relative w-full max-w-2xl bg-[#09090e] rounded-3xl border border-white/10 p-6 sm:p-8 shadow-2xl my-auto flex flex-col gap-6">
-            <div className="flex items-center justify-between pb-4 border-b border-white/10">
+          <div className="relative w-full max-w-2xl bg-[#0d0408] rounded-3xl border border-red-500/25 p-6 sm:p-8 shadow-2xl my-auto flex flex-col gap-6">
+            <div className="flex items-center justify-between pb-4 border-b border-red-500/15">
               <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                <Tv className="w-5 h-5 text-purple-400" />
+                <Tv className="w-5 h-5 text-pink-400" />
                 <span>{editingSeries.title ? `Edit Series: ${editingSeries.title}` : 'New TV Series'}</span>
               </h3>
-              <button onClick={() => setEditingSeries(null)} className="p-2 rounded-full bg-white/5 text-slate-400 hover:text-white">
+              <button onClick={() => setEditingSeries(null)} className="p-2 rounded-full bg-white/5 text-slate-300 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -517,63 +517,63 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
             <form onSubmit={(e) => handleSaveSeries(e)} className="flex flex-col gap-4 max-h-[75vh] overflow-y-auto pr-1">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-slate-400 uppercase">Title</label>
+                  <label className="text-xs font-bold text-slate-300 uppercase">Title</label>
                   <input
                     type="text"
                     required
                     value={editingSeries.title || ''}
                     onChange={(e) => setEditingSeries({ ...editingSeries, title: e.target.value })}
-                    className="bg-[#12121c] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white"
+                    className="bg-[#16070d] border border-red-500/20 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#e11d48]"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-bold text-slate-400 uppercase">Release Year</label>
+                    <label className="text-xs font-bold text-slate-300 uppercase">Release Year</label>
                     <input
                       type="number"
                       value={editingSeries.releaseYear || 2026}
                       onChange={(e) => setEditingSeries({ ...editingSeries, releaseYear: Number(e.target.value) })}
-                      className="bg-[#12121c] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white"
+                      className="bg-[#16070d] border border-red-500/20 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#e11d48]"
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-bold text-slate-400 uppercase">Rating</label>
+                    <label className="text-xs font-bold text-slate-300 uppercase">Rating</label>
                     <input
                       type="text"
                       value={editingSeries.rating || 'TV-MA'}
                       onChange={(e) => setEditingSeries({ ...editingSeries, rating: e.target.value })}
-                      className="bg-[#12121c] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white"
+                      className="bg-[#16070d] border border-red-500/20 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#e11d48]"
                     />
                   </div>
                 </div>
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-400 uppercase">Synopsis</label>
+                <label className="text-xs font-bold text-slate-300 uppercase">Synopsis</label>
                 <textarea
                   rows={3}
                   value={editingSeries.synopsis || ''}
                   onChange={(e) => setEditingSeries({ ...editingSeries, synopsis: e.target.value })}
-                  className="bg-[#12121c] border border-white/10 rounded-xl px-4 py-2 text-xs text-white resize-none"
+                  className="bg-[#16070d] border border-red-500/20 rounded-xl px-4 py-2 text-xs text-white resize-none focus:outline-none focus:border-[#e11d48]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-slate-400 uppercase">Creator / Showrunner</label>
+                  <label className="text-xs font-bold text-slate-300 uppercase">Creator / Showrunner</label>
                   <input
                     type="text"
                     value={editingSeries.director || ''}
                     onChange={(e) => setEditingSeries({ ...editingSeries, director: e.target.value })}
-                    className="bg-[#12121c] border border-white/10 rounded-xl px-4 py-2 text-xs text-white"
+                    className="bg-[#16070d] border border-red-500/20 rounded-xl px-4 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-slate-400 uppercase">Language</label>
+                  <label className="text-xs font-bold text-slate-300 uppercase">Language</label>
                   <select
                     value={editingSeries.language || 'English'}
                     onChange={(e) => setEditingSeries({ ...editingSeries, language: e.target.value })}
-                    className="bg-[#12121c] border border-white/10 rounded-xl px-4 py-2 text-xs text-white"
+                    className="bg-[#16070d] border border-red-500/20 rounded-xl px-4 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
                   >
                     {availableLanguages.map(lang => (
                       <option key={lang} value={lang}>{lang}</option>
@@ -581,7 +581,7 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                   </select>
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-slate-400 uppercase">Genres (comma separated)</label>
+                  <label className="text-xs font-bold text-slate-300 uppercase">Genres (comma separated)</label>
                   <input
                     type="text"
                     value={editingSeries.genres ? editingSeries.genres.join(', ') : ''}
@@ -589,7 +589,7 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                       ...editingSeries,
                       genres: e.target.value.split(',').map(s => s.trim()).filter(Boolean)
                     })}
-                    className="bg-[#12121c] border border-white/10 rounded-xl px-4 py-2 text-xs text-white"
+                    className="bg-[#16070d] border border-red-500/20 rounded-xl px-4 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
                   />
                 </div>
               </div>
@@ -617,21 +617,21 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-slate-400 uppercase">Trailer URL</label>
+                  <label className="text-xs font-bold text-slate-300 uppercase">Trailer URL</label>
                   <input
                     type="url"
                     value={editingSeries.trailerUrl || ''}
                     onChange={(e) => setEditingSeries({ ...editingSeries, trailerUrl: e.target.value })}
-                    className="bg-[#12121c] border border-white/10 rounded-xl px-4 py-2 text-xs text-white font-mono text-[11px]"
+                    className="bg-[#16070d] border border-red-500/20 rounded-xl px-4 py-2 text-xs text-white font-mono text-[11px] focus:outline-none focus:border-[#e11d48]"
                     placeholder="https://www.youtube.com/watch?v=..."
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-slate-400 uppercase">Publishing Status</label>
+                  <label className="text-xs font-bold text-slate-300 uppercase">Publishing Status</label>
                   <select
                     value={editingSeries.status || 'published'}
                     onChange={(e) => setEditingSeries({ ...editingSeries, status: e.target.value as any })}
-                    className="bg-[#12121c] border border-white/10 rounded-xl px-4 py-2 text-xs text-white focus:outline-none"
+                    className="bg-[#16070d] border border-red-500/20 rounded-xl px-4 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
                   >
                     <option value="published">Published</option>
                     <option value="draft">Draft (Private)</option>
@@ -641,32 +641,32 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
               </div>
 
               <div className="flex items-center gap-6 pt-1">
-                <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
+                <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-200">
                   <input
                     type="checkbox"
                     checked={editingSeries.featured || false}
                     onChange={(e) => setEditingSeries({ ...editingSeries, featured: e.target.checked })}
-                    className="accent-purple-600 rounded"
+                    className="accent-[#e11d48] rounded"
                   />
                   <span>Featured Series</span>
                 </label>
 
-                <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
+                <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-200">
                   <input
                     type="checkbox"
                     checked={editingSeries.trending || false}
                     onChange={(e) => setEditingSeries({ ...editingSeries, trending: e.target.checked })}
-                    className="accent-purple-600 rounded"
+                    className="accent-[#e11d48] rounded"
                   />
                   <span>Trending Series</span>
                 </label>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/10 flex-wrap">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-red-500/15 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setEditingSeries(null)}
-                  className="px-5 py-2.5 rounded-xl bg-white/5 text-slate-300 text-xs font-semibold"
+                  className="px-5 py-2.5 rounded-xl bg-white/5 text-slate-200 text-xs font-semibold"
                 >
                   Cancel
                 </button>
@@ -682,7 +682,7 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                   type="button"
                   disabled={anySeriesUploadInProgress}
                   onClick={(e) => handleSaveSeries(e, 'published')}
-                  className="px-6 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-lg shadow-purple-600/30 disabled:opacity-50"
+                  className="px-6 py-2.5 rounded-xl cine-btn-primary text-white font-bold text-xs disabled:opacity-50"
                 >
                   {anySeriesUploadInProgress ? 'Waiting for Upload...' : 'Save & Publish Series'}
                 </button>
@@ -695,19 +695,19 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
       {/* Add / Edit Episode Modal */}
       {editingEpisode && (
         <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg bg-[#09090e] rounded-3xl border border-white/10 p-6 shadow-2xl flex flex-col gap-4">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+          <div className="relative w-full max-w-lg bg-[#0d0408] rounded-3xl border border-red-500/25 p-6 shadow-2xl flex flex-col gap-4">
+            <div className="flex items-center justify-between pb-3 border-b border-red-500/15">
               <h4 className="font-bold text-white text-base">
                 {editingEpisode.episodeIdx === null ? 'Add New Episode' : 'Edit Episode'}
               </h4>
-              <button onClick={() => setEditingEpisode(null)} className="p-1 rounded-full bg-white/5 text-slate-400 hover:text-white">
+              <button onClick={() => setEditingEpisode(null)} className="p-1 rounded-full bg-white/5 text-slate-300 hover:text-white">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={handleSaveEpisode} className="flex flex-col gap-3">
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-slate-400 uppercase">Episode Title</label>
+                <label className="text-xs font-bold text-slate-300 uppercase">Episode Title</label>
                 <input
                   type="text"
                   required
@@ -716,12 +716,12 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                     ...editingEpisode,
                     episode: { ...editingEpisode.episode, title: e.target.value }
                   })}
-                  className="bg-[#12121c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                  className="bg-[#16070d] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-slate-400 uppercase">Duration</label>
+                <label className="text-xs font-bold text-slate-300 uppercase">Duration</label>
                 <input
                   type="text"
                   value={editingEpisode.episode.duration || '50m'}
@@ -729,12 +729,12 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                     ...editingEpisode,
                     episode: { ...editingEpisode.episode, duration: e.target.value }
                   })}
-                  className="bg-[#12121c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                  className="bg-[#16070d] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-slate-400 uppercase">Episode Synopsis</label>
+                <label className="text-xs font-bold text-slate-300 uppercase">Episode Synopsis</label>
                 <textarea
                   rows={3}
                   value={editingEpisode.episode.synopsis || ''}
@@ -742,12 +742,12 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                     ...editingEpisode,
                     episode: { ...editingEpisode.episode, synopsis: e.target.value }
                   })}
-                  className="bg-[#12121c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white resize-none"
+                  className="bg-[#16070d] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white resize-none focus:outline-none focus:border-[#e11d48]"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-slate-400 uppercase">Thumbnail URL</label>
+                <label className="text-xs font-bold text-slate-300 uppercase">Thumbnail URL</label>
                 <input
                   type="url"
                   value={editingEpisode.episode.thumbnail || ''}
@@ -755,12 +755,12 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                     ...editingEpisode,
                     episode: { ...editingEpisode.episode, thumbnail: e.target.value }
                   })}
-                  className="bg-[#12121c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono text-[11px]"
+                  className="bg-[#16070d] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white font-mono text-[11px] focus:outline-none focus:border-[#e11d48]"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-slate-400 uppercase">Authorized Episode Stream URL (HLS / MP4)</label>
+                <label className="text-xs font-bold text-slate-300 uppercase">Authorized Episode Stream URL (HLS / MP4)</label>
                 <input
                   type="url"
                   placeholder="https://stream.cineverse.app/hls/ep.m3u8"
@@ -769,21 +769,21 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                     ...editingEpisode,
                     episode: { ...editingEpisode.episode, streamUrl: e.target.value }
                   })}
-                  className="bg-[#12121c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono text-[11px]"
+                  className="bg-[#16070d] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white font-mono text-[11px] focus:outline-none focus:border-[#e11d48]"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-red-500/15">
                 <button
                   type="button"
                   onClick={() => setEditingEpisode(null)}
-                  className="px-4 py-2 rounded-xl bg-white/5 text-slate-300 text-xs"
+                  className="px-4 py-2 rounded-xl bg-white/5 text-slate-200 text-xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs"
+                  className="px-5 py-2 rounded-xl cine-btn-primary text-white font-bold text-xs"
                 >
                   Save Episode
                 </button>
@@ -796,7 +796,7 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
       {/* Delete Confirmation Modal */}
       {isDeletingId && (
         <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-sm bg-[#09090e] rounded-3xl border border-red-500/30 p-6 flex flex-col gap-4 shadow-2xl">
+          <div className="w-full max-w-sm bg-[#0d0408] rounded-3xl border border-red-500/30 p-6 flex flex-col gap-4 shadow-2xl">
             <div className="w-12 h-12 rounded-2xl bg-red-600/20 text-red-400 flex items-center justify-center mx-auto">
               <AlertCircle className="w-6 h-6" />
             </div>

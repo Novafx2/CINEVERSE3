@@ -46,17 +46,17 @@ export const WelcomeNoticeModal: React.FC<WelcomeNoticeModalProps> = ({ isOpen, 
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-md animate-in fade-in duration-300"
     >
-      {/* Ambient cinematic purple glow */}
+      {/* Ambient cinematic crimson/pink glow */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden flex items-center justify-center">
-        <div className="w-[28rem] h-[28rem] rounded-full bg-purple-600/20 blur-[110px]" />
+        <div className="w-[28rem] h-[28rem] rounded-full bg-[#dc143c]/25 blur-[110px]" />
       </div>
 
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-[#0c0c18]/90 backdrop-blur-2xl border border-purple-400/25 shadow-[0_25px_80px_-15px_rgba(147,51,234,0.45)] overflow-hidden animate-in fade-in zoom-in-95 duration-300"
+        className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-[#11050a]/95 backdrop-blur-2xl border border-red-500/35 shadow-[0_25px_80px_-15px_rgba(225,29,72,0.5)] overflow-hidden animate-in fade-in zoom-in-95 duration-300"
       >
         {/* Top soft gradient highlight */}
-        <div className="h-1.5 w-full bg-gradient-to-r from-purple-500 via-fuchsia-500 to-blue-500 shrink-0" />
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#be123c] via-[#ff2e88] to-white shrink-0" />
 
         {/* Close (X) icon button */}
         <button
@@ -72,7 +72,7 @@ export const WelcomeNoticeModal: React.FC<WelcomeNoticeModalProps> = ({ isOpen, 
         <div className="overflow-y-auto px-5 py-6 sm:px-8 sm:py-7 flex flex-col gap-5 text-slate-200">
           {/* Cute Movie-Themed Illustration + Heading */}
           <div className="flex flex-col items-center text-center gap-3 pt-1">
-            <div className="relative flex items-center justify-center w-24 h-24 rounded-3xl bg-gradient-to-br from-purple-600/25 via-fuchsia-600/15 to-blue-600/25 border border-purple-400/25 shadow-inner">
+            <div className="relative flex items-center justify-center w-24 h-24 rounded-3xl bg-gradient-to-br from-[#dc143c]/25 via-[#ff2e88]/15 to-rose-950/30 border border-red-500/30 shadow-inner">
               {/* Cute Popcorn & Clapperboard Illustration */}
               <svg
                 viewBox="0 0 96 96"
@@ -83,8 +83,8 @@ export const WelcomeNoticeModal: React.FC<WelcomeNoticeModalProps> = ({ isOpen, 
               >
                 {/* Sparkle stars */}
                 <path d="M18 22L20 17L22 22L27 24L22 26L20 31L18 26L13 24L18 22Z" fill="#FDE047" />
-                <path d="M76 18L77.5 14.5L79 18L82.5 19.5L79 21L77.5 24.5L76 21L72.5 19.5L76 18Z" fill="#F472B6" />
-                <circle cx="80" cy="40" r="2.5" fill="#C084FC" />
+                <path d="M76 18L77.5 14.5L79 18L82.5 19.5L79 21L77.5 24.5L76 21L72.5 19.5L76 18Z" fill="#FF2E88" />
+                <circle cx="80" cy="40" r="2.5" fill="#FB7185" />
 
                 {/* Cute Popcorn Puffs */}
                 <circle cx="38" cy="34" r="8" fill="#FEF3C7" />
@@ -95,28 +95,28 @@ export const WelcomeNoticeModal: React.FC<WelcomeNoticeModalProps> = ({ isOpen, 
 
                 {/* Popcorn Striped Cup */}
                 <path d="M31 41H65L60 76C59.6 78.8 57.2 81 54.4 81H41.6C38.8 81 36.4 78.8 36 76L31 41Z" fill="url(#cupGrad)" />
-                <path d="M39 41L41.5 81H46L44.5 41H39Z" fill="#FFFFFF" fillOpacity="0.88" />
-                <path d="M51.5 41L50 81H54.5L57 41H51.5Z" fill="#FFFFFF" fillOpacity="0.88" />
+                <path d="M39 41L41.5 81H46L44.5 41H39Z" fill="#FFFFFF" fillOpacity="0.9" />
+                <path d="M51.5 41L50 81H54.5L57 41H51.5Z" fill="#FFFFFF" fillOpacity="0.9" />
 
                 {/* Cute Happy Face on Cup */}
-                <circle cx="43.5" cy="57" r="2" fill="#1E1B4B" />
-                <circle cx="52.5" cy="57" r="2" fill="#1E1B4B" />
-                <path d="M44.5 61.5C46.2 63.8 49.8 63.8 51.5 61.5" stroke="#1E1B4B" strokeWidth="2.2" strokeLinecap="round" />
-                <circle cx="40.5" cy="59.5" r="2" fill="#FDA4AF" fillOpacity="0.8" />
-                <circle cx="55.5" cy="59.5" r="2" fill="#FDA4AF" fillOpacity="0.8" />
+                <circle cx="43.5" cy="57" r="2" fill="#2A0510" />
+                <circle cx="52.5" cy="57" r="2" fill="#2A0510" />
+                <path d="M44.5 61.5C46.2 63.8 49.8 63.8 51.5 61.5" stroke="#2A0510" strokeWidth="2.2" strokeLinecap="round" />
+                <circle cx="40.5" cy="59.5" r="2" fill="#FDA4AF" fillOpacity="0.85" />
+                <circle cx="55.5" cy="59.5" r="2" fill="#FDA4AF" fillOpacity="0.85" />
 
                 {/* Miniature Clapperboard tucked on side */}
                 <g transform="translate(55, 52) rotate(10)">
-                  <rect x="0" y="6" width="24" height="17" rx="3" fill="#1E1B4B" stroke="#A855F7" strokeWidth="1.5" />
-                  <rect x="0" y="2" width="24" height="5.5" rx="1.5" fill="#7C3AED" />
+                  <rect x="0" y="6" width="24" height="17" rx="3" fill="#1A050C" stroke="#FF2E88" strokeWidth="1.5" />
+                  <rect x="0" y="2" width="24" height="5.5" rx="1.5" fill="#DC143C" />
                   <path d="M4 2L7 7.5M11 2L14 7.5M18 2L21 7.5" stroke="#F8FAFC" strokeWidth="1.8" strokeLinecap="round" />
                   <path d="M10 11.5L16 14.8L10 18V11.5Z" fill="#FDE047" />
                 </g>
 
                 <defs>
                   <linearGradient id="cupGrad" x1="31" y1="41" x2="65" y2="81" gradientUnits="userSpaceOnUse">
-                    <stop stopColor="#9333EA" />
-                    <stop offset="1" stopColor="#EC4899" />
+                    <stop stopColor="#DC143C" />
+                    <stop offset="1" stopColor="#FF2E88" />
                   </linearGradient>
                 </defs>
               </svg>
@@ -151,13 +151,13 @@ export const WelcomeNoticeModal: React.FC<WelcomeNoticeModalProps> = ({ isOpen, 
             </div>
 
             {/* TeraBox Notice Box */}
-            <div className="p-4 rounded-2xl bg-purple-500/10 border border-purple-400/25 flex flex-col gap-2.5">
+            <div className="p-4 rounded-2xl bg-[#dc143c]/10 border border-red-500/30 flex flex-col gap-2.5">
               <p className="font-bold text-white">🌐 A Small TeraBox Notice</p>
               <p className="text-slate-200 text-xs sm:text-sm leading-relaxed">
                 Our movie links use TeraBox. Sometimes TeraBox may behave differently depending on your browser, device or link.
               </p>
               <div className="text-xs sm:text-sm text-slate-200">
-                <p className="font-medium text-purple-200 mb-1.5">You might occasionally experience:</p>
+                <p className="font-medium text-pink-200 mb-1.5">You might occasionally experience:</p>
                 <ul className="list-disc pl-5 space-y-1 text-slate-300">
                   <li>A browser or app selection prompt.</li>
                   <li>A request to sign in to your TeraBox account.</li>
@@ -171,8 +171,8 @@ export const WelcomeNoticeModal: React.FC<WelcomeNoticeModalProps> = ({ isOpen, 
             </div>
 
             {/* Team Note */}
-            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 flex flex-col gap-1.5">
-              <p className="font-bold text-purple-200">💜 A Message From Our Team:</p>
+            <div className="p-4 rounded-2xl bg-white/5 border border-red-500/15 flex flex-col gap-1.5">
+              <p className="font-bold text-pink-300">❤️ A Message From Our Team:</p>
               <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
                 Please don&apos;t worry if something doesn&apos;t work immediately. These issues may be related to TeraBox and are not necessarily problems with CINEVERSE.
               </p>
@@ -187,7 +187,7 @@ export const WelcomeNoticeModal: React.FC<WelcomeNoticeModalProps> = ({ isOpen, 
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-2 border-t border-white/10">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-2 border-t border-red-500/15">
             <button
               type="button"
               onClick={onClose}
@@ -199,7 +199,7 @@ export const WelcomeNoticeModal: React.FC<WelcomeNoticeModalProps> = ({ isOpen, 
             <button
               type="button"
               onClick={onClose}
-              className="order-1 sm:order-2 px-7 py-3 rounded-2xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-blue-600 hover:from-purple-500 hover:via-fuchsia-500 hover:to-blue-500 text-white font-extrabold text-xs sm:text-sm tracking-wide shadow-lg shadow-purple-600/35 transition-all hover:scale-[1.02] whitespace-nowrap"
+              className="cine-btn-primary order-1 sm:order-2 px-7 py-3 rounded-2xl text-white font-extrabold text-xs sm:text-sm tracking-wide transition-all hover:scale-[1.02] whitespace-nowrap"
             >
               🎬 LET&apos;S EXPLORE
             </button>

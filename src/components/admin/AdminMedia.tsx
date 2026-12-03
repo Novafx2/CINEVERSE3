@@ -149,34 +149,34 @@ export const AdminMedia: React.FC = () => {
       {/* Header */}
       <div>
         <h2 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
-          <HardDrive className="w-6 h-6 text-purple-400" />
+          <HardDrive className="w-6 h-6 text-pink-400" />
           <span>Media & Asset Management</span>
         </h2>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-300">
           Upload posters and backdrops directly to Cloudinary and copy verified HTTPS URLs
         </p>
       </div>
 
       {/* Upload Zone Card */}
-      <div className="p-8 rounded-3xl bg-[#12121c] border-2 border-dashed border-white/10 hover:border-purple-500/50 transition-colors flex flex-col items-center justify-center text-center gap-4">
-        <div className="w-16 h-16 rounded-2xl bg-purple-600/20 text-purple-400 flex items-center justify-center shadow-xl">
+      <div className="p-8 rounded-3xl bg-[#14060c] border-2 border-dashed border-red-500/25 hover:border-[#ff2e88]/60 transition-colors flex flex-col items-center justify-center text-center gap-4">
+        <div className="w-16 h-16 rounded-2xl bg-[#dc143c]/20 text-pink-400 flex items-center justify-center shadow-xl">
           <UploadCloud className="w-8 h-8" />
         </div>
 
         <div>
           <h3 className="text-base font-bold text-white">Upload Poster or Backdrop to Cloudinary</h3>
-          <p className="text-xs text-slate-400 mt-1 max-w-md">
+          <p className="text-xs text-slate-300 mt-1 max-w-md">
             Supports JPG, JPEG, PNG, and WebP up to 5 MB. Subtitle files (.srt/.vtt) can be uploaded inside Streaming Config.
           </p>
         </div>
 
         <div className="flex items-center gap-2 text-xs">
-          <span className="text-slate-400">Asset Category:</span>
+          <span className="text-slate-300">Asset Category:</span>
           <button
             type="button"
             disabled={uploadProgress !== null}
             onClick={() => setUploadTargetFolder('posters')}
-            className={`px-3 py-1 rounded-lg font-semibold disabled:opacity-50 ${uploadTargetFolder === 'posters' ? 'bg-purple-600 text-white' : 'bg-white/5 text-slate-400'}`}
+            className={`px-3 py-1 rounded-lg font-semibold disabled:opacity-50 ${uploadTargetFolder === 'posters' ? 'bg-gradient-to-r from-[#dc143c] to-[#ff2e88] text-white' : 'bg-white/5 text-slate-300'}`}
           >
             Posters
           </button>
@@ -184,7 +184,7 @@ export const AdminMedia: React.FC = () => {
             type="button"
             disabled={uploadProgress !== null}
             onClick={() => setUploadTargetFolder('backdrops')}
-            className={`px-3 py-1 rounded-lg font-semibold disabled:opacity-50 ${uploadTargetFolder === 'backdrops' ? 'bg-blue-600 text-white' : 'bg-white/5 text-slate-400'}`}
+            className={`px-3 py-1 rounded-lg font-semibold disabled:opacity-50 ${uploadTargetFolder === 'backdrops' ? 'bg-[#ff2e88] text-white' : 'bg-white/5 text-slate-300'}`}
           >
             Backdrops
           </button>
@@ -199,12 +199,12 @@ export const AdminMedia: React.FC = () => {
 
         {uploadProgress !== null ? (
           <div className="w-full max-w-xs flex flex-col gap-2 items-center">
-            <div className="w-full flex justify-between text-xs text-slate-400 font-mono">
+            <div className="w-full flex justify-between text-xs text-slate-300 font-mono">
               <span>Uploading to Cloudinary...</span>
               <span className="tabular-nums">{uploadProgress}%</span>
             </div>
             <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
-              <div className="h-full bg-gradient-to-r from-purple-500 to-blue-500 transition-all duration-300" style={{ width: `${uploadProgress}%` }} />
+              <div className="h-full bg-gradient-to-r from-[#dc143c] to-[#ff2e88] transition-all duration-300" style={{ width: `${uploadProgress}%` }} />
             </div>
             <button
               type="button"
@@ -227,7 +227,7 @@ export const AdminMedia: React.FC = () => {
                 <span>Retry Upload</span>
               </button>
             )}
-            <label className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-bold text-xs cursor-pointer shadow-lg shadow-purple-600/30 transition-transform hover:scale-105">
+            <label className="px-6 py-2.5 rounded-xl cine-btn-primary text-white font-bold text-xs cursor-pointer transition-transform hover:scale-105">
               <span>Browse Computer</span>
               <input type="file" onChange={handleFileSelect} className="hidden" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" />
             </label>
@@ -237,9 +237,9 @@ export const AdminMedia: React.FC = () => {
 
       {/* Library Filter & Grid */}
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-3">
           <h3 className="text-lg font-bold text-white flex items-center gap-2">
-            <Image className="w-5 h-5 text-purple-400" />
+            <Image className="w-5 h-5 text-pink-400" />
             <span>Verified Platform Media Assets</span>
           </h3>
 
@@ -248,7 +248,7 @@ export const AdminMedia: React.FC = () => {
               <button
                 key={tab}
                 onClick={() => setSelectedFileType(tab)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold capitalize transition-colors ${selectedFileType === tab ? 'bg-purple-600 text-white' : 'bg-white/5 text-slate-400 hover:bg-white/10'}`}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold capitalize transition-colors ${selectedFileType === tab ? 'bg-gradient-to-r from-[#dc143c] to-[#ff2e88] text-white' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
               >
                 {tab}
               </button>
@@ -258,10 +258,10 @@ export const AdminMedia: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {filtered.map(item => (
-            <div key={item.id} className="p-4 rounded-2xl bg-[#12121c] border border-white/10 flex flex-col gap-3 group">
+            <div key={item.id} className="p-4 rounded-2xl bg-[#14060c] border border-red-500/20 flex flex-col gap-3 group">
               {item.type === 'subtitles' ? (
-                <div className="aspect-video w-full rounded-xl bg-white/5 flex flex-col items-center justify-center gap-2 text-slate-400">
-                  <FileText className="w-10 h-10 text-purple-400" />
+                <div className="aspect-video w-full rounded-xl bg-white/5 flex flex-col items-center justify-center gap-2 text-slate-300">
+                  <FileText className="w-10 h-10 text-pink-400" />
                   <span className="text-xs font-mono">{item.format}</span>
                 </div>
               ) : (
@@ -272,7 +272,7 @@ export const AdminMedia: React.FC = () => {
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     referrerPolicy="no-referrer"
                   />
-                  <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/70 backdrop-blur-md text-[10px] font-mono text-white">
+                  <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/75 backdrop-blur-md text-[10px] font-mono text-white">
                     {item.format}
                   </span>
                 </div>
@@ -281,15 +281,15 @@ export const AdminMedia: React.FC = () => {
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold text-white truncate">{item.title}</h4>
-                  <span className="text-[10px] text-slate-500 font-mono">{item.size}</span>
+                  <span className="text-[10px] text-slate-400 font-mono">{item.size}</span>
                 </div>
                 <div className="flex items-center justify-between pt-1">
-                  <span className="text-[10px] text-slate-400 truncate max-w-[180px] font-mono">
+                  <span className="text-[10px] text-slate-300 truncate max-w-[180px] font-mono">
                     {item.url}
                   </span>
                   <button
                     onClick={() => handleCopy(item.url)}
-                    className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-purple-600 text-slate-300 hover:text-white text-[11px] font-semibold flex items-center gap-1 transition-colors"
+                    className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-[#dc143c] text-slate-200 hover:text-white text-[11px] font-semibold flex items-center gap-1 transition-colors"
                   >
                     {copiedUrl === item.url ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedUrl === item.url ? 'Copied' : 'Copy URL'}</span>

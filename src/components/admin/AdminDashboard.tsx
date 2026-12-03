@@ -77,14 +77,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
   // Guard against non-admin visitors
   if (!isAdmin) {
     return (
-      <div className="min-h-screen bg-[#050509] flex items-center justify-center p-6 text-center">
-        <div className="max-w-md w-full bg-[#12121c] border border-red-500/30 rounded-3xl p-8 flex flex-col items-center gap-6 shadow-2xl">
+      <div className="min-h-screen bg-[#070204] flex items-center justify-center p-6 text-center">
+        <div className="max-w-md w-full bg-[#14060c] border border-red-500/30 rounded-3xl p-8 flex flex-col items-center gap-6 shadow-2xl">
           <div className="w-16 h-16 rounded-2xl bg-red-600/20 text-red-400 flex items-center justify-center">
             <AlertOctagon className="w-8 h-8" />
           </div>
           <div>
             <h2 className="text-2xl font-extrabold text-white">Access Restricted</h2>
-            <p className="text-xs text-slate-400 mt-2 leading-relaxed">
+            <p className="text-xs text-slate-300 mt-2 leading-relaxed">
               This area is restricted to authorized CINEVERSE Administrators. Access requires an authenticated session with verified admin privileges.
             </p>
           </div>
@@ -92,13 +92,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full">
             <button
               onClick={onExitAdmin}
-              className="w-full py-3 rounded-xl bg-white/5 hover:bg-white/10 text-white font-semibold text-xs border border-white/10 transition-colors"
+              className="w-full py-3 rounded-xl bg-white/5 hover:bg-white/10 text-white font-semibold text-xs border border-red-500/20 transition-colors"
             >
               Return to Streaming
             </button>
             <button
               onClick={openAuthModal}
-              className="w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-lg shadow-purple-600/30 transition-all"
+              className="w-full py-3 rounded-xl cine-btn-primary text-white font-bold text-xs transition-all"
             >
               Sign In with Admin Account
             </button>
@@ -120,36 +120,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
   ] as const;
 
   return (
-    <div className="min-h-screen bg-[#050509] text-slate-100 flex flex-col md:flex-row">
+    <div className="min-h-screen bg-[#070204] text-white flex flex-col md:flex-row">
       
       {/* Mobile Header */}
-      <div className="md:hidden flex items-center justify-between p-4 bg-[#09090e] border-b border-white/10">
+      <div className="md:hidden flex items-center justify-between p-4 bg-[#090205] border-b border-red-500/15">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-purple-600 to-blue-500 flex items-center justify-center shadow-md">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#dc143c] to-[#ff2e88] flex items-center justify-center shadow-md shadow-red-600/30">
             <ShieldCheck className="w-4 h-4 text-white" />
           </div>
           <span className="font-bold text-white text-base">CINEVERSE CMS</span>
         </div>
         <button
           onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="p-2 rounded-xl bg-white/5 text-slate-300"
+          className="p-2 rounded-xl bg-white/5 text-slate-200 border border-red-500/20"
         >
           {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
       </div>
 
       {/* Sidebar Navigation */}
-      <aside className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#09090e] border-r border-white/10 p-5 flex flex-col justify-between transition-transform duration-200 md:static md:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#090205] border-r border-red-500/15 p-5 flex flex-col justify-between transition-transform duration-200 md:static md:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex flex-col gap-6">
           {/* Brand Wordmark */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-blue-500 flex items-center justify-center shadow-lg shadow-purple-600/30">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#dc143c] to-[#ff2e88] flex items-center justify-center shadow-lg shadow-red-600/30">
                 <ShieldCheck className="w-5 h-5 text-white" />
               </div>
               <div>
                 <div className="font-extrabold text-white tracking-wider text-sm">CINEVERSE</div>
-                <div className="text-[10px] text-purple-400 font-mono tracking-widest uppercase">Admin CMS</div>
+                <div className="text-[10px] text-pink-400 font-mono tracking-widest uppercase">Admin CMS</div>
               </div>
             </div>
           </div>
@@ -164,7 +164,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
                 <button
                   key={item.id}
                   onClick={() => { setActiveTab(item.id); setSidebarOpen(false); }}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${active ? 'bg-gradient-to-r from-purple-600 to-blue-600 text-white shadow-lg shadow-purple-600/30' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${active ? 'cine-btn-primary text-white' : 'text-slate-300 hover:text-white hover:bg-red-600/10'}`}
                 >
                   <div className="flex items-center gap-3">
                     <Icon className="w-4 h-4" />
@@ -177,10 +177,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
         </div>
 
         {/* Sidebar Footer Controls */}
-        <div className="flex flex-col gap-3 pt-4 border-t border-white/10">
+        <div className="flex flex-col gap-3 pt-4 border-t border-red-500/15">
           <button
             onClick={onExitAdmin}
-            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white text-xs font-semibold border border-white/10 transition-colors"
+            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-red-600/15 text-slate-200 hover:text-white text-xs font-semibold border border-red-500/20 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Return to Site</span>
@@ -211,7 +211,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 min-h-screen bg-[#050509] p-6 sm:p-10 overflow-y-auto">
+      <main className="flex-1 min-h-screen bg-[#070204] p-6 sm:p-10 overflow-y-auto">
         <div className="max-w-7xl mx-auto flex flex-col gap-6">
           {seedNotice && (
             <div className={`p-4 rounded-2xl border text-xs flex items-center justify-between gap-3 ${

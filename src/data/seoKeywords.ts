@@ -1,0 +1,386 @@
+import { MovieItem } from '../types/movie';
+
+export interface KeywordStrategyEntry {
+  category: string;
+  primaryKeyword: string;
+  secondaryKeywords: string[];
+  longTailKeywords: string[];
+  searchIntent: 'Informational' | 'Navigational' | 'Transactional / Watch' | 'Discovery';
+  landingPage: string;
+  variations: string[];
+}
+
+/**
+ * Verified CINEVERSE Keyword Strategy (no fabricated search volume, KD, or competition metrics).
+ */
+export const KEYWORD_RESEARCH_STRATEGY: KeywordStrategyEntry[] = [
+  {
+    category: 'Free Movies Online',
+    primaryKeyword: 'free movies online',
+    secondaryKeywords: ['watch free movies', 'free movie catalog', 'stream movies free'],
+    longTailKeywords: [
+      'where to watch free movies online without subscription',
+      'free authorized movie streaming links online'
+    ],
+    searchIntent: 'Discovery',
+    landingPage: '/collections/free-movies',
+    variations: ['free online movies', 'watch movies for free', 'free movie streaming guide']
+  },
+  {
+    category: 'Watch Movies Online Free Legally',
+    primaryKeyword: 'watch movies online free legally',
+    secondaryKeywords: ['legal free movies', 'licensed free films', 'ad-free movie discovery'],
+    longTailKeywords: [
+      'watch licensed and authorized movies online free legally',
+      'legally available free films and series catalog'
+    ],
+    searchIntent: 'Transactional / Watch',
+    landingPage: '/collections/free-movies',
+    variations: ['watch free legal movies', 'legal online movie directory', 'authorized movie streams']
+  },
+  {
+    category: 'Public Domain Movies',
+    primaryKeyword: 'public domain movies',
+    secondaryKeywords: ['public domain films online', 'copyright free movies', 'archive classic films'],
+    longTailKeywords: [
+      'watch public domain movies online free legally',
+      'curated public domain cinema collection'
+    ],
+    searchIntent: 'Discovery',
+    landingPage: '/collections/public-domain-classics',
+    variations: ['public domain cinema', 'open access movies', 'public domain film archive']
+  },
+  {
+    category: 'Free Classic Movies',
+    primaryKeyword: 'free classic movies',
+    secondaryKeywords: ['classic cinema online', 'vintage movies free', 'timeless classic films'],
+    longTailKeywords: [
+      'watch free classic movies online by genre',
+      'classic mystery and sci-fi films to discover'
+    ],
+    searchIntent: 'Discovery',
+    landingPage: '/collections/public-domain-classics',
+    variations: ['classic movies free online', 'retro classic cinema', 'classic films collection']
+  },
+  {
+    category: 'Action Movies',
+    primaryKeyword: 'action movies',
+    secondaryKeywords: ['action films online', 'high octane action cinema', 'action thrillers'],
+    longTailKeywords: [
+      'best action movies to discover and watch online',
+      'action movies with cast and synopsis details'
+    ],
+    searchIntent: 'Discovery',
+    landingPage: '/genre/action',
+    variations: ['action cinema', 'action adventure films', 'action movie catalog']
+  },
+  {
+    category: 'Horror Movies',
+    primaryKeyword: 'horror movies',
+    secondaryKeywords: ['horror films', 'supernatural suspense', 'scary movies online'],
+    longTailKeywords: [
+      'discover suspenseful horror movies and dark thrillers',
+      'browse horror films by release year and language'
+    ],
+    searchIntent: 'Discovery',
+    landingPage: '/genre/horror',
+    variations: ['horror cinema', 'psychological horror movies', 'horror film guide']
+  },
+  {
+    category: 'Thriller Movies',
+    primaryKeyword: 'thriller movies',
+    secondaryKeywords: ['mystery thriller films', 'crime thriller movies', 'suspense cinema'],
+    longTailKeywords: [
+      'top thriller and mystery movies to watch online',
+      'crime and cyber thriller films catalog'
+    ],
+    searchIntent: 'Discovery',
+    landingPage: '/genre/thriller',
+    variations: ['thriller films', 'mystery thrillers', 'suspense thriller movies']
+  },
+  {
+    category: 'Comedy Movies',
+    primaryKeyword: 'comedy movies',
+    secondaryKeywords: ['comedy films online', 'family comedy', 'lighthearted movies'],
+    longTailKeywords: [
+      'watch fun comedy movies and feel good films online',
+      'browse comedy titles by language and year'
+    ],
+    searchIntent: 'Discovery',
+    landingPage: '/genre/comedy',
+    variations: ['comedy cinema', 'funny movies', 'comedy movie collection']
+  },
+  {
+    category: 'Romance Movies',
+    primaryKeyword: 'romance movies',
+    secondaryKeywords: ['romantic drama films', 'love stories', 'romantic cinema'],
+    longTailKeywords: [
+      'discover romantic drama and romance movies online',
+      'romance films with cast synopsis and details'
+    ],
+    searchIntent: 'Discovery',
+    landingPage: '/genre/romance',
+    variations: ['romantic movies', 'romance drama films', 'love story movies']
+  },
+  {
+    category: 'Sci-Fi Movies',
+    primaryKeyword: 'sci-fi movies',
+    secondaryKeywords: ['science fiction films', 'cyberpunk movies', 'space exploration cinema'],
+    longTailKeywords: [
+      'discover sci-fi and cyberpunk movies online',
+      'futuristic science fiction movies and series'
+    ],
+    searchIntent: 'Discovery',
+    landingPage: '/genre/sci-fi',
+    variations: ['science fiction movies', 'scifi films', 'futuristic sci-fi cinema']
+  },
+  {
+    category: 'Adventure Movies',
+    primaryKeyword: 'adventure movies',
+    secondaryKeywords: ['fantasy adventure films', 'quest cinema', 'action adventure'],
+    longTailKeywords: [
+      'epic adventure and fantasy movies to watch online',
+      'discover adventure films with detailed synopses'
+    ],
+    searchIntent: 'Discovery',
+    landingPage: '/genre/adventure',
+    variations: ['adventure cinema', 'fantasy adventure movies', 'expedition films']
+  },
+  {
+    category: 'Documentary Movies',
+    primaryKeyword: 'documentary movies',
+    secondaryKeywords: ['nature documentaries', 'science documentary films', 'non-fiction cinema'],
+    longTailKeywords: [
+      'watch educational documentary movies and nature films',
+      'free science and deep ocean documentaries online'
+    ],
+    searchIntent: 'Informational',
+    landingPage: '/genre/documentary',
+    variations: ['documentary films', 'nature documentary movies', 'nonfiction film guide']
+  },
+  {
+    category: 'Latest Movie Releases',
+    primaryKeyword: 'latest movie releases',
+    secondaryKeywords: ['new authorized releases', 'recent movies 2026', 'new TV series'],
+    longTailKeywords: [
+      'browse latest authorized movie releases and trending films',
+      'newly added movies and TV episodes on CINEVERSE'
+    ],
+    searchIntent: 'Discovery',
+    landingPage: '/collections/latest-releases',
+    variations: ['newest movies', 'recent movie releases', 'trending movies online']
+  }
+];
+
+export interface GenreSeoProfile {
+  name: string;
+  slug: string;
+  headline: string;
+  metaDescription: string;
+  intro: string;
+  relatedGenres: string[];
+}
+
+export const GENRE_SEO_PROFILES: Record<string, GenreSeoProfile> = {
+  action: {
+    name: 'Action',
+    slug: 'action',
+    headline: 'Action Movies & High-Stakes Cinema',
+    metaDescription: 'Explore Action movies and adrenaline-driven series on CINEVERSE. Browse casts, synopses, trailers, and authorized streaming links.',
+    intro: 'Discover fast-paced action movies, heist thrillers, and kinetic series featuring detailed synopses, cast credits, and direct or TeraBox viewing options.',
+    relatedGenres: ['Thriller', 'Adventure', 'Sci-Fi', 'Cyberpunk']
+  },
+  horror: {
+    name: 'Horror',
+    slug: 'horror',
+    headline: 'Horror Movies & Atmospheric Suspense',
+    metaDescription: 'Browse Horror movies, supernatural suspense, and chilling thrillers on CINEVERSE with cast credits, synopses, and viewing links.',
+    intro: 'Dive into atmospheric horror movies, dark mysteries, and psychological suspense titles organized by release year, language, and rating.',
+    relatedGenres: ['Thriller', 'Mystery', 'Dark Fantasy']
+  },
+  thriller: {
+    name: 'Thriller',
+    slug: 'thriller',
+    headline: 'Thriller Movies & Mystery Suspense',
+    metaDescription: 'Discover gripping Thriller movies and detective mysteries on CINEVERSE. View cast profiles, story summaries, and streaming links.',
+    intro: 'Uncover high-tension thriller movies, cyber-espionage plots, and international crime mysteries curated across movies and multi-season series.',
+    relatedGenres: ['Action', 'Mystery', 'Cyberpunk', 'Horror']
+  },
+  comedy: {
+    name: 'Comedy',
+    slug: 'comedy',
+    headline: 'Comedy Movies & Lighthearted Favorites',
+    metaDescription: 'Browse Comedy movies and entertaining series on CINEVERSE. Explore storylines, languages, and authorized watch links.',
+    intro: 'Find lighthearted comedy movies and ensemble stories designed for effortless discovery by release year, runtime, and language.',
+    relatedGenres: ['Romance', 'Adventure', 'Drama', 'Animation']
+  },
+  romance: {
+    name: 'Romance',
+    slug: 'romance',
+    headline: 'Romance Movies & Emotional Dramas',
+    metaDescription: 'Explore Romance movies and heartfelt dramatic stories on CINEVERSE with full metadata, trailers, and watch options.',
+    intro: 'Browse character-driven romance movies and emotional dramas featuring cast guides, synopses, and accessible viewing options.',
+    relatedGenres: ['Drama', 'Comedy', 'Fantasy']
+  },
+  'sci-fi': {
+    name: 'Sci-Fi',
+    slug: 'sci-fi',
+    headline: 'Sci-Fi Movies & Futuristic Worlds',
+    metaDescription: 'Discover Sci-Fi movies, space epics, and cyberpunk series on CINEVERSE with cast info, synopses, and streaming links.',
+    intro: 'Journey through speculative science fiction movies, deep-space expeditions, and near-future cyberpunk series with complete episode guides.',
+    relatedGenres: ['Cyberpunk', 'Adventure', 'Thriller', 'Documentary']
+  },
+  adventure: {
+    name: 'Adventure',
+    slug: 'adventure',
+    headline: 'Adventure Movies & Epic Quests',
+    metaDescription: 'Explore Adventure movies, fantasy quests, and global expeditions on CINEVERSE with cast credits and watch options.',
+    intro: 'Embark on sweeping adventure movies and fantasy journeys complete with detailed world-building notes, ratings, and watch links.',
+    relatedGenres: ['Action', 'Fantasy', 'Dark Fantasy', 'Sci-Fi']
+  },
+  documentary: {
+    name: 'Documentary',
+    slug: 'documentary',
+    headline: 'Documentary Movies & Real-World Cinema',
+    metaDescription: 'Discover Documentary movies covering science, nature, and exploration on CINEVERSE with synopses and viewing details.',
+    intro: 'Explore visually rich documentary movies illuminating ocean depths, natural science, and real-world frontiers.',
+    relatedGenres: ['Sci-Fi', 'Drama', 'Adventure']
+  },
+  cyberpunk: {
+    name: 'Cyberpunk',
+    slug: 'cyberpunk',
+    headline: 'Cyberpunk Movies & Neo-Noir Sci-Fi',
+    metaDescription: 'Browse Cyberpunk movies and animated series on CINEVERSE featuring neon-noir worlds, cast lists, and watch options.',
+    intro: 'Explore neon-lit cyberpunk cinema blending artificial intelligence, cyber-heists, and atmospheric neo-noir storytelling.',
+    relatedGenres: ['Sci-Fi', 'Action', 'Thriller', 'Animation']
+  },
+  'dark-fantasy': {
+    name: 'Dark Fantasy',
+    slug: 'dark-fantasy',
+    headline: 'Dark Fantasy Movies & Mythic Realms',
+    metaDescription: 'Discover Dark Fantasy movies and mythic sagas on CINEVERSE with synopses, cast credits, and viewing details.',
+    intro: 'Step into mythic dark fantasy worlds filled with ancient prophecies, atmospheric battles, and dramatic character arcs.',
+    relatedGenres: ['Fantasy', 'Adventure', 'Action', 'Horror']
+  },
+  drama: {
+    name: 'Drama',
+    slug: 'drama',
+    headline: 'Drama Movies & Character-Driven Series',
+    metaDescription: 'Explore Drama movies and acclaimed episodic series on CINEVERSE with story overviews, cast profiles, and watch links.',
+    intro: 'Discover thoughtful drama movies and character-focused series across multiple languages and release eras.',
+    relatedGenres: ['Romance', 'Mystery', 'Sci-Fi', 'Thriller']
+  },
+  animation: {
+    name: 'Animation',
+    slug: 'animation',
+    headline: 'Animated Series & Visual Storytelling',
+    metaDescription: 'Browse Animation movies and series on CINEVERSE with episode guides, cast credits, and authorized watch links.',
+    intro: 'Enjoy stylized animated stories and imaginative episodic series showcased with high-contrast artwork and full metadata.',
+    relatedGenres: ['Fantasy', 'Sci-Fi', 'Adventure', 'Comedy']
+  },
+  mystery: {
+    name: 'Mystery',
+    slug: 'mystery',
+    headline: 'Mystery Movies & Mind-Bending Investigations',
+    metaDescription: 'Discover Mystery movies and investigative series on CINEVERSE with synopses, ratings, and viewing links.',
+    intro: 'Follow intricate mystery plots, temporal puzzles, and global investigations across curated films and series.',
+    relatedGenres: ['Thriller', 'Horror', 'Drama', 'Sci-Fi']
+  },
+  fantasy: {
+    name: 'Fantasy',
+    slug: 'fantasy',
+    headline: 'Fantasy Movies & Imaginative Cinema',
+    metaDescription: 'Explore Fantasy movies and arcane adventures on CINEVERSE with cast information, story synopses, and watch options.',
+    intro: 'Explore imaginative fantasy films combining mystery, historic intrigue, and richly crafted worlds.',
+    relatedGenres: ['Dark Fantasy', 'Adventure', 'Animation', 'Mystery']
+  }
+};
+
+export interface CollectionDefinition {
+  slug: 'free-movies' | 'public-domain-classics' | 'latest-releases';
+  title: string;
+  seoTitle: string;
+  metaDescription: string;
+  heading: string;
+  intro: string;
+  legalNote: string;
+}
+
+export const COLLECTION_DEFINITIONS: Record<string, CollectionDefinition> = {
+  'free-movies': {
+    slug: 'free-movies',
+    title: 'Free & Authorized Movies',
+    seoTitle: 'Watch Free Movies & Authorized Catalog Online — CINEVERSE',
+    metaDescription: 'Browse free-to-discover movies and series on CINEVERSE. No subscription fee to browse metadata, trailers, and authorized external watch links.',
+    heading: 'Free & Authorized Movie Collection',
+    intro:
+      'CINEVERSE is free to browse without any subscription fee. Explore published movies and TV series with complete metadata, cast credits, trailers, and administrator-configured watch or TeraBox links.',
+    legalNote:
+      'External streaming platforms such as TeraBox operate independently under their own terms and privacy policies. Only authorized or publicly permitted listings are surfaced.'
+  },
+  'public-domain-classics': {
+    slug: 'public-domain-classics',
+    title: 'Classic & Archive Discovery',
+    seoTitle: 'Free Classic & Public-Domain Inspired Cinema — CINEVERSE',
+    metaDescription: 'Discover classic cinema, timeless mysteries, and archive-inspired films organized by year, genre, and language on CINEVERSE.',
+    heading: 'Classic & Timeless Cinema Collection',
+    intro:
+      'Browse timeless stories, historical mysteries, and earlier-era titles alongside curated genres designed for fans of classic narrative cinema and documentaries.',
+    legalNote:
+      'CINEVERSE displays catalog metadata and authorized links only; external media hosts remain governed by their own licensing and access terms.'
+  },
+  'latest-releases': {
+    slug: 'latest-releases',
+    title: 'Latest Authorized Releases',
+    seoTitle: 'Latest Movie Releases & New Catalog Additions — CINEVERSE',
+    metaDescription: 'Discover the latest movie releases and newly added TV series on CINEVERSE, sorted by release year and recent catalog updates.',
+    heading: 'Latest Movie Releases & Recent Additions',
+    intro:
+      'Stay up to date with the newest published feature films and episodic series added to the CINEVERSE catalog, complete with genres, languages, and viewing links.',
+    legalNote:
+      'All listed releases represent entries published by authorized site administrators.'
+  }
+};
+
+export function slugifyText(value: string): string {
+  return (value || '')
+    .toLowerCase()
+    .trim()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+}
+
+export function getMovieSlug(movie: Pick<MovieItem, 'id' | 'slug' | 'title'>): string {
+  const baseSlug = movie.slug ? slugifyText(movie.slug) : slugifyText(movie.title);
+  if (baseSlug) return baseSlug;
+  return slugifyText(movie.id) || 'title';
+}
+
+export function getMovieCanonicalPath(movie: Pick<MovieItem, 'id' | 'slug' | 'title'>): string {
+  return `/movie/${encodeURIComponent(getMovieSlug(movie))}`;
+}
+
+export function getGenrePath(genreName: string): string {
+  return `/genre/${encodeURIComponent(slugifyText(genreName))}`;
+}
+
+export function resolveGenreProfile(genreSlug: string): GenreSeoProfile {
+  const cleanSlug = slugifyText(decodeURIComponent(genreSlug || ''));
+  if (GENRE_SEO_PROFILES[cleanSlug]) {
+    return GENRE_SEO_PROFILES[cleanSlug];
+  }
+  const readable = cleanSlug
+    .split('-')
+    .filter(Boolean)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ') || 'Movies';
+  return {
+    name: readable,
+    slug: cleanSlug || 'movies',
+    headline: `${readable} Movies & Series`,
+    metaDescription: `Discover ${readable} movies and TV series on CINEVERSE with full synopses, cast credits, release years, and viewing links.`,
+    intro: `Browse published ${readable} titles in the CINEVERSE catalog with detailed overviews, language filters, and related genre suggestions.`,
+    relatedGenres: ['Action', 'Sci-Fi', 'Thriller', 'Drama']
+  };
+}

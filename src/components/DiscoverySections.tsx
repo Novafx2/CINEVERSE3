@@ -6,6 +6,7 @@ import { MovieItem } from '../types/movie';
 import { MovieRow } from './MovieRow';
 import { genresList, languagesList } from '../data/mockMovies';
 import { isPublishedContent } from '../services/searchService';
+import { getGenrePath } from '../data/seoKeywords';
 
 interface DiscoverySectionsProps {
   movies: MovieItem[];
@@ -14,6 +15,7 @@ interface DiscoverySectionsProps {
   onPlay: (movie: MovieItem) => void;
   onFilterByGenre: (genre: string) => void;
   onFilterByLanguage: (language: string) => void;
+  onNavigatePath?: (path: string) => void;
 }
 
 export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
@@ -22,7 +24,8 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
   onSelect,
   onPlay,
   onFilterByGenre,
-  onFilterByLanguage
+  onFilterByLanguage,
+  onNavigatePath
 }) => {
   // Only published content (exclude drafts and archived items)
   // Published titles appear here even without streaming links configured
@@ -125,8 +128,56 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
     return Array.from(set).slice(0, 8);
   }, [published]);
 
+  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, path: string, fallback?: () => void) => {
+    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+      e.preventDefault();
+      if (onNavigatePath) {
+        onNavigatePath(path);
+      } else {
+        fallback?.();
+      }
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6 relative z-20">
+      {/* Editorial Homepage H1 & Curated Collection Links */}
+      <section aria-label="Catalog Overview" className="px-6 pt-6 pb-2 max-w-7xl mx-auto w-full">
+        <div className="cine-card-glass rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="flex flex-col gap-2 max-w-2xl">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight text-balance">
+              CINEVERSE — Free &amp; Authorized Movies and TV Series Discovery
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+              Explore curated action, sci-fi, thriller, documentary, and classic cinema with full
+              synopses, cast credits, trailers, and verified watch links.
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+            <a
+              href="/collections/free-movies"
+              onClick={(e) => handleNavClick(e, '/collections/free-movies')}
+              className="cine-btn-primary px-4 py-2 rounded-xl text-xs font-semibold"
+            >
+              Free &amp; Authorized Movies
+            </a>
+            <a
+              href="/collections/public-domain-classics"
+              onClick={(e) => handleNavClick(e, '/collections/public-domain-classics')}
+              className="px-4 py-2 rounded-xl bg-[#18070f] hover:bg-red-950/60 text-white border border-red-500/25 hover:border-pink-500/50 text-xs font-semibold transition-colors"
+            >
+              Classic Cinema
+            </a>
+            <a
+              href="/collections/latest-releases"
+              onClick={(e) => handleNavClick(e, '/collections/latest-releases')}
+              className="px-4 py-2 rounded-xl bg-[#18070f] hover:bg-red-950/60 text-white border border-red-500/25 hover:border-pink-500/50 text-xs font-semibold transition-colors"
+            >
+              Latest Releases
+            </a>
+          </div>
+        </div>
+      </section>
       
       {/* Continue Watching (Persistent User Queue) */}
       {continueWatchingMovies.length > 0 && (
@@ -182,34 +233,36 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
       <section className="py-8 px-6 max-w-7xl mx-auto w-full">
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-3">
-            <div className="w-1.5 h-6 rounded-full bg-gradient-to-b from-purple-500 to-blue-500" />
+            <div className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#dc143c] to-[#ff2e88]" />
             <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-              <Compass className="w-5 h-5 text-purple-400" />
+              <Compass className="w-5 h-5 text-pink-400" />
               <span>Browse by Genre</span>
             </h2>
           </div>
-          <span className="text-xs text-slate-400 font-mono hidden sm:inline">Explore curated film universes</span>
+          <span className="text-xs text-slate-300 font-mono hidden sm:inline">Explore curated film universes</span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3.5">
           {activeGenres.map(genre => {
             const count = published.filter(m => (m.genres || []).includes(genre)).length;
+            const genreHref = getGenrePath(genre);
             return (
-              <button
+              <a
                 key={genre}
-                onClick={() => onFilterByGenre(genre)}
-                className="group p-4 rounded-2xl bg-[#12121c] border border-white/5 hover:border-purple-500/50 hover:bg-[#1a1829] transition-all text-left flex flex-col justify-between h-24 hover:scale-[1.02] shadow-lg shadow-black/40"
+                href={genreHref}
+                onClick={(e) => handleNavClick(e, genreHref, () => onFilterByGenre(genre))}
+                className="cine-card-glass group p-4 rounded-2xl text-left flex flex-col justify-between h-24 hover:scale-[1.02]"
               >
                 <div className="flex items-center justify-between w-full">
-                  <span className="text-xs font-mono text-purple-400/80 group-hover:text-purple-300">
+                  <span className="text-xs font-mono text-pink-300 group-hover:text-pink-200">
                     {count} {count === 1 ? 'title' : 'titles'}
                   </span>
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-purple-400 group-hover:translate-x-0.5 transition-all" />
+                  <ArrowRight className="w-3.5 h-3.5 text-rose-300/60 group-hover:text-pink-400 group-hover:translate-x-0.5 transition-all" />
                 </div>
-                <span className="text-sm font-bold text-white group-hover:text-purple-200 transition-colors">
+                <span className="text-sm font-bold text-white group-hover:text-pink-200 transition-colors">
                   {genre}
                 </span>
-              </button>
+              </a>
             );
           })}
         </div>
@@ -249,13 +302,13 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
       <section className="py-6 px-6 max-w-7xl mx-auto w-full">
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-3">
-            <div className="w-1.5 h-6 rounded-full bg-gradient-to-b from-purple-500 to-blue-500" />
+            <div className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#dc143c] to-[#ff2e88]" />
             <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-              <Globe className="w-5 h-5 text-blue-400" />
+              <Globe className="w-5 h-5 text-pink-400" />
               <span>Browse by Language</span>
             </h2>
           </div>
-          <span className="text-xs text-slate-400 font-mono hidden sm:inline">International catalog</span>
+          <span className="text-xs text-slate-300 font-mono hidden sm:inline">International catalog</span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -265,18 +318,18 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
               <button
                 key={lang}
                 onClick={() => onFilterByLanguage(lang)}
-                className="group p-4 rounded-2xl bg-[#12121c] border border-white/5 hover:border-blue-500/50 hover:bg-[#121729] transition-all text-left flex items-center justify-between shadow-lg shadow-black/40 hover:scale-[1.02]"
+                className="cine-card-glass group p-4 rounded-2xl text-left flex items-center justify-between hover:scale-[1.02]"
               >
                 <div className="flex flex-col">
-                  <span className="text-sm font-bold text-white group-hover:text-blue-200 transition-colors">
+                  <span className="text-sm font-bold text-white group-hover:text-pink-200 transition-colors">
                     {lang}
                   </span>
-                  <span className="text-xs text-slate-400 font-mono">
+                  <span className="text-xs text-slate-300 font-mono">
                     {count} {count === 1 ? 'title' : 'titles'} available
                   </span>
                 </div>
-                <div className="w-8 h-8 rounded-xl bg-white/5 group-hover:bg-blue-600/20 flex items-center justify-center transition-colors">
-                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all" />
+                <div className="w-8 h-8 rounded-xl bg-red-500/15 group-hover:bg-[#dc143c]/35 flex items-center justify-center transition-colors">
+                  <ArrowRight className="w-4 h-4 text-pink-300 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
                 </div>
               </button>
             );
