@@ -30,6 +30,7 @@ import { MovieDetailPage } from './components/MovieDetailPage';
 import { AboutView } from './components/AboutView';
 import { ContactView } from './components/ContactView';
 import { SurpriseMeWidget } from './components/SurpriseMeWidget';
+import { AnnouncementBar } from './components/AnnouncementBar';
 import {
   COLLECTION_DEFINITIONS,
   GENRE_SEO_PROFILES,
@@ -573,6 +574,7 @@ function MainAppContent() {
 
   return (
     <div className="min-h-screen bg-transparent text-white flex flex-col selection:bg-[#E50935] selection:text-white">
+      <AnnouncementBar />
       <Navbar
         currentTab={currentTab}
         setCurrentTab={setCurrentTab}
