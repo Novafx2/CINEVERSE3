@@ -21,7 +21,7 @@ export const AuthModal: React.FC = () => {
         <button
           onClick={closeAuthModal}
           aria-label="Close modal"
-          className="absolute top-6 right-6 p-2.5 rounded-full bg-white/5 hover:bg-[#dc143c] text-white transition-colors"
+          className="absolute top-6 right-6 p-2.5 rounded-full bg-white/5 hover:bg-[#E50935] text-white transition-colors min-h-[42px] min-w-[42px] flex items-center justify-center"
         >
           <X className="w-5 h-5" />
         </button>
@@ -31,19 +31,19 @@ export const AuthModal: React.FC = () => {
           <img
             src="/icon-192.png"
             alt="Cinverse Movies Logo"
-            className="w-14 h-14 rounded-2xl object-cover shadow-xl shadow-rose-600/30 border border-red-500/35 mb-1"
+            className="w-14 h-14 rounded-2xl object-cover shadow-xl shadow-[#E50935]/25 border border-[#E50935]/35 mb-1"
           />
           <h2 className="text-2xl font-extrabold text-white tracking-tight">
             Sign In to CINEVERSE
           </h2>
-          <p className="text-xs text-slate-300">
+          <p className="text-xs text-[#B8B4BC]">
             Access your watchlist, 4K HDR streaming, and personalized profile across devices.
           </p>
         </div>
 
         {/* Error Message Display */}
         {errorMessage && (
-          <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center gap-3 text-red-300 text-xs">
+          <div className="p-3.5 rounded-xl bg-[#E50935]/10 border border-[#E50935]/30 flex items-center gap-3 text-red-300 text-xs">
             <AlertCircle className="w-5 h-5 shrink-0" />
             <span>{errorMessage}</span>
           </div>
@@ -54,10 +54,10 @@ export const AuthModal: React.FC = () => {
           <button
             onClick={handleGoogleLogin}
             disabled={isSigningIn}
-            className="w-full py-4 px-6 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-sm shadow-xl flex items-center justify-center gap-3 transition-all hover:scale-[1.02] disabled:opacity-50 disabled:pointer-events-none"
+            className="w-full py-4 px-6 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-sm shadow-xl flex items-center justify-center gap-3 transition-all hover:scale-[1.02] disabled:opacity-50 disabled:pointer-events-none min-h-[52px]"
           >
             {isSigningIn ? (
-              <Loader2 className="w-5 h-5 animate-spin text-[#dc143c]" />
+              <Loader2 className="w-5 h-5 animate-spin text-[#E50935]" />
             ) : (
               <svg className="w-5 h-5" viewBox="0 0 24 24">
                 <path

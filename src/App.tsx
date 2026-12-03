@@ -29,6 +29,7 @@ import { GenreCollectionView } from './components/GenreCollectionView';
 import { MovieDetailPage } from './components/MovieDetailPage';
 import { AboutView } from './components/AboutView';
 import { ContactView } from './components/ContactView';
+import { SurpriseMeWidget } from './components/SurpriseMeWidget';
 import {
   COLLECTION_DEFINITIONS,
   GENRE_SEO_PROFILES,
@@ -81,7 +82,7 @@ function parseRouteFromLocation(): RouteState {
   if (pathname === '/movies') return { kind: 'movies' };
   if (pathname === '/tv-series') return { kind: 'tv' };
   if (pathname === '/trending') return { kind: 'trending' };
-  if (pathname === '/categories') return { kind: 'categories' };
+  if (pathname === '/categories' || pathname === '/genres') return { kind: 'categories' };
   if (pathname === '/about') return { kind: 'about' };
   if (pathname === '/contact') return { kind: 'contact' };
   if (pathname === '/privacy-policy') return { kind: 'privacy-policy' };
@@ -571,7 +572,7 @@ function MainAppContent() {
   const currentTab = routeToNavTab(route);
 
   return (
-    <div className="min-h-screen bg-transparent text-white flex flex-col selection:bg-[#dc143c] selection:text-white">
+    <div className="min-h-screen bg-transparent text-white flex flex-col selection:bg-[#E50935] selection:text-white">
       <Navbar
         currentTab={currentTab}
         setCurrentTab={setCurrentTab}
@@ -596,11 +597,12 @@ function MainAppContent() {
           <div className="flex flex-col gap-2 pb-12">
             <HeroBanner
               movie={heroMovie}
+              movies={publishedMovies.length > 0 ? publishedMovies : movies}
               onPlay={(m) => handleStartPlay(m)}
               onDetails={handleOpenMoviePage}
             />
 
-            <div className="-mt-16">
+            <div className="mt-2 sm:mt-4">
               <DiscoverySections
                 movies={movies}
                 continueWatchingMovies={continueWatchingMovies}
@@ -638,29 +640,38 @@ function MainAppContent() {
         )}
 
         {route.kind === 'trending' && (
-          <div className="max-w-7xl mx-auto px-6 py-12 flex flex-col gap-8">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col gap-7 sm:gap-8">
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-3">
-                <div className="w-1.5 h-7 rounded-full bg-gradient-to-b from-[#dc143c] to-[#ff2e88]" />
-                <h1 className="text-3xl font-extrabold text-white tracking-tight">
+                <div className="w-1.5 h-8 rounded-full bg-[#E50935]" />
+                <h1 className="cine-section-heading text-3xl sm:text-5xl text-white">
                   Trending Worldwide
                 </h1>
               </div>
-              <p className="text-sm text-slate-300">
+              <p className="text-xs sm:text-sm text-[#B8B4BC]">
                 Most popular featured movies and TV series across CINEVERSE
               </p>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
-              {trendingMovies.map(movie => (
-                <div key={movie.id}>
-                  <MovieCard
-                    movie={movie}
-                    onSelect={handleOpenMoviePage}
-                    onPlay={(m) => handleStartPlay(m)}
-                  />
-                </div>
-              ))}
-            </div>
+            {isLoading && trendingMovies.length === 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-5 lg:gap-6">
+                {Array.from({ length: 10 }).map((_, idx) => (
+                  <div key={idx} className="cine-skeleton aspect-[2/3] w-full rounded-2xl border border-white/10" />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-5 lg:gap-6">
+                {trendingMovies.map(movie => (
+                  <div key={movie.id} className="min-w-0">
+                    <MovieCard
+                      movie={movie}
+                      fluid
+                      onSelect={handleOpenMoviePage}
+                      onPlay={(m) => handleStartPlay(m)}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -697,8 +708,20 @@ function MainAppContent() {
 
         {route.kind === 'movie' && (
           isLoading && !activeDetailMovie ? (
-            <div className="max-w-5xl mx-auto px-6 py-24 text-center text-sm text-slate-400">
-              Loading title details...
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 flex flex-col gap-8">
+              <div className="cine-skeleton h-5 w-48 rounded-lg" />
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
+                <div className="md:col-span-4 lg:col-span-3 aspect-[2/3] rounded-2xl cine-skeleton border border-white/10" />
+                <div className="md:col-span-8 lg:col-span-9 flex flex-col gap-4">
+                  <div className="cine-skeleton h-5 w-40 rounded-lg" />
+                  <div className="cine-skeleton h-14 w-3/4 rounded-xl" />
+                  <div className="cine-skeleton h-24 w-full max-w-2xl rounded-xl" />
+                  <div className="flex gap-3 pt-2">
+                    <div className="cine-skeleton h-12 w-36 rounded-xl" />
+                    <div className="cine-skeleton h-12 w-36 rounded-xl" />
+                  </div>
+                </div>
+              </div>
             </div>
           ) : (
             <MovieDetailPage
@@ -761,32 +784,32 @@ function MainAppContent() {
         )}
 
         {route.kind === 'not-found' && (
-          <div className="max-w-3xl mx-auto px-6 py-24 text-center flex flex-col items-center gap-5">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 py-24 text-center flex flex-col items-center gap-5">
             <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
               Page Not Found (404)
             </h1>
-            <p className="text-sm text-slate-300 max-w-md leading-relaxed">
-              The page <span className="font-mono text-pink-300">{route.path}</span> does not exist on CINEVERSE. Explore our movies, TV series, and genre hubs below.
+            <p className="text-sm text-[#B8B4BC] max-w-md leading-relaxed">
+              The page <span className="font-mono text-[#F04478]">{route.path}</span> does not exist on CINEVERSE. Explore our movies, TV series, and genre hubs below.
             </p>
             <div className="flex items-center gap-3 flex-wrap justify-center pt-2">
               <a
                 href="/"
                 onClick={(e) => { e.preventDefault(); navigateToPath('/'); }}
-                className="cine-btn-primary px-5 py-2.5 rounded-xl text-xs font-bold"
+                className="cine-btn-primary px-5 py-3 rounded-xl text-xs font-bold min-h-[44px] inline-flex items-center"
               >
                 Back to Home
               </a>
               <a
                 href="/movies"
                 onClick={(e) => { e.preventDefault(); navigateToPath('/movies'); }}
-                className="px-5 py-2.5 rounded-xl bg-[#15060c] hover:bg-red-950/60 text-white text-xs font-semibold border border-red-500/25 hover:border-pink-500/50 transition-colors"
+                className="cine-btn-secondary px-5 py-3 rounded-xl text-xs font-semibold min-h-[44px] inline-flex items-center"
               >
                 Browse Movies
               </a>
               <a
                 href="/categories"
                 onClick={(e) => { e.preventDefault(); navigateToPath('/categories'); }}
-                className="px-5 py-2.5 rounded-xl bg-[#15060c] hover:bg-red-950/60 text-white text-xs font-semibold border border-red-500/25 hover:border-pink-500/50 transition-colors"
+                className="cine-btn-secondary px-5 py-3 rounded-xl text-xs font-semibold min-h-[44px] inline-flex items-center"
               >
                 Browse Genres
               </a>
@@ -817,6 +840,12 @@ function MainAppContent() {
       <WelcomeNoticeModal
         isOpen={isWelcomeNoticeOpen}
         onClose={handleCloseWelcomeNotice}
+      />
+
+      <SurpriseMeWidget
+        movies={movies}
+        onDetails={(m) => setModalMovie(m)}
+        onPlay={(m) => handleStartPlay(m)}
       />
 
       <Footer

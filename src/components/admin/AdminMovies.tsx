@@ -112,6 +112,7 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
       language: 'English',
       synopsis: '',
       director: '',
+      aliases: [],
       posterUrl: '',
       backdropUrl: '',
       trailerUrl: '',
@@ -221,6 +222,7 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
         matchScore: typeof editingMovie.matchScore === 'number' ? editingMovie.matchScore : 95,
         language: editingMovie.language || 'English',
         synopsis: editingMovie.synopsis || '',
+        aliases: (editingMovie.aliases || []).map(a => a.trim()).filter(Boolean),
         posterUrl: nextPosterUrl,
         backdropUrl: nextBackdropUrl,
         cast: editingMovie.cast || [],
@@ -340,10 +342,10 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
-            <Film className="w-6 h-6 text-pink-400" />
+            <Film className="w-6 h-6 text-[#E50935]" />
             <span>Movies &amp; TeraBox Catalog</span>
           </h2>
-          <p className="text-xs text-slate-300 mt-1">
+          <p className="text-xs text-[#B8B4BC] mt-1">
             Upload a poster, enter the movie title, paste a TeraBox sharing or stream link, and publish ({featureMovies.length} movies)
           </p>
         </div>
@@ -358,26 +360,26 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="p-4 rounded-2xl bg-[#14060c] border border-red-500/20 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="p-4 rounded-2xl bg-[#141017] border border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="relative flex-1 w-full">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#B8B4BC]" />
           <input
             type="text"
             placeholder="Search movies by title..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-[#16070d] border border-red-500/20 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#e11d48]"
+            className="w-full bg-[#09090D] border border-white/10 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
           />
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="text-xs text-slate-300 font-semibold">Status:</span>
+          <span className="text-xs text-[#B8B4BC] font-semibold">Status:</span>
           {(['all', 'published', 'draft'] as const).map(s => (
             <button
               key={s}
               onClick={() => setStatusFilter(s)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold capitalize transition-colors ${
-                statusFilter === s ? 'bg-gradient-to-r from-[#dc143c] to-[#ff2e88] text-white shadow-md shadow-red-600/25' : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                statusFilter === s ? 'bg-[#E50935] text-white shadow-md shadow-[#E50935]/25' : 'bg-white/5 text-[#B8B4BC] hover:bg-white/10 hover:text-white'
               }`}
             >
               {s}
@@ -387,7 +389,7 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
       </div>
 
       {/* Movies Management Table */}
-      <div className="rounded-3xl bg-[#14060c] border border-red-500/20 overflow-hidden shadow-xl">
+      <div className="rounded-3xl bg-[#141017] border border-white/10 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="text-slate-300 uppercase tracking-wider bg-white/5 border-b border-red-500/15 text-[10px]">
@@ -533,10 +535,10 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
       {/* Simple Add / Edit Movie Modal */}
       {editingMovie && (
         <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="relative w-full max-w-2xl bg-[#0d0408] rounded-3xl border border-red-500/25 p-6 sm:p-8 shadow-2xl my-auto flex flex-col gap-5">
-            <div className="flex items-center justify-between pb-4 border-b border-red-500/15">
+          <div className="relative w-full max-w-2xl bg-[#141017] rounded-3xl border border-white/10 p-6 sm:p-8 shadow-2xl my-auto flex flex-col gap-5">
+            <div className="flex items-center justify-between pb-4 border-b border-white/10">
               <div className="flex items-center gap-2.5">
-                <Film className="w-5 h-5 text-pink-400" />
+                <Film className="w-5 h-5 text-[#E50935]" />
                 <h3 className="text-xl font-bold text-white">
                   {editingMovie.title ? `Edit "${editingMovie.title}"` : 'Add New Movie'}
                 </h3>
@@ -544,14 +546,14 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
 
               <button
                 onClick={handleCloseModal}
-                className="p-2 rounded-full bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white"
+                className="p-2 rounded-full bg-white/5 hover:bg-white/10 text-[#B8B4BC] hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {formError && (
-              <div className="p-3.5 rounded-2xl bg-red-600/15 border border-red-500/30 text-red-300 text-xs flex items-center justify-between gap-2">
+              <div className="p-3.5 rounded-2xl bg-[#E50935]/15 border border-[#E50935]/30 text-red-300 text-xs flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{formError}</span>
@@ -565,22 +567,22 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
             <form onSubmit={(e) => handleSaveForm(e, 'published')} className="flex flex-col gap-5 max-h-[75vh] overflow-y-auto pr-1">
               {/* 1. Movie Title */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-200 uppercase tracking-wider">
-                  1. Movie Title <span className="text-red-400">*</span>
+                <label className="text-xs font-bold text-white uppercase tracking-wider">
+                  1. Movie Title <span className="text-[#E50935]">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={editingMovie.title || ''}
                   onChange={(e) => setEditingMovie({ ...editingMovie, title: e.target.value })}
-                  className="bg-[#16070d] border border-red-500/20 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-[#e11d48]"
+                  className="bg-[#09090D] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
                   placeholder="Enter movie title..."
                 />
               </div>
 
               {/* 2. Movie Poster Image Upload */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-200 uppercase tracking-wider">
+                <label className="text-xs font-bold text-white uppercase tracking-wider">
                   2. Movie Poster Image Upload
                 </label>
                 <ImageUploadField
@@ -597,14 +599,14 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
               {/* 3. TeraBox Sharing / Streaming Link */}
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-bold text-slate-200 uppercase tracking-wider">
+                  <label className="text-xs font-bold text-white uppercase tracking-wider">
                     3. TeraBox Sharing / Streaming Link
                   </label>
                   {teraboxLink && (
                     <button
                       type="button"
                       onClick={() => setTeraboxLink('')}
-                      className="text-[11px] text-slate-300 hover:text-red-400 transition-colors"
+                      className="text-[11px] text-[#B8B4BC] hover:text-[#E50935] transition-colors"
                     >
                       Clear link
                     </button>
@@ -617,16 +619,16 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
                   onChange={(e) => setTeraboxLink(e.target.value)}
                   disabled={loadingStreamLink}
                   placeholder="https://terabox.com/s/... or direct .mp4 / .m3u8 URL"
-                  className="bg-[#16070d] border border-red-500/20 rounded-xl px-4 py-3 text-xs text-white font-mono placeholder-slate-400 focus:outline-none focus:border-[#e11d48]"
+                  className="bg-[#09090D] border border-white/10 rounded-xl px-4 py-3 text-xs text-white font-mono placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
                 />
 
                 {loadingStreamLink ? (
-                  <span className="text-[11px] text-slate-400 font-mono">Loading saved link...</span>
+                  <span className="text-[11px] text-[#B8B4BC] font-mono">Loading saved link...</span>
                 ) : linkPreview ? (
                   linkPreview.valid ? (
                     <span
                       className={`text-[11px] font-mono ${
-                        linkPreview.mode === 'terabox_share' ? 'text-pink-300' : 'text-emerald-400'
+                        linkPreview.mode === 'terabox_share' ? 'text-[#F04478]' : 'text-emerald-400'
                       }`}
                     >
                       {linkPreview.mode === 'terabox_share'
@@ -637,73 +639,73 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
                     <span className="text-[11px] font-mono text-red-400">{linkPreview.error}</span>
                   )
                 ) : (
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-[#B8B4BC]">
                     Optional at upload time. You can publish the poster now and add or replace the TeraBox link anytime.
                   </span>
                 )}
               </div>
 
               {/* Optional Collapsible Metadata Fields */}
-              <div className="border border-red-500/20 rounded-2xl bg-[#14060c]/80 overflow-hidden">
+              <div className="border border-white/10 rounded-2xl bg-[#19151B] overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setShowOptionalDetails(prev => !prev)}
-                  className="w-full px-4 py-3 flex items-center justify-between text-xs font-bold text-slate-200 hover:text-white hover:bg-white/5 transition-colors"
+                  className="w-full px-4 py-3 flex items-center justify-between text-xs font-bold text-white hover:bg-white/5 transition-colors"
                 >
-                  <span>Optional Movie Details (Description, Year, Genres, Backdrop)</span>
+                  <span>Optional Movie Details (Description, Year, Genres, Aliases, Backdrop)</span>
                   <ChevronDown
                     className={`w-4 h-4 transition-transform ${showOptionalDetails ? 'rotate-180' : ''}`}
                   />
                 </button>
 
                 {showOptionalDetails && (
-                  <div className="p-4 pt-2 border-t border-red-500/15 flex flex-col gap-4">
+                  <div className="p-4 pt-2 border-t border-white/10 flex flex-col gap-4">
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-slate-300 uppercase">Description</label>
+                      <label className="text-xs font-bold text-[#B8B4BC] uppercase">Description</label>
                       <textarea
                         rows={3}
                         value={editingMovie.synopsis || ''}
                         onChange={(e) => setEditingMovie({ ...editingMovie, synopsis: e.target.value })}
-                        className="bg-[#090205] border border-red-500/20 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48] resize-none"
+                        className="bg-[#09090D] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#E50935] resize-none"
                         placeholder="Optional movie description..."
                       />
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] font-bold text-slate-300 uppercase">Year</label>
+                        <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Year</label>
                         <input
                           type="number"
                           value={editingMovie.releaseYear || new Date().getFullYear()}
                           onChange={(e) => setEditingMovie({ ...editingMovie, releaseYear: Number(e.target.value) })}
-                          className="bg-[#090205] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
+                          className="bg-[#09090D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
                         />
                       </div>
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] font-bold text-slate-300 uppercase">Duration</label>
+                        <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Duration</label>
                         <input
                           type="text"
                           value={editingMovie.duration || ''}
                           placeholder="e.g. 2h 10m"
                           onChange={(e) => setEditingMovie({ ...editingMovie, duration: e.target.value })}
-                          className="bg-[#090205] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
+                          className="bg-[#09090D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
                         />
                       </div>
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] font-bold text-slate-300 uppercase">Rating</label>
+                        <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Rating</label>
                         <input
                           type="text"
                           value={editingMovie.rating || 'PG-13'}
                           onChange={(e) => setEditingMovie({ ...editingMovie, rating: e.target.value })}
-                          className="bg-[#090205] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
+                          className="bg-[#09090D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
                         />
                       </div>
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] font-bold text-slate-300 uppercase">Language</label>
+                        <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Language</label>
                         <select
                           value={editingMovie.language || 'English'}
                           onChange={(e) => setEditingMovie({ ...editingMovie, language: e.target.value })}
-                          className="bg-[#090205] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
+                          className="bg-[#09090D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
                         >
                           {availableLanguages.map(lang => (
                             <option key={lang} value={lang}>
@@ -716,7 +718,7 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] font-bold text-slate-300 uppercase">Genres (comma separated)</label>
+                        <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Genres (comma separated)</label>
                         <input
                           type="text"
                           value={(editingMovie.genres || []).join(', ')}
@@ -730,19 +732,40 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
                             })
                           }
                           placeholder="Action, Drama, Thriller"
-                          className="bg-[#090205] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
+                          className="bg-[#09090D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
                         />
                       </div>
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] font-bold text-slate-300 uppercase">Director</label>
+                        <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Director</label>
                         <input
                           type="text"
                           value={editingMovie.director || ''}
                           onChange={(e) => setEditingMovie({ ...editingMovie, director: e.target.value })}
                           placeholder="Optional director name"
-                          className="bg-[#090205] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
+                          className="bg-[#09090D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
                         />
                       </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">
+                        Alternative Titles / Search Aliases (comma separated)
+                      </label>
+                      <input
+                        type="text"
+                        value={(editingMovie.aliases || []).join(', ')}
+                        onChange={(e) =>
+                          setEditingMovie({
+                            ...editingMovie,
+                            aliases: e.target.value
+                              .split(',')
+                              .map(s => s.trim())
+                              .filter(Boolean)
+                          })
+                        }
+                        placeholder="e.g. Avatar 2, Way of Water, Alternate Title"
+                        className="bg-[#09090D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
+                      />
                     </div>
 
                     <ImageUploadField
@@ -756,22 +779,22 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
                     />
 
                     <div className="flex flex-wrap items-center gap-6 pt-1">
-                      <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-200">
+                      <label className="flex items-center gap-2 cursor-pointer text-xs text-white">
                         <input
                           type="checkbox"
                           checked={editingMovie.featured || false}
                           onChange={(e) => setEditingMovie({ ...editingMovie, featured: e.target.checked })}
-                          className="accent-[#e11d48] rounded"
+                          className="accent-[#E50935] rounded"
                         />
                         <span>Featured on Homepage</span>
                       </label>
 
-                      <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-200">
+                      <label className="flex items-center gap-2 cursor-pointer text-xs text-white">
                         <input
                           type="checkbox"
                           checked={editingMovie.trending || false}
                           onChange={(e) => setEditingMovie({ ...editingMovie, trending: e.target.checked })}
-                          className="accent-[#e11d48] rounded"
+                          className="accent-[#E50935] rounded"
                         />
                         <span>Trending</span>
                       </label>

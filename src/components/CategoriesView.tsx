@@ -1,10 +1,9 @@
-import React from 'react';
-import { Film, Compass } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { Compass, ArrowRight } from 'lucide-react';
 import { MovieItem } from '../types/movie';
 import { genresList } from '../data/mockMovies';
 import { MovieCard } from './MovieCard';
 import { isPublishedContent } from '../services/searchService';
-
 import { getGenrePath } from '../data/seoKeywords';
 
 interface CategoriesViewProps {
@@ -20,7 +19,13 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
   onPlay,
   onNavigatePath
 }) => {
-  const activeGenres = genresList.filter(g => g !== 'All');
+  const published = useMemo(() => movies.filter(isPublishedContent), [movies]);
+
+  const activeGenres = useMemo(() => {
+    const genreSet = new Set<string>(genresList.filter(g => g !== 'All'));
+    published.forEach(m => (m.genres || []).forEach(g => genreSet.add(g)));
+    return Array.from(genreSet);
+  }, [published]);
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
     if (onNavigatePath && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
@@ -30,32 +35,34 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-12 flex flex-col gap-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col gap-10">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-3">
-          <div className="w-1.5 h-7 rounded-full bg-gradient-to-b from-[#dc143c] to-[#ff2e88]" />
-          <h1 className="text-3xl font-extrabold text-white tracking-tight">Movie & TV Categories</h1>
+          <div className="w-1.5 h-8 rounded-full bg-[#E50935]" />
+          <h1 className="cine-section-heading text-3xl sm:text-5xl text-white">Genres &amp; Categories</h1>
         </div>
-        <p className="text-sm text-slate-300">
-          Explore curated cinematic worlds by genre
+        <p className="text-xs sm:text-sm text-[#B8B4BC]">
+          Explore curated cinematic worlds and TV genres across CINEVERSE
         </p>
       </div>
 
-      <div className="flex flex-col gap-10">
+      <div className="flex flex-col gap-10 sm:gap-12">
         {activeGenres.map(genre => {
-          const genreMovies = movies.filter(m => (m.genres || []).includes(genre) && isPublishedContent(m));
+          const genreMovies = published.filter(m =>
+            (m.genres || []).some(g => g.toLowerCase() === genre.toLowerCase())
+          );
           if (genreMovies.length === 0) return null;
           const genreHref = getGenrePath(genre);
 
           return (
-            <div key={genre} className="flex flex-col gap-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-                  <Compass className="w-5 h-5 text-pink-400" />
+            <section key={genre} className="flex flex-col gap-4">
+              <div className="flex items-center justify-between gap-4">
+                <h2 className="cine-section-heading text-2xl sm:text-3xl text-white flex items-center gap-2.5">
+                  <Compass className="w-5 h-5 text-[#E50935]" />
                   <a
                     href={genreHref}
                     onClick={(e) => handleLinkClick(e, genreHref)}
-                    className="hover:text-pink-300 transition-colors"
+                    className="hover:text-[#F04478] transition-colors"
                   >
                     {genre}
                   </a>
@@ -63,18 +70,19 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                 <a
                   href={genreHref}
                   onClick={(e) => handleLinkClick(e, genreHref)}
-                  className="text-xs text-pink-300 hover:text-white font-mono underline underline-offset-4 decoration-[#e11d48]/50"
+                  className="text-xs text-[#F04478] hover:text-white font-semibold flex items-center gap-1 transition-colors shrink-0"
                 >
-                  {genreMovies.length} titles →
+                  <span>{genreMovies.length} {genreMovies.length === 1 ? 'title' : 'titles'}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </a>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-5 lg:gap-6">
                 {genreMovies.map(movie => (
-                  <MovieCard key={movie.id} movie={movie} onSelect={onSelect} onPlay={onPlay} />
+                  <MovieCard key={movie.id} movie={movie} fluid onSelect={onSelect} onPlay={onPlay} />
                 ))}
               </div>
-            </div>
+            </section>
           );
         })}
       </div>

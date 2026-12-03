@@ -368,8 +368,8 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   if (loadingConfig) {
     return (
       <div className="fixed inset-0 z-50 bg-black flex flex-col items-center justify-center gap-4 text-white">
-        <div className="w-10 h-10 rounded-full border-2 border-[#e11d48] border-t-transparent animate-spin" />
-        <p className="text-xs font-mono text-slate-400">Resolving authorized streaming configuration...</p>
+        <div className="w-10 h-10 rounded-full border-2 border-[#E50935] border-t-transparent animate-spin" />
+        <p className="text-xs font-mono text-[#B8B4BC]">Resolving authorized streaming configuration...</p>
       </div>
     );
   }
@@ -377,23 +377,23 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   // TeraBox Share Link State — opens cleanly on TeraBox without faking in-player HTML5 video playback
   if (playback.hasSource && playback.mode === 'terabox_share' && playback.streamUrl) {
     return (
-      <div className="fixed inset-0 z-50 bg-[#070204]/95 backdrop-blur-xl flex items-center justify-center p-6 animate-in fade-in duration-200">
-        <div className="cine-card-glass max-w-lg w-full rounded-3xl p-8 flex flex-col items-center text-center gap-5 shadow-2xl">
+      <div className="fixed inset-0 z-50 bg-[#09090D]/95 backdrop-blur-xl flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-200">
+        <div className="cine-card-glass max-w-lg w-full rounded-3xl p-6 sm:p-8 flex flex-col items-center text-center gap-5 shadow-2xl">
           {movie.posterUrl && (
             <img
               src={movie.posterUrl}
               alt={movie.title}
-              className="w-28 h-40 rounded-2xl object-cover border border-red-500/30 shadow-xl"
+              className="w-28 h-40 rounded-2xl object-cover border border-white/15 shadow-xl"
               referrerPolicy="no-referrer"
             />
           )}
 
           <div className="flex flex-col gap-2">
-            <span className="text-[11px] font-mono uppercase tracking-widest text-pink-300">
+            <span className="text-[11px] font-mono uppercase tracking-widest text-[#F04478]">
               {isTestPreview ? 'Admin Link Preview · TeraBox' : 'TeraBox Watch Link'}
             </span>
             <h2 className="text-2xl font-extrabold text-white">{activeTitle}</h2>
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-[#B8B4BC] leading-relaxed">
               This movie uses a TeraBox sharing link. Click below to open and watch it directly on TeraBox.
             </p>
           </div>
@@ -403,7 +403,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
               href={playback.streamUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="cine-btn-primary w-full py-3 px-6 rounded-xl text-white font-bold text-xs transition-all inline-flex items-center justify-center gap-2"
+              className="cine-btn-primary min-h-[44px] w-full py-3 px-6 rounded-xl text-white font-bold text-xs transition-all inline-flex items-center justify-center gap-2"
             >
               <ExternalLink className="w-4 h-4" />
               <span>Open in TeraBox</span>
@@ -411,7 +411,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
 
             <button
               onClick={onClose}
-              className="w-full sm:w-auto px-5 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 font-semibold text-xs border border-red-500/20 transition-colors shrink-0"
+              className="min-h-[44px] w-full sm:w-auto px-5 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-white font-semibold text-xs border border-white/10 transition-colors shrink-0"
             >
               Back to CINEVERSE
             </button>
@@ -424,15 +424,15 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   // Clean "Streaming Not Available" state — NEVER play fake fallback videos
   if (!playback.hasSource || !activeVideoSrc) {
     return (
-      <div className="fixed inset-0 z-50 bg-[#070204]/95 backdrop-blur-xl flex items-center justify-center p-6 animate-in fade-in duration-200">
-        <div className="cine-card-glass max-w-lg w-full rounded-3xl p-8 flex flex-col items-center text-center gap-5 shadow-2xl">
+      <div className="fixed inset-0 z-50 bg-[#09090D]/95 backdrop-blur-xl flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-200">
+        <div className="cine-card-glass max-w-lg w-full rounded-3xl p-6 sm:p-8 flex flex-col items-center text-center gap-5 shadow-2xl">
           <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center">
             <VideoOff className="w-8 h-8" />
           </div>
 
           <div className="flex flex-col gap-2">
             <h2 className="text-2xl font-extrabold text-white">Streaming Not Available</h2>
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-[#B8B4BC] leading-relaxed">
               No streaming or TeraBox link has been configured for <strong className="text-white">{activeTitle}</strong>.
               {movie.type === 'tv' && currentEpisode
                 ? ` (Season ${currentSeason?.seasonNumber || currentSeasonIdx + 1}, Episode ${currentEpisode.episodeNumber})`
@@ -442,7 +442,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
 
           <button
             onClick={onClose}
-            className="cine-btn-primary px-6 py-3 rounded-xl text-white font-bold text-xs transition-all"
+            className="cine-btn-primary min-h-[44px] px-6 py-3 rounded-xl text-white font-bold text-xs transition-all"
           >
             Back to CINEVERSE
           </button>
@@ -479,18 +479,18 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
       </video>
 
       {playbackError && (
-        <div className="absolute inset-0 z-30 bg-black/85 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-[#14060c] border border-red-500/40 rounded-3xl p-6 text-center flex flex-col items-center gap-4">
-            <AlertCircle className="w-8 h-8 text-red-400" />
+        <div className="absolute inset-0 z-30 bg-black/85 flex items-center justify-center p-4 sm:p-6">
+          <div className="max-w-md w-full bg-[#141017] border border-[#E50935]/40 rounded-3xl p-6 text-center flex flex-col items-center gap-4">
+            <AlertCircle className="w-8 h-8 text-[#E50935]" />
             <h3 className="text-base font-bold text-white">Playback Error</h3>
-            <p className="text-xs text-slate-300">{playbackError}</p>
+            <p className="text-xs text-[#B8B4BC]">{playbackError}</p>
             <div className="flex items-center gap-3 flex-wrap justify-center">
               {activeVideoSrc && (
                 <a
                   href={activeVideoSrc}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="cine-btn-primary px-5 py-2.5 rounded-xl text-white text-xs font-bold inline-flex items-center gap-1.5"
+                  className="cine-btn-primary min-h-[44px] px-5 py-2.5 rounded-xl text-white text-xs font-bold inline-flex items-center gap-1.5"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   <span>Open in New Tab</span>
@@ -498,7 +498,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
               )}
               <button
                 onClick={handleClose}
-                className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
               >
                 Close Player
               </button>
@@ -508,28 +508,28 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
       )}
 
       {/* Video Overlay Controls Container */}
-      <div className={`absolute inset-0 z-20 flex flex-col justify-between p-6 bg-gradient-to-t from-black/90 via-transparent to-black/80 transition-opacity duration-300 ${controlsVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
+      <div className={`absolute inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-gradient-to-t from-black/90 via-transparent to-black/80 transition-opacity duration-300 ${controlsVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
         
         {/* Top Bar */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
             <button
               onClick={handleClose}
               aria-label="Back to details"
-              className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs flex items-center gap-2 backdrop-blur-md transition-colors border border-white/10"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs flex items-center gap-2 backdrop-blur-md transition-colors border border-white/10 shrink-0"
             >
               <span>← Back</span>
             </button>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-white tracking-wide flex items-center gap-2">
-                <span>{activeTitle}</span>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-lg font-bold text-white tracking-wide flex items-center gap-2 truncate">
+                <span className="truncate">{activeTitle}</span>
                 {isTestPreview && (
-                  <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/30 text-amber-300 font-mono text-[10px]">
+                  <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/30 text-amber-300 font-mono text-[10px] shrink-0">
                     Admin Test Playback
                   </span>
                 )}
               </h2>
-              <p className="text-xs text-pink-300 font-mono">
+              <p className="text-xs text-[#F04478] font-mono truncate">
                 {movie.type === 'tv' && currentEpisode
                   ? `Season ${currentSeason?.seasonNumber || currentSeasonIdx + 1} · Episode ${currentEpisode.episodeNumber}`
                   : `${playback.providerName || 'Authorized Stream'} · ${quality || 'Standard'}`}
@@ -537,35 +537,35 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* Subtitles Button (shows only configured SRT/VTT tracks) */}
             <div className="relative">
               <button
                 onClick={() => { setShowSubtitlesMenu(!showSubtitlesMenu); setShowSettings(false); }}
                 aria-label="Subtitles"
-                className={`p-2.5 rounded-xl backdrop-blur-md transition-colors ${activeSubtitleId !== 'off' ? 'bg-[#e11d48] text-white' : 'bg-white/10 text-white hover:bg-white/20'}`}
+                className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl backdrop-blur-md transition-colors ${activeSubtitleId !== 'off' ? 'bg-[#E50935] text-white' : 'bg-white/10 text-white hover:bg-white/20'}`}
               >
                 <Subtitles className="w-5 h-5" />
               </button>
 
               {showSubtitlesMenu && (
-                <div className="absolute right-0 mt-2 w-52 bg-[#14060c]/95 backdrop-blur-xl border border-red-500/25 rounded-2xl p-3 shadow-2xl flex flex-col gap-1.5 z-30">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2">Subtitles</div>
+                <div className="absolute right-0 mt-2 w-52 bg-[#141017]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-3 shadow-2xl flex flex-col gap-1.5 z-30">
+                  <div className="text-[10px] font-bold text-[#B8B4BC] uppercase tracking-wider px-2">Subtitles</div>
                   <button
                     onClick={() => { setActiveSubtitleId('off'); setShowSubtitlesMenu(false); }}
-                    className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors ${activeSubtitleId === 'off' ? 'bg-[#e11d48] text-white' : 'text-slate-300 hover:bg-white/5'}`}
+                    className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors ${activeSubtitleId === 'off' ? 'bg-[#E50935] text-white' : 'text-[#B8B4BC] hover:bg-white/5'}`}
                   >
                     <span>Off</span>
                     {activeSubtitleId === 'off' && <Check className="w-3.5 h-3.5" />}
                   </button>
                   {playback.subtitles.length === 0 ? (
-                    <div className="px-3 py-2 text-[11px] text-slate-500">No subtitles configured</div>
+                    <div className="px-3 py-2 text-[11px] text-[#B8B4BC]/70">No subtitles configured</div>
                   ) : (
                     playback.subtitles.map(sub => (
                       <button
                         key={sub.id}
                         onClick={() => { setActiveSubtitleId(sub.id); setShowSubtitlesMenu(false); }}
-                        className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors ${activeSubtitleId === sub.id ? 'bg-[#e11d48] text-white' : 'text-slate-300 hover:bg-white/5'}`}
+                        className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors ${activeSubtitleId === sub.id ? 'bg-[#E50935] text-white' : 'text-[#B8B4BC] hover:bg-white/5'}`}
                       >
                         <span className="truncate">{sub.label}</span>
                         {activeSubtitleId === sub.id && <Check className="w-3.5 h-3.5 shrink-0" />}
@@ -581,33 +581,33 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
               <button
                 onClick={() => { setShowSettings(!showSettings); setShowSubtitlesMenu(false); }}
                 aria-label="Player Settings"
-                className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white backdrop-blur-md transition-colors"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white backdrop-blur-md transition-colors"
               >
                 <Settings className="w-5 h-5" />
               </button>
 
               {showSettings && (
-                <div className="absolute right-0 mt-2 w-64 bg-[#14060c]/95 backdrop-blur-xl border border-red-500/25 rounded-2xl p-4 shadow-2xl flex flex-col gap-3 z-30">
-                  <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Playback Speed</div>
+                <div className="absolute right-0 mt-2 w-64 bg-[#141017]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-4 shadow-2xl flex flex-col gap-3 z-30">
+                  <div className="text-xs font-bold text-[#B8B4BC] uppercase tracking-wider">Playback Speed</div>
                   <div className="grid grid-cols-3 gap-1.5">
                     {[0.5, 0.75, 1, 1.25, 1.5, 2].map(speed => (
                       <button
                         key={speed}
                         onClick={() => changeSpeed(speed)}
-                        className={`py-1.5 rounded-xl text-xs font-medium transition-colors ${playbackSpeed === speed ? 'bg-[#e11d48] text-white' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                        className={`py-1.5 rounded-xl text-xs font-medium transition-colors ${playbackSpeed === speed ? 'bg-[#E50935] text-white' : 'bg-white/5 text-[#B8B4BC] hover:bg-white/10'}`}
                       >
                         {speed}x
                       </button>
                     ))}
                   </div>
 
-                  <div className="text-xs font-bold text-slate-400 uppercase tracking-wider pt-2">Video Quality</div>
+                  <div className="text-xs font-bold text-[#B8B4BC] uppercase tracking-wider pt-2">Video Quality</div>
                   <div className="grid grid-cols-2 gap-1.5">
                     {availableQualities.map(q => (
                       <button
                         key={q}
                         onClick={() => { setQuality(q); setShowSettings(false); }}
-                        className={`px-2.5 py-1.5 rounded-xl text-xs font-medium text-left transition-colors ${quality === q ? 'bg-[#e11d48] text-white' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                        className={`px-2.5 py-1.5 rounded-xl text-xs font-medium text-left transition-colors ${quality === q ? 'bg-[#E50935] text-white' : 'bg-white/5 text-[#B8B4BC] hover:bg-white/10'}`}
                       >
                         {q}
                       </button>
@@ -620,7 +620,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
             <button
               onClick={handleClose}
               aria-label="Close player"
-              className="p-2.5 rounded-xl bg-white/10 hover:bg-[#dc143c] text-white backdrop-blur-md transition-colors"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-[#E50935] text-white backdrop-blur-md transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -637,21 +637,21 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
               max={duration || 100}
               value={currentTime}
               onChange={handleSeek}
-              className="w-full h-1.5 bg-white/20 rounded-lg appearance-none cursor-pointer accent-[#ff2e88] hover:h-2.5 transition-all"
+              className="w-full h-1.5 bg-white/20 rounded-lg appearance-none cursor-pointer accent-[#E50935] hover:h-2.5 transition-all"
             />
           </div>
 
-          <div className="flex items-center justify-between text-white">
-            <div className="flex items-center gap-4">
-              <button onClick={togglePlay} aria-label={isPlaying ? 'Pause' : 'Play'} className="hover:text-pink-400 transition-colors">
+          <div className="flex items-center justify-between text-white gap-2">
+            <div className="flex items-center gap-3 sm:gap-4">
+              <button onClick={togglePlay} aria-label={isPlaying ? 'Pause' : 'Play'} className="min-w-[36px] min-h-[36px] flex items-center justify-center hover:text-[#F04478] transition-colors">
                 {isPlaying ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6 fill-white" />}
               </button>
 
-              <button onClick={() => skipTime(-10)} aria-label="Rewind 10 seconds" className="hover:text-pink-400 transition-colors hidden sm:block">
+              <button onClick={() => skipTime(-10)} aria-label="Rewind 10 seconds" className="hover:text-[#F04478] transition-colors hidden sm:block">
                 <RotateCcw className="w-5 h-5" />
               </button>
 
-              <button onClick={() => skipTime(10)} aria-label="Forward 10 seconds" className="hover:text-pink-400 transition-colors hidden sm:block">
+              <button onClick={() => skipTime(10)} aria-label="Forward 10 seconds" className="hover:text-[#F04478] transition-colors hidden sm:block">
                 <RotateCw className="w-5 h-5" />
               </button>
 
@@ -667,7 +667,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                       }
                     }}
                     title="Previous Episode"
-                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+                    className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
                   >
                     <SkipBack className="w-4 h-4" />
                   </button>
@@ -682,7 +682,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                       }
                     }}
                     title="Next Episode"
-                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+                    className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
                   >
                     <SkipForward className="w-4 h-4" />
                   </button>
@@ -691,7 +691,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
 
               {/* Volume Slider */}
               <div className="flex items-center gap-2 group/vol">
-                <button onClick={toggleMute} aria-label={isMuted ? 'Unmute' : 'Mute'} className="hover:text-pink-400 transition-colors">
+                <button onClick={toggleMute} aria-label={isMuted ? 'Unmute' : 'Mute'} className="hover:text-[#F04478] transition-colors">
                   {isMuted || volume === 0 ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
                 </button>
                 <input
@@ -701,20 +701,20 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                   step={0.05}
                   value={isMuted ? 0 : volume}
                   onChange={handleVolumeChange}
-                  className="w-16 sm:w-24 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-[#ff2e88]"
+                  className="w-14 sm:w-24 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-[#E50935]"
                 />
               </div>
 
-              <span className="text-xs font-mono text-slate-300">
+              <span className="text-xs font-mono text-[#B8B4BC]">
                 {formatTime(currentTime)} / {formatTime(duration)}
               </span>
             </div>
 
-            <div className="flex items-center gap-4 text-xs font-medium text-slate-300">
-              <span className="px-2 py-1 rounded bg-[#dc143c]/25 border border-red-500/35 text-pink-300 font-mono text-[10px]">
+            <div className="flex items-center gap-3 text-xs font-medium text-[#B8B4BC]">
+              <span className="hidden xs:inline-block sm:inline-block px-2 py-1 rounded bg-[#E50935]/20 border border-[#E50935]/35 text-white font-mono text-[10px]">
                 {playbackSpeed}x · {quality || 'Default'}
               </span>
-              <button onClick={toggleFullscreen} aria-label="Fullscreen" className="hover:text-white transition-colors">
+              <button onClick={toggleFullscreen} aria-label="Fullscreen" className="min-w-[36px] min-h-[36px] flex items-center justify-center hover:text-white transition-colors">
                 <Maximize className="w-5 h-5" />
               </button>
             </div>

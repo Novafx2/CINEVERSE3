@@ -1,7 +1,5 @@
 import React, { useMemo } from 'react';
-import { 
-  Compass, Globe, ArrowRight 
-} from 'lucide-react';
+import { Compass, Globe, ArrowRight } from 'lucide-react';
 import { MovieItem } from '../types/movie';
 import { MovieRow } from './MovieRow';
 import { genresList, languagesList } from '../data/mockMovies';
@@ -18,6 +16,11 @@ interface DiscoverySectionsProps {
   onNavigatePath?: (path: string) => void;
 }
 
+function matchesGenreKeywords(item: MovieItem, keywords: string[]): boolean {
+  const genres = (item.genres || []).map(g => g.trim().toLowerCase());
+  return keywords.some(kw => genres.some(g => g.includes(kw)));
+}
+
 export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
   movies,
   continueWatchingMovies = [],
@@ -27,11 +30,7 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
   onFilterByLanguage,
   onNavigatePath
 }) => {
-  // Only published content (exclude drafts and archived items)
-  // Published titles appear here even without streaming links configured
-  const published = useMemo(() => {
-    return movies.filter(isPublishedContent);
-  }, [movies]);
+  const published = useMemo(() => movies.filter(isPublishedContent), [movies]);
 
   const publishedMovies = useMemo(
     () => published.filter(m => m.type === 'movie'),
@@ -43,12 +42,13 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
     [published]
   );
 
-  // 1. Trending Movies (falls back cleanly if admin marks movies as trending)
-  const trendingMovies = useMemo(() => {
-    return publishedMovies.filter(m => m.trending);
-  }, [publishedMovies]);
+  const trendingNow = useMemo(() => {
+    const flagged = published.filter(m => m.trending);
+    return flagged.length > 0
+      ? flagged
+      : [...published].sort((a, b) => (b.popularity || 0) - (a.popularity || 0)).slice(0, 12);
+  }, [published]);
 
-  // 2. Popular Movies (all published movies sorted by popularity & rating)
   const popularMovies = useMemo(() => {
     return [...publishedMovies].sort((a, b) => {
       const popDiff = (b.popularity || 0) - (a.popularity || 0);
@@ -57,8 +57,7 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
     });
   }, [publishedMovies]);
 
-  // 3. Latest Movies (sorted by releaseYear, releaseDate, then createdAt)
-  const latestMovies = useMemo(() => {
+  const newReleases = useMemo(() => {
     return [...publishedMovies].sort((a, b) => {
       if ((b.releaseYear || 0) !== (a.releaseYear || 0)) {
         return (b.releaseYear || 0) - (a.releaseYear || 0);
@@ -71,7 +70,37 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
     });
   }, [publishedMovies]);
 
-  // 4. Popular TV Series
+  const actionMovies = useMemo(
+    () => publishedMovies.filter(m => matchesGenreKeywords(m, ['action'])),
+    [publishedMovies]
+  );
+  const horrorMovies = useMemo(
+    () => publishedMovies.filter(m => matchesGenreKeywords(m, ['horror'])),
+    [publishedMovies]
+  );
+  const comedyMovies = useMemo(
+    () => publishedMovies.filter(m => matchesGenreKeywords(m, ['comedy', 'rom-com'])),
+    [publishedMovies]
+  );
+  const thrillerMovies = useMemo(
+    () => publishedMovies.filter(m => matchesGenreKeywords(m, ['thriller', 'mystery', 'crime'])),
+    [publishedMovies]
+  );
+  const romanceMovies = useMemo(
+    () => publishedMovies.filter(m => matchesGenreKeywords(m, ['romance', 'romantic'])),
+    [publishedMovies]
+  );
+  const sciFiMovies = useMemo(
+    () => publishedMovies.filter(m => matchesGenreKeywords(m, ['sci-fi', 'science fiction', 'cyberpunk', 'space'])),
+    [publishedMovies]
+  );
+
+  const editorsPicks = useMemo(() => {
+    return [...published]
+      .filter(m => m.featured || m.heroFeatured || (m.imdbRating || 0) >= 8.7)
+      .sort((a, b) => (b.imdbRating || 0) - (a.imdbRating || 0));
+  }, [published]);
+
   const popularTvSeries = useMemo(() => {
     return [...publishedSeries].sort((a, b) => {
       const popDiff = (b.popularity || 0) - (a.popularity || 0);
@@ -80,40 +109,17 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
     });
   }, [publishedSeries]);
 
-  // 5. Latest TV Series
   const latestTvSeries = useMemo(() => {
     return [...publishedSeries].sort((a, b) => {
       if ((b.releaseYear || 0) !== (a.releaseYear || 0)) {
         return (b.releaseYear || 0) - (a.releaseYear || 0);
       }
-      const dateCompare = (b.releaseDate || '').localeCompare(a.releaseDate || '');
-      if (dateCompare !== 0) return dateCompare;
       const timeA = new Date(a.createdAt || a.updatedAt || 0).getTime();
       const timeB = new Date(b.createdAt || b.updatedAt || 0).getTime();
       return timeB - timeA;
     });
   }, [publishedSeries]);
 
-  // 6. Featured Blockbusters
-  const featuredMovies = useMemo(() => {
-    return publishedMovies.filter(m => m.featured || m.heroFeatured);
-  }, [publishedMovies]);
-
-  // 7. Top Rated Across CINEVERSE
-  const topRated = useMemo(() => {
-    return [...published].sort((a, b) => (b.imdbRating || 0) - (a.imdbRating || 0));
-  }, [published]);
-
-  // 8. Recently Added (sorted by createdAt / updatedAt)
-  const recentlyAdded = useMemo(() => {
-    return [...published].sort((a, b) => {
-      const timeA = new Date(a.createdAt || a.updatedAt || 0).getTime();
-      const timeB = new Date(b.createdAt || b.updatedAt || 0).getTime();
-      return timeB - timeA;
-    });
-  }, [published]);
-
-  // Dynamic Genres & Languages merged with base lists
   const activeGenres = useMemo(() => {
     const set = new Set(genresList.filter(g => g !== 'All'));
     published.forEach(item => (item.genres || []).forEach(g => set.add(g)));
@@ -139,47 +145,49 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
     }
   };
 
+  const navigateTo = (path: string) => {
+    if (onNavigatePath) onNavigatePath(path);
+  };
+
   return (
-    <div className="flex flex-col gap-6 relative z-20">
-      {/* Editorial Homepage H1 & Curated Collection Links */}
-      <section aria-label="Catalog Overview" className="px-6 pt-6 pb-2 max-w-7xl mx-auto w-full">
-        <div className="cine-card-glass rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="flex flex-col gap-2 max-w-2xl">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight text-balance">
-              CINEVERSE — Free &amp; Authorized Movies and TV Series Discovery
+    <div className="flex flex-col gap-3 relative z-20">
+      {/* Editorial Overview Ribbon (preserves single homepage H1 + SEO links) */}
+      <section aria-label="Catalog Overview" className="px-4 sm:px-6 pt-3 pb-2 max-w-7xl mx-auto w-full">
+        <div className="cine-card-glass rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="flex flex-col gap-1.5 max-w-2xl">
+            <h1 className="cine-section-heading text-2xl sm:text-3xl text-white text-balance">
+              CINEVERSE — Free &amp; Authorized Movies &amp; TV Discovery
             </h1>
-            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-              Explore curated action, sci-fi, thriller, documentary, and classic cinema with full
-              synopses, cast credits, trailers, and verified watch links.
+            <p className="text-xs sm:text-sm text-[#B8B4BC] leading-relaxed">
+              Explore curated action, sci-fi, thriller, horror, comedy, romance, and classic cinema with rich metadata and verified watch links.
             </p>
           </div>
           <div className="flex items-center gap-2.5 flex-wrap shrink-0">
             <a
               href="/collections/free-movies"
               onClick={(e) => handleNavClick(e, '/collections/free-movies')}
-              className="cine-btn-primary px-4 py-2 rounded-xl text-xs font-semibold"
+              className="cine-btn-primary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider min-h-[42px] inline-flex items-center"
             >
-              Free &amp; Authorized Movies
+              Free &amp; Authorized
             </a>
             <a
               href="/collections/public-domain-classics"
               onClick={(e) => handleNavClick(e, '/collections/public-domain-classics')}
-              className="px-4 py-2 rounded-xl bg-[#18070f] hover:bg-red-950/60 text-white border border-red-500/25 hover:border-pink-500/50 text-xs font-semibold transition-colors"
+              className="cine-btn-secondary px-4 py-2.5 rounded-xl text-xs font-semibold min-h-[42px] inline-flex items-center"
             >
               Classic Cinema
             </a>
             <a
               href="/collections/latest-releases"
               onClick={(e) => handleNavClick(e, '/collections/latest-releases')}
-              className="px-4 py-2 rounded-xl bg-[#18070f] hover:bg-red-950/60 text-white border border-red-500/25 hover:border-pink-500/50 text-xs font-semibold transition-colors"
+              className="cine-btn-secondary px-4 py-2.5 rounded-xl text-xs font-semibold min-h-[42px] inline-flex items-center"
             >
               Latest Releases
             </a>
           </div>
         </div>
       </section>
-      
-      {/* Continue Watching (Persistent User Queue) */}
+
       {continueWatchingMovies.length > 0 && (
         <MovieRow
           title="Continue Watching"
@@ -189,60 +197,115 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
         />
       )}
 
-      {/* 1. Trending Movies */}
-      {trendingMovies.length > 0 && (
-        <MovieRow
-          title="Trending Movies"
-          movies={trendingMovies}
-          onSelect={onSelect}
-          onPlay={onPlay}
-        />
-      )}
+      <MovieRow
+        title="Trending Now"
+        movies={trendingNow}
+        onSelect={onSelect}
+        onPlay={onPlay}
+        viewAllHref="/trending"
+        onViewAll={() => navigateTo('/trending')}
+      />
 
-      {/* 2. Popular Movies */}
-      {popularMovies.length > 0 && (
-        <MovieRow
-          title="Popular Movies"
-          movies={popularMovies}
-          onSelect={onSelect}
-          onPlay={onPlay}
-        />
-      )}
+      <MovieRow
+        title="Popular Movies"
+        movies={popularMovies}
+        onSelect={onSelect}
+        onPlay={onPlay}
+        viewAllHref="/movies"
+        onViewAll={() => navigateTo('/movies')}
+      />
 
-      {/* 3. Latest Movies */}
-      {latestMovies.length > 0 && (
-        <MovieRow
-          title="Latest Movies"
-          movies={latestMovies}
-          onSelect={onSelect}
-          onPlay={onPlay}
-        />
-      )}
+      <MovieRow
+        title="New Releases"
+        movies={newReleases}
+        onSelect={onSelect}
+        onPlay={onPlay}
+        viewAllHref="/collections/latest-releases"
+        onViewAll={() => navigateTo('/collections/latest-releases')}
+      />
 
-      {/* 4. Featured Blockbusters */}
-      {featuredMovies.length > 0 && (
-        <MovieRow
-          title="Featured Blockbusters"
-          movies={featuredMovies}
-          onSelect={onSelect}
-          onPlay={onPlay}
-        />
-      )}
+      <MovieRow
+        title="Action Movies"
+        movies={actionMovies}
+        onSelect={onSelect}
+        onPlay={onPlay}
+        viewAllHref={getGenrePath('Action')}
+        onViewAll={() => navigateTo(getGenrePath('Action'))}
+      />
 
-      {/* 5. Browse by Genre (Interactive Shortcuts) */}
-      <section className="py-8 px-6 max-w-7xl mx-auto w-full">
+      <MovieRow
+        title="Horror Movies"
+        movies={horrorMovies}
+        onSelect={onSelect}
+        onPlay={onPlay}
+        viewAllHref={getGenrePath('Horror')}
+        onViewAll={() => navigateTo(getGenrePath('Horror'))}
+      />
+
+      <MovieRow
+        title="Comedy Movies"
+        movies={comedyMovies}
+        onSelect={onSelect}
+        onPlay={onPlay}
+        viewAllHref={getGenrePath('Comedy')}
+        onViewAll={() => navigateTo(getGenrePath('Comedy'))}
+      />
+
+      <MovieRow
+        title="Thriller Movies"
+        movies={thrillerMovies}
+        onSelect={onSelect}
+        onPlay={onPlay}
+        viewAllHref={getGenrePath('Thriller')}
+        onViewAll={() => navigateTo(getGenrePath('Thriller'))}
+      />
+
+      <MovieRow
+        title="Romance Movies"
+        movies={romanceMovies}
+        onSelect={onSelect}
+        onPlay={onPlay}
+        viewAllHref={getGenrePath('Romance')}
+        onViewAll={() => navigateTo(getGenrePath('Romance'))}
+      />
+
+      <MovieRow
+        title="Sci-Fi Movies"
+        movies={sciFiMovies}
+        onSelect={onSelect}
+        onPlay={onPlay}
+        viewAllHref={getGenrePath('Sci-Fi')}
+        onViewAll={() => navigateTo(getGenrePath('Sci-Fi'))}
+      />
+
+      <MovieRow
+        title="Editor's Picks"
+        movies={editorsPicks}
+        onSelect={onSelect}
+        onPlay={onPlay}
+      />
+
+      {/* Browse by Genre Grid */}
+      <section className="py-6 sm:py-8 px-4 sm:px-6 max-w-7xl mx-auto w-full">
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-3">
-            <div className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#dc143c] to-[#ff2e88]" />
-            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-              <Compass className="w-5 h-5 text-pink-400" />
+            <div className="w-1.5 h-6 sm:h-7 rounded-full bg-[#E50935]" />
+            <h2 className="cine-section-heading text-2xl sm:text-3xl text-white flex items-center gap-2.5">
+              <Compass className="w-5 h-5 text-[#E50935]" />
               <span>Browse by Genre</span>
             </h2>
           </div>
-          <span className="text-xs text-slate-300 font-mono hidden sm:inline">Explore curated film universes</span>
+          <a
+            href="/categories"
+            onClick={(e) => handleNavClick(e, '/categories')}
+            className="text-xs text-[#F04478] hover:text-white font-semibold flex items-center gap-1 transition-colors"
+          >
+            <span>All Genres</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </a>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4">
           {activeGenres.map(genre => {
             const count = published.filter(m => (m.genres || []).includes(genre)).length;
             const genreHref = getGenrePath(genre);
@@ -254,12 +317,12 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
                 className="cine-card-glass group p-4 rounded-2xl text-left flex flex-col justify-between h-24 hover:scale-[1.02]"
               >
                 <div className="flex items-center justify-between w-full">
-                  <span className="text-xs font-mono text-pink-300 group-hover:text-pink-200">
+                  <span className="text-[11px] font-mono text-[#B8B4BC] group-hover:text-[#F04478] transition-colors">
                     {count} {count === 1 ? 'title' : 'titles'}
                   </span>
-                  <ArrowRight className="w-3.5 h-3.5 text-rose-300/60 group-hover:text-pink-400 group-hover:translate-x-0.5 transition-all" />
+                  <ArrowRight className="w-3.5 h-3.5 text-[#B8B4BC] group-hover:text-[#E50935] group-hover:translate-x-0.5 transition-all" />
                 </div>
-                <span className="text-sm font-bold text-white group-hover:text-pink-200 transition-colors">
+                <span className="font-cinema text-xl uppercase tracking-wide text-white transition-colors">
                   {genre}
                 </span>
               </a>
@@ -268,85 +331,63 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
         </div>
       </section>
 
-      {/* 6. Popular TV Series */}
-      {popularTvSeries.length > 0 && (
-        <MovieRow
-          title="Popular TV Series"
-          movies={popularTvSeries}
-          onSelect={onSelect}
-          onPlay={onPlay}
-        />
-      )}
+      <MovieRow
+        title="Popular TV Series"
+        movies={popularTvSeries}
+        onSelect={onSelect}
+        onPlay={onPlay}
+        viewAllHref="/tv-series"
+        onViewAll={() => navigateTo('/tv-series')}
+      />
 
-      {/* 7. Latest TV Series */}
-      {latestTvSeries.length > 0 && (
-        <MovieRow
-          title="Latest TV Series"
-          movies={latestTvSeries}
-          onSelect={onSelect}
-          onPlay={onPlay}
-        />
-      )}
+      <MovieRow
+        title="Latest TV Series"
+        movies={latestTvSeries}
+        onSelect={onSelect}
+        onPlay={onPlay}
+        viewAllHref="/tv-series"
+        onViewAll={() => navigateTo('/tv-series')}
+      />
 
-      {/* 8. Top Rated Titles */}
-      {topRated.length > 0 && (
-        <MovieRow
-          title="Top Rated Across CINEVERSE"
-          movies={topRated}
-          onSelect={onSelect}
-          onPlay={onPlay}
-        />
-      )}
-
-      {/* 9. Browse by Language (Global Cinema) */}
-      <section className="py-6 px-6 max-w-7xl mx-auto w-full">
+      {/* Browse by Language */}
+      <section className="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full">
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-3">
-            <div className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#dc143c] to-[#ff2e88]" />
-            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-              <Globe className="w-5 h-5 text-pink-400" />
+            <div className="w-1.5 h-6 sm:h-7 rounded-full bg-[#E50935]" />
+            <h2 className="cine-section-heading text-2xl sm:text-3xl text-white flex items-center gap-2.5">
+              <Globe className="w-5 h-5 text-[#E50935]" />
               <span>Browse by Language</span>
             </h2>
           </div>
-          <span className="text-xs text-slate-300 font-mono hidden sm:inline">International catalog</span>
+          <span className="text-xs text-[#B8B4BC] font-mono hidden sm:inline">Global catalog</span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
           {activeLanguages.map(lang => {
             const count = published.filter(m => m.language === lang).length;
             return (
               <button
                 key={lang}
+                type="button"
                 onClick={() => onFilterByLanguage(lang)}
-                className="cine-card-glass group p-4 rounded-2xl text-left flex items-center justify-between hover:scale-[1.02]"
+                className="cine-card-glass group p-4 rounded-2xl text-left flex items-center justify-between hover:scale-[1.02] min-h-[72px]"
               >
                 <div className="flex flex-col">
-                  <span className="text-sm font-bold text-white group-hover:text-pink-200 transition-colors">
+                  <span className="font-cinema text-xl uppercase tracking-wide text-white transition-colors">
                     {lang}
                   </span>
-                  <span className="text-xs text-slate-300 font-mono">
-                    {count} {count === 1 ? 'title' : 'titles'} available
+                  <span className="text-xs text-[#B8B4BC] font-mono">
+                    {count} {count === 1 ? 'title' : 'titles'}
                   </span>
                 </div>
-                <div className="w-8 h-8 rounded-xl bg-red-500/15 group-hover:bg-[#dc143c]/35 flex items-center justify-center transition-colors">
-                  <ArrowRight className="w-4 h-4 text-pink-300 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
+                <div className="w-8 h-8 rounded-xl bg-[#141017] border border-white/10 group-hover:bg-[#E50935]/20 group-hover:border-[#E50935]/50 flex items-center justify-center transition-colors">
+                  <ArrowRight className="w-4 h-4 text-[#B8B4BC] group-hover:text-white group-hover:translate-x-0.5 transition-all" />
                 </div>
               </button>
             );
           })}
         </div>
       </section>
-
-      {/* 10. Recently Added */}
-      {recentlyAdded.length > 0 && (
-        <MovieRow
-          title="Recently Added"
-          movies={recentlyAdded}
-          onSelect={onSelect}
-          onPlay={onPlay}
-        />
-      )}
-
     </div>
   );
 };

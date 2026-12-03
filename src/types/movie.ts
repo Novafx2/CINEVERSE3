@@ -69,6 +69,11 @@ export interface MovieItem {
   voteCount?: number;
   originalLanguage?: string;
 
+  // Search indexing metadata (populated automatically on save/sync)
+  aliases?: string[];
+  titleLower?: string;
+  searchKeywords?: string[];
+
   // Non-sensitive public streaming status flags (actual URLs stored separately in streamingConfigs)
   hasStreamingSource?: boolean;
   streamingMode?: 'direct' | 'terabox_share';
