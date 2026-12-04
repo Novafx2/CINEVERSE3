@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Plus, Search, Edit3, Trash2, Check, X, Film,
   AlertCircle, Video, Eye, ChevronDown, ExternalLink,
-  Link2, Globe, EyeOff
+  Link2, Globe, EyeOff, Tag, AlignLeft, Clock
 } from 'lucide-react';
 import { MovieItem } from '../../types/movie';
 import { languagesList } from '../../data/mockMovies';
@@ -13,6 +13,30 @@ import {
   saveMovieStreamingConfig,
   removeStreamingSource
 } from '../../services/streamingService';
+
+export const ADMIN_GENRE_OPTIONS: readonly string[] = [
+  'Action',
+  'Adventure',
+  'Animation',
+  'Biography',
+  'Comedy',
+  'Crime',
+  'Documentary',
+  'Drama',
+  'Family',
+  'Fantasy',
+  'History',
+  'Horror',
+  'Music',
+  'Musical',
+  'Mystery',
+  'Romance',
+  'Sci-Fi',
+  'Sports',
+  'Thriller',
+  'War',
+  'Western'
+] as const;
 
 interface AdminMoviesProps {
   movies: MovieItem[];
@@ -42,6 +66,41 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
   const [hadExistingStreamConfig, setHadExistingStreamConfig] = useState(false);
   const [loadingStreamLink, setLoadingStreamLink] = useState(false);
   const [showOptionalDetails, setShowOptionalDetails] = useState(false);
+  const [customGenreInput, setCustomGenreInput] = useState('');
+
+  const handleToggleGenre = (genre: string) => {
+    if (!editingMovie) return;
+    const current = editingMovie.genres || [];
+    const exists = current.includes(genre);
+    const updated = exists ? current.filter(g => g !== genre) : [...current, genre];
+    setEditingMovie({ ...editingMovie, genres: updated });
+  };
+
+  const handleRemoveGenre = (genreToRemove: string) => {
+    if (!editingMovie) return;
+    setEditingMovie({
+      ...editingMovie,
+      genres: (editingMovie.genres || []).filter(g => g !== genreToRemove)
+    });
+  };
+
+  const handleAddCustomGenre = () => {
+    const clean = customGenreInput.trim();
+    if (!clean || !editingMovie) return;
+    const current = editingMovie.genres || [];
+    if (!current.some(g => g.toLowerCase() === clean.toLowerCase())) {
+      setEditingMovie({
+        ...editingMovie,
+        genres: [...current, clean]
+      });
+    }
+    setCustomGenreInput('');
+  };
+
+  const handleClearAllGenres = () => {
+    if (!editingMovie) return;
+    setEditingMovie({ ...editingMovie, genres: [] });
+  };
 
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -94,16 +153,17 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
     setFormError(null);
     setShowOptionalDetails(false);
     setTeraboxLink('');
+    setCustomGenreInput('');
     setHadExistingStreamConfig(false);
     setEditingMovie({
       id: `movie_${Date.now()}`,
       title: '',
       slug: '',
       type: 'movie',
-      genres: ['Movies'],
+      genres: [],
       releaseYear: currentYear,
       releaseDate: '',
-      duration: 'Feature Film',
+      duration: '',
       runtime: '',
       rating: 'PG-13',
       imdbRating: 8.0,
@@ -131,6 +191,7 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
     originalPosterUrlRef.current = movie.posterUrl || '';
     setFormError(null);
     setShowOptionalDetails(false);
+    setCustomGenreInput('');
     setEditingMovie(JSON.parse(JSON.stringify(movie)));
     setTeraboxLink(movie.streamUrl || '');
     setHadExistingStreamConfig(Boolean(movie.hasStreamingSource || movie.streamUrl));
@@ -153,6 +214,7 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
     originalPosterUrlRef.current = '';
     setEditingMovie(null);
     setTeraboxLink('');
+    setCustomGenreInput('');
     setFormError(null);
     setPosterUploadState({ uploading: false, error: null });
     setBackdropUploadState({ uploading: false, error: null });
@@ -216,11 +278,12 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
         type: 'movie',
         genres: editingMovie.genres && editingMovie.genres.length > 0 ? editingMovie.genres : ['Movies'],
         releaseYear: editingMovie.releaseYear || currentYear,
-        duration: editingMovie.duration || 'Feature Film',
+        duration: (editingMovie.duration || '').trim() || 'Feature Film',
+        runtime: (editingMovie.duration || '').trim() || editingMovie.runtime || 'Feature Film',
         rating: editingMovie.rating || 'PG-13',
         imdbRating: typeof editingMovie.imdbRating === 'number' ? editingMovie.imdbRating : 8.0,
         matchScore: typeof editingMovie.matchScore === 'number' ? editingMovie.matchScore : 95,
-        language: editingMovie.language || 'English',
+        language: (editingMovie.language || '').trim() || 'English',
         synopsis: editingMovie.synopsis || '',
         aliases: (editingMovie.aliases || []).map(a => a.trim()).filter(Boolean),
         posterUrl: nextPosterUrl,
@@ -580,10 +643,218 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
                 />
               </div>
 
-              {/* 2. Movie Poster Image Upload */}
+              {/* 2. Dedicated Genre Selection System */}
+              <div className="flex flex-col gap-3 p-4 rounded-2xl bg-[#0d0910] border border-white/10">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <Tag className="w-4 h-4 text-[#E50935]" />
+                    <label className="text-xs font-bold text-white uppercase tracking-wider">
+                      2. Movie Genres
+                    </label>
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/5 text-[#B8B4BC] border border-white/10">
+                      {(editingMovie.genres || []).length} selected
+                    </span>
+                  </div>
+
+                  {(editingMovie.genres || []).length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearAllGenres}
+                      className="text-[11px] text-[#B8B4BC] hover:text-[#E50935] font-semibold transition-colors"
+                    >
+                      Clear all genres
+                    </button>
+                  )}
+                </div>
+
+                <p className="text-[11px] text-[#B8B4BC]">
+                  Click any genre chip to toggle selection. You can select multiple genres to categorize this title.
+                </p>
+
+                {/* Active Selected Tags Strip */}
+                {(editingMovie.genres || []).length > 0 && (
+                  <div className="flex items-center gap-1.5 flex-wrap pt-0.5 pb-1">
+                    {(editingMovie.genres || []).map(g => (
+                      <span
+                        key={g}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#E50935] text-white text-xs font-bold shadow-sm shadow-[#E50935]/25"
+                      >
+                        <span>{g}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveGenre(g)}
+                          title={`Remove ${g}`}
+                          className="w-3.5 h-3.5 flex items-center justify-center rounded-full bg-black/30 hover:bg-black/60 text-white transition-colors"
+                        >
+                          <X className="w-2.5 h-2.5" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Multi-Select Chip Grid */}
+                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                  {Array.from(new Set([...ADMIN_GENRE_OPTIONS, ...(editingMovie.genres || [])])).map(g => {
+                    const isSelected = (editingMovie.genres || []).includes(g);
+                    return (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => handleToggleGenre(g)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                          isSelected
+                            ? 'bg-[#E50935] text-white border border-[#E50935] shadow-sm shadow-[#E50935]/30 scale-[1.02]'
+                            : 'bg-[#141017] text-[#B8B4BC] border border-white/10 hover:border-white/25 hover:text-white hover:bg-white/5'
+                        }`}
+                      >
+                        {isSelected && <Check className="w-3 h-3 text-white" />}
+                        <span>{g}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Add Custom Genre Tag */}
+                <div className="flex items-center gap-2 pt-2 border-t border-white/5">
+                  <input
+                    type="text"
+                    value={customGenreInput}
+                    onChange={(e) => setCustomGenreInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddCustomGenre();
+                      }
+                    }}
+                    placeholder="Add custom genre tag (e.g. Anime, Superhero)..."
+                    className="flex-1 bg-[#09090D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCustomGenre}
+                    disabled={!customGenreInput.trim()}
+                    className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Tag</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 3. Dedicated Movie Description Field */}
+              <div className="flex flex-col gap-2 p-4 rounded-2xl bg-[#0d0910] border border-white/10">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <AlignLeft className="w-4 h-4 text-[#E50935]" />
+                    <label className="text-xs font-bold text-white uppercase tracking-wider">
+                      3. Movie Description &amp; Synopsis
+                    </label>
+                  </div>
+
+                  {editingMovie.synopsis && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingMovie({ ...editingMovie, synopsis: '' })}
+                      className="text-[11px] text-[#B8B4BC] hover:text-[#E50935] font-semibold transition-colors"
+                    >
+                      Clear description
+                    </button>
+                  )}
+                </div>
+
+                <p className="text-[11px] text-[#B8B4BC]">
+                  Large multi-paragraph editor. Preserves line breaks, paragraph separations, and narrative formatting when saved.
+                </p>
+
+                <textarea
+                  rows={6}
+                  value={editingMovie.synopsis || ''}
+                  onChange={(e) => setEditingMovie({ ...editingMovie, synopsis: e.target.value })}
+                  className="w-full bg-[#09090D] border border-white/10 rounded-xl p-3.5 text-sm text-white placeholder-[#B8B4BC]/50 focus:outline-none focus:border-[#E50935] leading-relaxed resize-y min-h-[140px] whitespace-pre-wrap font-sans"
+                  placeholder="Write the full movie synopsis...&#10;&#10;Paragraph 1: Overview of the story and main characters.&#10;&#10;Paragraph 2: The turning point, stakes, and cinematic experience."
+                />
+
+                <div className="flex items-center justify-between text-[11px] text-[#B8B4BC] pt-1">
+                  <span>Formatting and line breaks are preserved on the movie page.</span>
+                  <span className="font-mono">
+                    {(editingMovie.synopsis || '').length} characters ·{' '}
+                    {(editingMovie.synopsis || '').trim()
+                      ? (editingMovie.synopsis || '').trim().split(/\n\s*\n/).length
+                      : 0}{' '}
+                    paragraphs
+                  </span>
+                </div>
+              </div>
+
+              {/* 4. Movie Duration & Movie Language Customization */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-[#0d0910] border border-white/10">
+                {/* Movie Duration */}
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-[#E50935]" />
+                    <label className="text-xs font-bold text-white uppercase tracking-wider">
+                      4. Movie Duration
+                    </label>
+                  </div>
+                  <p className="text-[11px] text-[#B8B4BC]">
+                    Manual runtime entry (e.g. 2h 18m, 1h 45m).
+                  </p>
+                  <input
+                    type="text"
+                    value={editingMovie.duration || ''}
+                    onChange={(e) => setEditingMovie({ ...editingMovie, duration: e.target.value })}
+                    placeholder="e.g. 2h 18m"
+                    className="bg-[#09090D] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
+                  />
+                </div>
+
+                {/* Movie Language */}
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-[#E50935]" />
+                    <label className="text-xs font-bold text-white uppercase tracking-wider">
+                      5. Movie Language
+                    </label>
+                  </div>
+                  <p className="text-[11px] text-[#B8B4BC]">
+                    Manual text entry (e.g. English, Hindi, Urdu, Korean, Japanese). No forced dropdown.
+                  </p>
+                  <input
+                    type="text"
+                    value={editingMovie.language || ''}
+                    onChange={(e) => setEditingMovie({ ...editingMovie, language: e.target.value })}
+                    placeholder="e.g. English, Hindi, Urdu, Korean, Japanese..."
+                    list="admin-language-suggestions"
+                    className="bg-[#09090D] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
+                  />
+                  <datalist id="admin-language-suggestions">
+                    {availableLanguages.map(lang => (
+                      <option key={lang} value={lang} />
+                    ))}
+                    <option value="Urdu" />
+                    <option value="Korean" />
+                    <option value="Japanese" />
+                    <option value="Hindi" />
+                    <option value="Spanish" />
+                    <option value="French" />
+                    <option value="German" />
+                    <option value="Italian" />
+                    <option value="Chinese" />
+                    <option value="Tamil" />
+                    <option value="Telugu" />
+                    <option value="Punjabi" />
+                    <option value="Arabic" />
+                    <option value="Russian" />
+                    <option value="Turkish" />
+                  </datalist>
+                </div>
+              </div>
+
+              {/* 6. Movie Poster Image Upload */}
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold text-white uppercase tracking-wider">
-                  2. Movie Poster Image Upload
+                  6. Movie Poster Image Upload
                 </label>
                 <ImageUploadField
                   label="Movie Poster (JPG, PNG, WebP)"
@@ -596,11 +867,11 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
                 />
               </div>
 
-              {/* 3. TeraBox Sharing / Streaming Link */}
+              {/* 7. TeraBox Sharing / Streaming Link */}
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-bold text-white uppercase tracking-wider">
-                    3. TeraBox Sharing / Streaming Link
+                    7. TeraBox Sharing / Streaming Link
                   </label>
                   {teraboxLink && (
                     <button
@@ -645,14 +916,14 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
                 )}
               </div>
 
-              {/* Optional Collapsible Metadata Fields */}
+              {/* 8. Additional Movie Details (Collapsible) */}
               <div className="border border-white/10 rounded-2xl bg-[#19151B] overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setShowOptionalDetails(prev => !prev)}
                   className="w-full px-4 py-3 flex items-center justify-between text-xs font-bold text-white hover:bg-white/5 transition-colors"
                 >
-                  <span>Optional Movie Details (Description, Year, Genres, Aliases, Backdrop)</span>
+                  <span>Additional Movie Details (Release Year, Content Rating, Director, Aliases, Backdrop)</span>
                   <ChevronDown
                     className={`w-4 h-4 transition-transform ${showOptionalDetails ? 'rotate-180' : ''}`}
                   />
@@ -660,18 +931,7 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
 
                 {showOptionalDetails && (
                   <div className="p-4 pt-2 border-t border-white/10 flex flex-col gap-4">
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-[#B8B4BC] uppercase">Description</label>
-                      <textarea
-                        rows={3}
-                        value={editingMovie.synopsis || ''}
-                        onChange={(e) => setEditingMovie({ ...editingMovie, synopsis: e.target.value })}
-                        className="bg-[#09090D] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#E50935] resize-none"
-                        placeholder="Optional movie description..."
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-2 gap-3">
                       <div className="flex flex-col gap-1">
                         <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Year</label>
                         <input
@@ -682,69 +942,26 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
                         />
                       </div>
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Duration</label>
-                        <input
-                          type="text"
-                          value={editingMovie.duration || ''}
-                          placeholder="e.g. 2h 10m"
-                          onChange={(e) => setEditingMovie({ ...editingMovie, duration: e.target.value })}
-                          className="bg-[#09090D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
-                        />
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Rating</label>
+                        <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Rating / Content Advisory</label>
                         <input
                           type="text"
                           value={editingMovie.rating || 'PG-13'}
                           onChange={(e) => setEditingMovie({ ...editingMovie, rating: e.target.value })}
+                          placeholder="e.g. PG-13, R, TV-MA"
                           className="bg-[#09090D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
                         />
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Language</label>
-                        <select
-                          value={editingMovie.language || 'English'}
-                          onChange={(e) => setEditingMovie({ ...editingMovie, language: e.target.value })}
-                          className="bg-[#09090D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
-                        >
-                          {availableLanguages.map(lang => (
-                            <option key={lang} value={lang}>
-                              {lang}
-                            </option>
-                          ))}
-                        </select>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="flex flex-col gap-1">
-                        <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Genres (comma separated)</label>
-                        <input
-                          type="text"
-                          value={(editingMovie.genres || []).join(', ')}
-                          onChange={(e) =>
-                            setEditingMovie({
-                              ...editingMovie,
-                              genres: e.target.value
-                                .split(',')
-                                .map(s => s.trim())
-                                .filter(Boolean)
-                            })
-                          }
-                          placeholder="Action, Drama, Thriller"
-                          className="bg-[#09090D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
-                        />
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Director</label>
-                        <input
-                          type="text"
-                          value={editingMovie.director || ''}
-                          onChange={(e) => setEditingMovie({ ...editingMovie, director: e.target.value })}
-                          placeholder="Optional director name"
-                          className="bg-[#09090D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
-                        />
-                      </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Director</label>
+                      <input
+                        type="text"
+                        value={editingMovie.director || ''}
+                        onChange={(e) => setEditingMovie({ ...editingMovie, director: e.target.value })}
+                        placeholder="Optional director name"
+                        className="bg-[#09090D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
+                      />
                     </div>
 
                     <div className="flex flex-col gap-1">

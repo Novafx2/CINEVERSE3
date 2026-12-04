@@ -345,7 +345,7 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = ({
                 ))}
               </div>
 
-              <p className="text-sm sm:text-base text-[#B8B4BC] leading-relaxed max-w-3xl">
+              <p className="text-sm sm:text-base text-[#B8B4BC] leading-relaxed max-w-3xl whitespace-pre-line">
                 {movie.synopsis?.trim() ||
                   `${movie.title} (${movie.releaseYear || 'Feature'}) is available in the CINEVERSE discovery catalog.`}
               </p>
@@ -442,14 +442,18 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = ({
 
       {/* Metadata Strip, Episodes, Cast, Reviews & Related Movies */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-10 flex flex-col gap-8 sm:gap-10">
-        <section className="cine-card-glass rounded-2xl p-5 sm:p-6 grid grid-cols-2 sm:grid-cols-4 gap-5 text-xs">
+        <section className="cine-card-glass rounded-2xl p-5 sm:p-6 grid grid-cols-2 sm:grid-cols-5 gap-5 text-xs">
           <div className="flex flex-col gap-1">
             <h2 className="text-[#B8B4BC] font-semibold uppercase tracking-wider text-[11px]">Title</h2>
-            <p className="text-white font-bold">{movie.title}</p>
+            <p className="text-white font-bold truncate">{movie.title}</p>
           </div>
           <div className="flex flex-col gap-1">
             <h2 className="text-[#B8B4BC] font-semibold uppercase tracking-wider text-[11px]">Release Year</h2>
             <p className="text-white font-bold tabular-nums">{movie.releaseYear || 'N/A'}</p>
+          </div>
+          <div className="flex flex-col gap-1">
+            <h2 className="text-[#B8B4BC] font-semibold uppercase tracking-wider text-[11px]">Duration</h2>
+            <p className="text-white font-bold">{movie.runtime || movie.duration || 'Feature Film'}</p>
           </div>
           <div className="flex flex-col gap-1">
             <h2 className="text-[#B8B4BC] font-semibold uppercase tracking-wider text-[11px]">Language</h2>

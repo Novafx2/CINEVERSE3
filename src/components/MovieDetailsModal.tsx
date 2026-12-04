@@ -295,7 +295,7 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
               <div className="md:col-span-2 flex flex-col gap-4">
                 <h3 className="text-lg font-bold text-white">Synopsis</h3>
-                <p className="text-slate-200 leading-relaxed text-sm sm:text-base">
+                <p className="text-slate-200 leading-relaxed text-sm sm:text-base whitespace-pre-line">
                   {movie.synopsis || 'No description added yet.'}
                 </p>
                 
@@ -317,9 +317,9 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
                 <div className="text-xs font-bold text-[#B8B4BC] uppercase tracking-wider">Director &amp; Crew</div>
                 <div className="text-white font-semibold text-sm">{movie.director || 'Unspecified'}</div>
 
-                <div className="text-xs font-bold text-[#B8B4BC] uppercase tracking-wider pt-2">Language &amp; Release</div>
+                <div className="text-xs font-bold text-[#B8B4BC] uppercase tracking-wider pt-2">Duration, Language &amp; Release</div>
                 <div className="text-xs text-[#B8B4BC]">
-                  {movie.language || 'English'} · {movie.releaseDate || movie.releaseYear}
+                  {movie.runtime || movie.duration || 'Feature Film'} · {movie.language || 'English'} · {movie.releaseDate || movie.releaseYear}
                 </div>
 
                 <div className="text-xs font-bold text-[#B8B4BC] uppercase tracking-wider pt-2">Match Score</div>
