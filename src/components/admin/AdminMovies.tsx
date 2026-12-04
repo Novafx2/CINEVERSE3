@@ -451,9 +451,138 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
         </div>
       </div>
 
-      {/* Movies Management Table */}
+      {/* Movies Management List (Mobile Cards + Desktop Table) */}
       <div className="rounded-3xl bg-[#141017] border border-white/10 overflow-hidden shadow-xl">
-        <div className="overflow-x-auto">
+        {/* Mobile Card View (< md) */}
+        <div className="md:hidden divide-y divide-white/10">
+          {filteredMovies.length === 0 ? (
+            <div className="px-4 py-12 text-center text-slate-400 text-xs">
+              No movies found. Click <strong className="text-white">Add Movie</strong> to upload a poster and publish your first title.
+            </div>
+          ) : (
+            filteredMovies.map(movie => {
+              const hasStream = Boolean(
+                movie.hasStreamingSource ||
+                movie.streamUrl ||
+                (movie.videoSources && movie.videoSources.length > 0)
+              );
+              const isDraft = movie.status === 'draft';
+
+              return (
+                <div key={movie.id} className="p-4 flex flex-col gap-3">
+                  <div className="flex items-start gap-3">
+                    {movie.posterUrl ? (
+                      <img
+                        src={movie.posterUrl}
+                        alt={movie.title}
+                        className="w-14 h-20 rounded-xl object-cover shrink-0 bg-slate-900 border border-white/10"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-14 h-20 rounded-xl bg-slate-900 border border-white/10 flex items-center justify-center shrink-0">
+                        <Film className="w-5 h-5 text-slate-500" />
+                      </div>
+                    )}
+
+                    <div className="flex-1 min-w-0 flex flex-col gap-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-bold text-white text-sm leading-snug line-clamp-2">
+                          {movie.title}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePublishStatus(movie)}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${
+                            isDraft
+                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                              : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                          }`}
+                        >
+                          {isDraft ? <EyeOff className="w-3 h-3" /> : <Globe className="w-3 h-3" />}
+                          <span className="capitalize">{movie.status || 'published'}</span>
+                        </button>
+                      </div>
+
+                      <div className="text-[11px] text-slate-400">
+                        {[
+                          movie.releaseYear,
+                          movie.duration && movie.duration !== 'Feature Film' ? movie.duration : null,
+                          movie.language
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+
+                      <div className="text-[11px] text-slate-400 truncate">
+                        {(movie.genres || []).join(', ') || 'Movies'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    {hasStream ? (
+                      <button
+                        type="button"
+                        onClick={() => onConfigureStreaming?.(movie.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-[11px] min-h-[40px]"
+                      >
+                        {movie.streamingMode === 'terabox_share' ? (
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        ) : (
+                          <Video className="w-3.5 h-3.5" />
+                        )}
+                        <span>{movie.streamingMode === 'terabox_share' ? 'TeraBox Set' : 'Stream Set'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onConfigureStreaming?.(movie.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 text-slate-200 border border-red-500/20 text-[11px] font-mono min-h-[40px]"
+                      >
+                        <Link2 className="w-3.5 h-3.5" />
+                        <span>Add Link</span>
+                      </button>
+                    )}
+
+                    <div className="flex items-center gap-1.5">
+                      {onPreviewMovie && (
+                        <button
+                          type="button"
+                          onClick={() => onPreviewMovie(movie)}
+                          title="Preview Public Movie Page"
+                          className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 min-h-[40px] min-w-[40px] flex items-center justify-center"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleStartEdit(movie)}
+                        aria-label="Edit movie"
+                        title="Edit Movie"
+                        className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 min-h-[40px] min-w-[40px] flex items-center justify-center"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsDeletingId(movie.id)}
+                        aria-label="Delete movie"
+                        title="Delete Movie"
+                        className="p-2.5 rounded-xl bg-white/5 hover:bg-red-600/20 text-red-400 min-h-[40px] min-w-[40px] flex items-center justify-center"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Table View (md+) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="text-slate-300 uppercase tracking-wider bg-white/5 border-b border-red-500/15 text-[10px]">
               <tr>
@@ -597,26 +726,26 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
 
       {/* Simple Add / Edit Movie Modal */}
       {editingMovie && (
-        <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="relative w-full max-w-2xl bg-[#141017] rounded-3xl border border-white/10 p-6 sm:p-8 shadow-2xl my-auto flex flex-col gap-5">
-            <div className="flex items-center justify-between pb-4 border-b border-white/10">
-              <div className="flex items-center gap-2.5">
-                <Film className="w-5 h-5 text-[#E50935]" />
-                <h3 className="text-xl font-bold text-white">
+        <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex items-center justify-center p-0 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
+          <div className="relative w-full max-w-2xl bg-[#141017] rounded-none sm:rounded-3xl border-0 sm:border sm:border-white/10 p-4 sm:p-8 shadow-2xl min-h-screen sm:min-h-0 max-h-screen sm:max-h-[92vh] my-auto flex flex-col gap-4 sm:gap-5">
+            <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-white/10 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Film className="w-5 h-5 text-[#E50935] shrink-0" />
+                <h3 className="text-lg sm:text-xl font-bold text-white truncate">
                   {editingMovie.title ? `Edit "${editingMovie.title}"` : 'Add New Movie'}
                 </h3>
               </div>
 
               <button
                 onClick={handleCloseModal}
-                className="p-2 rounded-full bg-white/5 hover:bg-white/10 text-[#B8B4BC] hover:text-white"
+                className="p-2.5 rounded-full bg-white/5 hover:bg-white/10 text-[#B8B4BC] hover:text-white shrink-0 min-h-[42px] min-w-[42px] flex items-center justify-center"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {formError && (
-              <div className="p-3.5 rounded-2xl bg-[#E50935]/15 border border-[#E50935]/30 text-red-300 text-xs flex items-center justify-between gap-2">
+              <div className="p-3.5 rounded-2xl bg-[#E50935]/15 border border-[#E50935]/30 text-red-300 text-xs flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{formError}</span>
@@ -627,7 +756,7 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
               </div>
             )}
 
-            <form onSubmit={(e) => handleSaveForm(e, 'published')} className="flex flex-col gap-5 max-h-[75vh] overflow-y-auto pr-1">
+            <form onSubmit={(e) => handleSaveForm(e, 'published')} className="flex flex-col gap-5 flex-1 overflow-y-auto pr-1 pb-4">
               {/* 1. Movie Title */}
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold text-white uppercase tracking-wider">

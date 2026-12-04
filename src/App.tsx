@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { useFirestoreData } from './hooks/useFirestoreData';
 import { MovieItem } from './types/movie';
 import { Navbar } from './components/Navbar';
@@ -31,6 +32,7 @@ import { AboutView } from './components/AboutView';
 import { ContactView } from './components/ContactView';
 import { SurpriseMeWidget } from './components/SurpriseMeWidget';
 import { AnnouncementBar } from './components/AnnouncementBar';
+import { SubscriptionView } from './components/SubscriptionView';
 import {
   COLLECTION_DEFINITIONS,
   GENRE_SEO_PROFILES,
@@ -56,6 +58,7 @@ type RouteState =
   | { kind: 'movie'; slugOrId: string }
   | { kind: 'search'; q?: string }
   | { kind: 'watchlist' }
+  | { kind: 'subscription' }
   | { kind: 'profile' }
   | { kind: 'about' }
   | { kind: 'contact' }
@@ -89,6 +92,7 @@ function parseRouteFromLocation(): RouteState {
   if (pathname === '/privacy-policy') return { kind: 'privacy-policy' };
   if (pathname === '/terms') return { kind: 'terms' };
   if (pathname === '/watchlist') return { kind: 'watchlist' };
+  if (pathname === '/subscription') return { kind: 'subscription' };
   if (pathname === '/profile') return { kind: 'profile' };
   if (pathname === '/admin') return { kind: 'admin' };
   if (pathname === '/search') {
@@ -125,6 +129,7 @@ function routeToNavTab(route: RouteState): string {
     case 'categories':
     case 'search':
     case 'watchlist':
+    case 'subscription':
     case 'profile':
     case 'admin':
     case 'privacy-policy':
@@ -154,6 +159,8 @@ function tabToPath(tab: string): string {
       return '/search';
     case 'watchlist':
       return '/watchlist';
+    case 'subscription':
+      return '/subscription';
     case 'profile':
       return '/profile';
     case 'privacy-policy':
@@ -527,6 +534,23 @@ function MainAppContent() {
       return;
     }
 
+    if (route.kind === 'subscription') {
+      applySeoHead({
+        title: 'Subscriptions & Plans — CINEVERSE',
+        description:
+          'Explore CINEVERSE membership tiers and features preview.',
+        canonicalPath: '/subscription',
+        robots: 'index, follow',
+        structuredData: [
+          buildBreadcrumbSchema([
+            { name: 'Home', path: '/' },
+            { name: 'Subscription', path: '/subscription' }
+          ])
+        ]
+      });
+      return;
+    }
+
     if (route.kind === 'watchlist' || route.kind === 'profile' || route.kind === 'admin') {
       applySeoHead({
         title: `${route.kind.charAt(0).toUpperCase() + route.kind.slice(1)} — CINEVERSE`,
@@ -755,6 +779,10 @@ function MainAppContent() {
           />
         )}
 
+        {route.kind === 'subscription' && (
+          <SubscriptionView onBackHome={() => navigateToPath('/')} />
+        )}
+
         {route.kind === 'profile' && <ProfileView />}
 
         {route.kind === 'about' && (
@@ -863,8 +891,10 @@ function MainAppContent() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <MainAppContent />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <MainAppContent />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

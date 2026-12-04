@@ -240,3 +240,100 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #E50935;
 }
+
+/* Light Mode Theme Overrides (Preserving Hero Section, Poster Artwork & Liquid Glass Bar) */
+html.light {
+  --cv-bg-main: #F4F5F8;
+  --cv-bg-secondary: #FFFFFF;
+  --cv-card-bg: #FFFFFF;
+  --cv-text-primary: #111116;
+  --cv-text-secondary: #52525E;
+  --cv-border-subtle: rgba(17, 17, 22, 0.12);
+  background-color: #F4F5F8;
+  color-scheme: light;
+}
+
+html.light body {
+  background-color: #F4F5F8;
+  color: #111116;
+  background-image: radial-gradient(ellipse 80% 38% at 50% -10%, rgba(229, 9, 53, 0.06), transparent 70%);
+}
+
+html.light ::-webkit-scrollbar-track {
+  background: #E8E9EE;
+}
+
+html.light ::-webkit-scrollbar-thumb {
+  background: #C2C5D0;
+}
+
+html.light main h1:not(section[aria-label="Featured movies showcase"] *),
+html.light main h2:not(section[aria-label="Featured movies showcase"] *),
+html.light main h3:not(section[aria-label="Featured movies showcase"] *):not(article .aspect-\[2\/3\] *),
+html.light main h4:not(section[aria-label="Featured movies showcase"] *),
+html.light main .cine-section-heading:not(section[aria-label="Featured movies showcase"] *) {
+  color: #111116;
+}
+
+html.light main .cine-card-glass {
+  background-color: #FFFFFF;
+  border-color: rgba(17, 17, 22, 0.1);
+  box-shadow: 0 12px 28px -12px rgba(15, 15, 25, 0.1);
+}
+
+html.light main .cine-card-glass:hover {
+  border-color: rgba(229, 9, 53, 0.45);
+  box-shadow: 0 16px 32px -12px rgba(229, 9, 53, 0.16);
+}
+
+html.light main .cine-card-glass h3 a {
+  color: #111116;
+}
+
+html.light main .cine-card-glass .text-\[\#B8B4BC\] {
+  color: #52525E;
+}
+
+html.light main .cine-btn-secondary:not(section[aria-label="Featured movies showcase"] *):not(article .aspect-\[2\/3\] *) {
+  background-color: #FFFFFF;
+  color: #111116;
+  border-color: rgba(17, 17, 22, 0.16);
+}
+
+html.light main .cine-btn-secondary:not(section[aria-label="Featured movies showcase"] *):not(article .aspect-\[2\/3\] *):hover {
+  background-color: #F4F5F8;
+  border-color: rgba(229, 9, 53, 0.5);
+}
+
+html.light main .text-white:not(section[aria-label="Featured movies showcase"] *):not(.cine-btn-primary):not(.cine-btn-primary *):not(article .aspect-\[2\/3\] *):not(.bg-\[\#E50935\]):not(.bg-\[\#E50935\] *) {
+  color: #111116;
+}
+
+html.light main .text-\[\#B8B4BC\]:not(section[aria-label="Featured movies showcase"] *):not(article .aspect-\[2\/3\] *) {
+  color: #52525E;
+}
+
+html.light main .bg-\[\#141017\]:not(section[aria-label="Featured movies showcase"] *):not(article .aspect-\[2\/3\] *),
+html.light main .bg-\[\#19151B\]:not(section[aria-label="Featured movies showcase"] *):not(article .aspect-\[2\/3\] *) {
+  background-color: #FFFFFF;
+  border-color: rgba(17, 17, 22, 0.1);
+}
+
+html.light footer {
+  background-color: #FFFFFF;
+  border-color: rgba(17, 17, 22, 0.1);
+  color: #111116;
+}
+
+html.light footer .text-white {
+  color: #111116;
+}
+
+html.light footer .text-\[\#B8B4BC\] {
+  color: #52525E;
+}
+
+html.light footer .hover\:text-white:hover {
+  color: #09090D;
+}
+
