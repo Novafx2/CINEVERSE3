@@ -120,6 +120,13 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
     });
   }, [publishedSeries]);
 
+  const hindiAndUrduTitles = useMemo(() => {
+    return published.filter(item => {
+      const lang = `${item.language || ''} ${item.originalLanguage || ''}`.toLowerCase();
+      return lang.includes('hindi') || lang.includes('urdu') || lang.includes('punjabi');
+    });
+  }, [published]);
+
   const activeGenres = useMemo(() => {
     const set = new Set(genresList.filter(g => g !== 'All'));
     published.forEach(item => (item.genres || []).forEach(g => set.add(g)));
@@ -156,10 +163,10 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
         <div className="cine-card-glass rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="flex flex-col gap-1.5 max-w-2xl">
             <h1 className="cine-section-heading text-2xl sm:text-3xl text-white text-balance">
-              CINEVERSE — Free &amp; Authorized Movies &amp; TV Discovery
+              CINEVERSE — Hindi Movies, TV Series &amp; International Cinema
             </h1>
             <p className="text-xs sm:text-sm text-[#B8B4BC] leading-relaxed">
-              Explore curated action, sci-fi, thriller, horror, comedy, romance, and classic cinema with rich metadata and verified watch links.
+              Discover Bollywood movies, Hindi dubbed films, Pakistani dramas, Urdu web series, and international cinema with cast details, genres, trailers, and verified watch links.
             </p>
           </div>
           <div className="flex items-center gap-2.5 flex-wrap shrink-0">
@@ -168,7 +175,7 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
               onClick={(e) => handleNavClick(e, '/collections/free-movies')}
               className="cine-btn-primary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider min-h-[42px] inline-flex items-center"
             >
-              Free &amp; Authorized
+              Authorized Catalog
             </a>
             <a
               href="/collections/public-domain-classics"
@@ -205,6 +212,17 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
         viewAllHref="/trending"
         onViewAll={() => navigateTo('/trending')}
       />
+
+      {hindiAndUrduTitles.length > 0 && (
+        <MovieRow
+          title="Hindi & Urdu Cinema"
+          movies={hindiAndUrduTitles}
+          onSelect={onSelect}
+          onPlay={onPlay}
+          viewAllHref="/search?lang=Hindi"
+          onViewAll={() => onFilterByLanguage('Hindi')}
+        />
+      )}
 
       <MovieRow
         title="Popular Movies"
@@ -364,7 +382,10 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
           {activeLanguages.map(lang => {
-            const count = published.filter(m => m.language === lang).length;
+            const count = published.filter(m =>
+              (m.language || '').toLowerCase() === lang.toLowerCase() ||
+              (m.originalLanguage || '').toLowerCase() === lang.toLowerCase()
+            ).length;
             return (
               <button
                 key={lang}
@@ -377,7 +398,7 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
                     {lang}
                   </span>
                   <span className="text-xs text-[#B8B4BC] font-mono">
-                    {count} {count === 1 ? 'title' : 'titles'}
+                    {count > 0 ? `${count} ${count === 1 ? 'title' : 'titles'}` : 'Filter language'}
                   </span>
                 </div>
                 <div className="w-8 h-8 rounded-xl bg-[#141017] border border-white/10 group-hover:bg-[#E50935]/20 group-hover:border-[#E50935]/50 flex items-center justify-center transition-colors">

@@ -107,9 +107,12 @@ export async function fetchPublishedCatalogForSitemap(
         synopsis: extractStringField(fields, 'synopsis') || '',
         releaseYear: Number(fields.releaseYear?.integerValue || fields.releaseYear?.doubleValue || 2026),
         duration: extractStringField(fields, 'duration') || '',
+        runtime: extractStringField(fields, 'runtime') || '',
         rating: extractStringField(fields, 'rating') || '',
         imdbRating: Number(fields.imdbRating?.doubleValue || fields.imdbRating?.integerValue || 0),
         matchScore: Number(fields.matchScore?.integerValue || 0),
+        language: extractStringField(fields, 'language') || '',
+        originalLanguage: extractStringField(fields, 'originalLanguage') || '',
         genres: extractStringArrayField(fields, 'genres'),
         cast: [],
         director: extractStringField(fields, 'director') || '',
@@ -150,6 +153,7 @@ export function buildSitemapXml(siteOrigin: string, publishedMovies: MovieItem[]
     { loc: `${origin}/tv-series`, lastmod: todayIso, changefreq: 'daily', priority: '0.9' },
     { loc: `${origin}/trending`, lastmod: todayIso, changefreq: 'daily', priority: '0.8' },
     { loc: `${origin}/categories`, lastmod: todayIso, changefreq: 'weekly', priority: '0.8' },
+    { loc: `${origin}/subscription`, lastmod: todayIso, changefreq: 'monthly', priority: '0.6' },
     { loc: `${origin}/about`, lastmod: todayIso, changefreq: 'monthly', priority: '0.6' },
     { loc: `${origin}/contact`, lastmod: todayIso, changefreq: 'monthly', priority: '0.6' },
     { loc: `${origin}/privacy-policy`, lastmod: todayIso, changefreq: 'monthly', priority: '0.5' },
@@ -166,14 +170,19 @@ export function buildSitemapXml(siteOrigin: string, publishedMovies: MovieItem[]
     });
   });
 
-  // Genre hubs (core SEO genres + any active genres present on published movies)
-  const genreSlugs = new Set<string>(Object.keys(GENRE_SEO_PROFILES));
-  publishedMovies.forEach(movie => {
+  // Genre hubs: include only genres that actually have published titles so sitemap never submits empty thin hubs
+  const activePublished = publishedMovies.filter(isPublishedContent);
+  const genreSlugs = new Set<string>();
+  activePublished.forEach(movie => {
     (movie.genres || []).forEach(g => {
       const slug = slugifyText(g);
       if (slug) genreSlugs.add(slug);
     });
   });
+
+  if (genreSlugs.size === 0) {
+    Object.keys(GENRE_SEO_PROFILES).forEach(slug => genreSlugs.add(slug));
+  }
 
   Array.from(genreSlugs)
     .sort()

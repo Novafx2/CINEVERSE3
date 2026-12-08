@@ -309,34 +309,34 @@ export interface CollectionDefinition {
 export const COLLECTION_DEFINITIONS: Record<string, CollectionDefinition> = {
   'free-movies': {
     slug: 'free-movies',
-    title: 'Free & Authorized Movies',
-    seoTitle: 'Watch Free Movies & Authorized Catalog Online — CINEVERSE',
-    metaDescription: 'Browse free-to-discover movies and series on CINEVERSE. No subscription fee to browse metadata, trailers, and authorized external watch links.',
-    heading: 'Free & Authorized Movie Collection',
+    title: 'Authorized Movies & Watch Links',
+    seoTitle: 'Authorized Movies, Hindi Cinema & Watch Links — CINEVERSE',
+    metaDescription: 'Browse authorized movies, Hindi cinema, international films, and TV series on CINEVERSE with cast credits, trailers, and verified watch links.',
+    heading: 'Authorized Movie & Web Series Collection',
     intro:
-      'CINEVERSE is free to browse without any subscription fee. Explore published movies and TV series with complete metadata, cast credits, trailers, and administrator-configured watch or TeraBox links.',
+      'CINEVERSE is free to browse without any subscription fee. Explore published Hindi, Urdu, Bollywood, and international movies and TV series with complete metadata, cast credits, trailers, and administrator-configured watch or TeraBox links.',
     legalNote:
       'External streaming platforms such as TeraBox operate independently under their own terms and privacy policies. Only authorized or publicly permitted listings are surfaced.'
   },
   'public-domain-classics': {
     slug: 'public-domain-classics',
     title: 'Classic & Archive Discovery',
-    seoTitle: 'Free Classic & Public-Domain Inspired Cinema — CINEVERSE',
-    metaDescription: 'Discover classic cinema, timeless mysteries, and archive-inspired films organized by year, genre, and language on CINEVERSE.',
+    seoTitle: 'Classic Cinema & Timeless Films Discovery — CINEVERSE',
+    metaDescription: 'Discover classic cinema, timeless mysteries, and archive-inspired Indian and international films organized by year, genre, and language on CINEVERSE.',
     heading: 'Classic & Timeless Cinema Collection',
     intro:
-      'Browse timeless stories, historical mysteries, and earlier-era titles alongside curated genres designed for fans of classic narrative cinema and documentaries.',
+      'Browse timeless stories, historical mysteries, and earlier-era titles alongside curated genres designed for fans of classic narrative cinema, Hindi classics, and documentaries.',
     legalNote:
       'CINEVERSE displays catalog metadata and authorized links only; external media hosts remain governed by their own licensing and access terms.'
   },
   'latest-releases': {
     slug: 'latest-releases',
-    title: 'Latest Authorized Releases',
-    seoTitle: 'Latest Movie Releases & New Catalog Additions — CINEVERSE',
-    metaDescription: 'Discover the latest movie releases and newly added TV series on CINEVERSE, sorted by release year and recent catalog updates.',
+    title: 'Latest Releases & New Additions',
+    seoTitle: 'Latest Movie Releases, Hindi Web Series & New Additions — CINEVERSE',
+    metaDescription: 'Discover the latest movie releases, Bollywood films, Urdu dramas, and newly added TV series on CINEVERSE by year, language, and genre.',
     heading: 'Latest Movie Releases & Recent Additions',
     intro:
-      'Stay up to date with the newest published feature films and episodic series added to the CINEVERSE catalog, complete with genres, languages, and viewing links.',
+      'Stay up to date with the newest published Hindi, Urdu, and international feature films and episodic web series added to the CINEVERSE catalog, complete with genres, languages, and viewing links.',
     legalNote:
       'All listed releases represent entries published by authorized site administrators.'
   }
@@ -379,8 +379,50 @@ export function resolveGenreProfile(genreSlug: string): GenreSeoProfile {
     name: readable,
     slug: cleanSlug || 'movies',
     headline: `${readable} Movies & Series`,
-    metaDescription: `Discover ${readable} movies and TV series on CINEVERSE with full synopses, cast credits, release years, and viewing links.`,
-    intro: `Browse published ${readable} titles in the CINEVERSE catalog with detailed overviews, language filters, and related genre suggestions.`,
+    metaDescription: `Discover ${readable} movies, Hindi & international films, and TV series on CINEVERSE with synopses, cast credits, release years, and watch links.`,
+    intro: `Browse published ${readable} titles in the CINEVERSE catalog with detailed overviews, language filters including Hindi, Urdu, and English, and related genre suggestions.`,
     relatedGenres: ['Action', 'Sci-Fi', 'Thriller', 'Drama']
   };
+}
+
+export function trimDescriptionAtWordBoundary(text: string, maxLength = 158): string {
+  const clean = (text || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLength) return clean;
+  const sliced = clean.slice(0, maxLength - 1);
+  const lastSpace = sliced.lastIndexOf(' ');
+  return (lastSpace > 80 ? sliced.slice(0, lastSpace) : sliced).trim() + '…';
+}
+
+/**
+ * Generates a unique, factual meta description per movie or TV series without fabricating details.
+ */
+export function buildUniqueMovieMetaDescription(movie: MovieItem): string {
+  const yearPart = movie.releaseYear ? ` (${movie.releaseYear})` : '';
+  const mediaLabel = movie.type === 'tv' ? 'TV series' : 'movie';
+  const genresText = (movie.genres || []).slice(0, 2).join(' & ');
+  const langParts = [movie.language, movie.originalLanguage].filter(
+    (val, idx, arr): val is string => Boolean(val && val.trim()) && arr.indexOf(val) === idx
+  );
+  const langText = langParts.length > 0 ? ` in ${langParts.join(' / ')}` : '';
+  const cleanSynopsis = (movie.synopsis || '').replace(/\s+/g, ' ').trim();
+
+  if (cleanSynopsis.length >= 75) {
+    const prefix = `${movie.title}${yearPart}${langText}: `;
+    if (prefix.length + cleanSynopsis.length <= 158) {
+      return `${prefix}${cleanSynopsis}`;
+    }
+    return trimDescriptionAtWordBoundary(`${prefix}${cleanSynopsis}`, 158);
+  }
+
+  const castPart =
+    movie.cast && movie.cast.length > 0
+      ? ` starring ${movie.cast.slice(0, 2).map(c => c.name).join(', ')}`
+      : '';
+  const genrePart = genresText ? `${genresText} ${mediaLabel}` : mediaLabel;
+
+  const fallback = cleanSynopsis
+    ? `${movie.title}${yearPart} — ${genrePart}${langText}. ${cleanSynopsis} View cast, details & watch options on CINEVERSE.`
+    : `Explore ${movie.title}${yearPart}, a ${genrePart}${langText}${castPart}. View story overview, cast, genres & watch links on CINEVERSE.`;
+
+  return trimDescriptionAtWordBoundary(fallback, 158);
 }

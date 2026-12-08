@@ -8,24 +8,21 @@ import {
   SubtitleTrack,
   StreamType
 } from '../types/movie';
+import {
+  classifyPlaybackLink,
+  isTeraBoxHostname,
+  refineClassificationWithHeaders,
+  PlaybackLinkClassification
+} from '../utils/videoLinkClassifier';
+
+export {
+  classifyPlaybackLink,
+  isTeraBoxHostname,
+  refineClassificationWithHeaders
+};
+export type { PlaybackLinkClassification };
 
 const STREAMING_COLLECTION = 'streamingConfigs';
-
-const TERABOX_DOMAINS = [
-  'terabox.com',
-  '1024terabox.com',
-  'teraboxapp.com',
-  'teraboxlink.com',
-  'nephobox.com',
-  'freeterabox.com',
-  '4funbox.com',
-  'mirrobox.com',
-  'momerybox.com',
-  'tibibox.com',
-  'teraboxshare.com',
-  'terasharelink.com',
-  'dubox.com'
-];
 
 function stripUndefined<T>(value: T): T {
   if (Array.isArray(value)) {
@@ -47,102 +44,15 @@ export function getEpisodeConfigKey(seasonNumber: number, episodeNumber: number)
   return `s${seasonNumber}_e${episodeNumber}`;
 }
 
-export function isTeraBoxHostname(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
-  return TERABOX_DOMAINS.some(domain => lower === domain || lower.endsWith(`.${domain}`));
-}
-
-export interface PlaybackLinkClassification {
-  valid: boolean;
-  mode?: 'direct' | 'terabox_share';
-  type?: StreamType;
-  normalizedUrl?: string;
-  isTeraBox?: boolean;
-  error?: string;
-}
-
 /**
- * Classifies a TeraBox sharing link or direct MP4 / HLS (.m3u8) streaming URL.
- * Standard TeraBox share pages cannot be streamed directly inside HTML5 <video>
- * because they serve an HTML viewer page rather than raw media; they are routed
- * cleanly to an "Open in TeraBox" action instead of faking in-player playback.
+ * Validates a video/streaming link (direct stream, official embed, TeraBox share, or external share).
  */
-export function classifyPlaybackLink(rawUrl: string): PlaybackLinkClassification {
-  const trimmed = (rawUrl || '').trim();
-  if (!trimmed) {
-    return { valid: false, error: 'Please enter a TeraBox or streaming link.' };
-  }
-
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return { valid: false, error: 'Invalid URL format. Please enter a full https:// or http:// link.' };
-  }
-
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    return { valid: false, error: 'Only HTTP or HTTPS links are allowed.' };
-  }
-
-  const lowerPath = parsed.pathname.toLowerCase();
-  const lowerFull = trimmed.toLowerCase();
-  const isTeraBox = isTeraBoxHostname(parsed.hostname);
-
-  if (lowerPath.includes('.m3u8') || lowerFull.includes('.m3u8')) {
-    return {
-      valid: true,
-      mode: 'direct',
-      type: 'hls',
-      normalizedUrl: parsed.toString(),
-      isTeraBox
-    };
-  }
-
-  if (/\.(mp4|webm|mov|m4v)(\?|$)/i.test(lowerPath)) {
-    return {
-      valid: true,
-      mode: 'direct',
-      type: 'mp4',
-      normalizedUrl: parsed.toString(),
-      isTeraBox
-    };
-  }
-
-  if (isTeraBox) {
-    return {
-      valid: true,
-      mode: 'terabox_share',
-      type: 'terabox_share',
-      normalizedUrl: parsed.toString(),
-      isTeraBox: true
-    };
-  }
-
-  return {
-    valid: true,
-    mode: 'direct',
-    type: 'mp4',
-    normalizedUrl: parsed.toString(),
-    isTeraBox: false
-  };
-}
-
-/**
- * Validates a TeraBox sharing link or authorized playback URL (HTTP/HTTPS).
- */
-export function validateStreamUrl(rawUrl: string): {
-  valid: boolean;
-  mode?: 'direct' | 'terabox_share';
-  type?: StreamType;
-  normalizedUrl?: string;
-  isTeraBox?: boolean;
-  error?: string;
-} {
+export function validateStreamUrl(rawUrl: string): PlaybackLinkClassification {
   return classifyPlaybackLink(rawUrl);
 }
 
 /**
- * Validates a subtitle URL (must be http/https or safe relative path ending in .vtt/.srt).
+ * Validates a subtitle URL (must be http/https or safe relative path).
  */
 export function validateSubtitleUrl(rawUrl: string): boolean {
   const trimmed = (rawUrl || '').trim();
@@ -161,27 +71,11 @@ export function validateSubtitleUrl(rawUrl: string): boolean {
  */
 export function parseYoutubeEmbedUrl(rawUrl?: string): string | null {
   if (!rawUrl) return null;
-  try {
-    const parsed = new URL(rawUrl.trim());
-    let videoId = '';
-
-    if (parsed.hostname.includes('youtube.com')) {
-      if (parsed.pathname.startsWith('/embed/')) {
-        videoId = parsed.pathname.split('/embed/')[1]?.split('/')[0] || '';
-      } else {
-        videoId = parsed.searchParams.get('v') || '';
-      }
-    } else if (parsed.hostname === 'youtu.be') {
-      videoId = parsed.pathname.replace('/', '').split('/')[0] || '';
-    }
-
-    if (/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
-      return `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`;
-    }
-    return null;
-  } catch {
-    return null;
+  const classified = classifyPlaybackLink(rawUrl);
+  if (classified.valid && classified.mode === 'embed' && classified.providerName === 'YouTube' && classified.embedUrl) {
+    return classified.embedUrl;
   }
+  return null;
 }
 
 /**
@@ -197,7 +91,6 @@ export function convertSrtToVtt(srtText: string): string {
     return normalized;
   }
 
-  // Convert SRT timestamps (00:00:01,500 --> 00:00:04,000) to VTT (00:00:01.500 --> 00:00:04.000)
   const vttBody = normalized.replace(
     /(\d{2}:\d{2}:\d{2}),(\d{3})/g,
     '$1.$2'
@@ -206,9 +99,113 @@ export function convertSrtToVtt(srtText: string): string {
   return `WEBVTT\n\n${vttBody}\n`;
 }
 
+export interface ServerLinkInspectionResult {
+  checkedOnServer: boolean;
+  reachable: boolean;
+  status: number | null;
+  expiredOrNotFound: boolean;
+  accessRestricted: boolean;
+  contentType: string;
+  corsAllowed: boolean | null;
+  acceptRanges: boolean;
+  finalUrl: string;
+  classification: PlaybackLinkClassification;
+  message: string;
+}
+
+/**
+ * Probes a URL through the authenticated `/api/video/inspect-link` backend endpoint
+ * to verify reachability, detect expired (404/410) URLs, inspect MIME Content-Type
+ * for extensionless CDN streams, and check CORS headers.
+ * Gracefully falls back to client-side classification on static hosting.
+ */
+export async function inspectPlaybackLinkOnServer(rawUrl: string): Promise<ServerLinkInspectionResult> {
+  const baseClassification = classifyPlaybackLink(rawUrl);
+
+  if (!baseClassification.valid || !baseClassification.normalizedUrl) {
+    return {
+      checkedOnServer: false,
+      reachable: false,
+      status: null,
+      expiredOrNotFound: false,
+      accessRestricted: false,
+      contentType: '',
+      corsAllowed: null,
+      acceptRanges: false,
+      finalUrl: rawUrl.trim(),
+      classification: baseClassification,
+      message: baseClassification.error || 'Invalid or unsupported link.'
+    };
+  }
+
+  try {
+    const idToken = await auth.currentUser?.getIdToken().catch(() => null);
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json'
+    };
+    if (idToken) {
+      headers.Authorization = `Bearer ${idToken}`;
+    }
+
+    const response = await fetch('/api/video/inspect-link', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ url: baseClassification.normalizedUrl })
+    });
+
+    if (response.status === 404 || response.status === 405) {
+      return {
+        checkedOnServer: false,
+        reachable: true,
+        status: null,
+        expiredOrNotFound: false,
+        accessRestricted: false,
+        contentType: '',
+        corsAllowed: null,
+        acceptRanges: false,
+        finalUrl: baseClassification.normalizedUrl,
+        classification: baseClassification,
+        message: baseClassification.note || 'Classified locally using URL rules.'
+      };
+    }
+
+    const data = await response.json();
+    if (!response.ok) {
+      return {
+        checkedOnServer: false,
+        reachable: true,
+        status: response.status,
+        expiredOrNotFound: false,
+        accessRestricted: response.status === 401 || response.status === 403,
+        contentType: '',
+        corsAllowed: null,
+        acceptRanges: false,
+        finalUrl: baseClassification.normalizedUrl,
+        classification: baseClassification,
+        message: data?.message || baseClassification.note || 'Classified locally.'
+      };
+    }
+
+    return data as ServerLinkInspectionResult;
+  } catch {
+    return {
+      checkedOnServer: false,
+      reachable: true,
+      status: null,
+      expiredOrNotFound: false,
+      accessRestricted: false,
+      contentType: '',
+      corsAllowed: null,
+      acceptRanges: false,
+      finalUrl: baseClassification.normalizedUrl,
+      classification: baseClassification,
+      message: baseClassification.note || 'Classified locally using URL rules.'
+    };
+  }
+}
+
 /**
  * Fetches the separate streaming configuration for a movie or TV series from Firestore.
- * Returns null if none exists or if caller is not permitted to read unpublished config.
  */
 export async function getStreamingConfig(movieId: string): Promise<StreamingConfig | null> {
   if (!movieId) return null;
@@ -222,8 +219,80 @@ export async function getStreamingConfig(movieId: string): Promise<StreamingConf
   }
 }
 
+function resolveSaveFields(
+  rawUrl: string,
+  qualities: QualitySource[],
+  explicitProvider?: string,
+  explicitType?: StreamType
+) {
+  const check = classifyPlaybackLink(rawUrl);
+  const validQualities = (qualities || []).filter(q => {
+    const qc = classifyPlaybackLink(q.url);
+    return qc.valid && qc.mode === 'direct';
+  });
+
+  const primaryUrl = check.valid
+    ? check.normalizedUrl!
+    : validQualities[0]?.url || '';
+
+  if (!primaryUrl) {
+    throw new Error(check.error || 'Please enter a valid video stream, embed link, or TeraBox share URL.');
+  }
+
+  const classified = classifyPlaybackLink(primaryUrl);
+  const resolvedType: StreamType =
+    explicitType && explicitType !== 'unsupported'
+      ? explicitType
+      : classified.type;
+
+  const movieMode: 'direct' | 'embed' | 'terabox_share' | 'external_share' =
+    resolvedType === 'terabox_share'
+      ? 'terabox_share'
+      : resolvedType === 'embed'
+        ? 'embed'
+        : resolvedType === 'external_share'
+          ? 'external_share'
+          : 'direct';
+
+  const providerName = (explicitProvider || '').trim() || classified.providerName || 'Direct Stream';
+
+  return {
+    primaryUrl,
+    validQualities,
+    resolvedType,
+    embedUrl: resolvedType === 'embed' ? classified.embedUrl : undefined,
+    movieMode,
+    providerName
+  };
+}
+
+function resolveOptionalBackupFields(
+  rawBackupUrl?: string,
+  explicitBackupType?: StreamType
+): {
+  backupStreamUrl?: string;
+  backupStreamType?: StreamType;
+  backupProviderName?: string;
+} {
+  const trimmed = (rawBackupUrl || '').trim();
+  if (!trimmed) return {};
+  const check = classifyPlaybackLink(trimmed);
+  if (!check.valid || !check.normalizedUrl) {
+    throw new Error(`Backup link invalid: ${check.error || 'Enter a valid http:// or https:// backup URL.'}`);
+  }
+  const typeToSave: StreamType =
+    explicitBackupType && explicitBackupType !== 'unsupported'
+      ? explicitBackupType
+      : check.type;
+  return {
+    backupStreamUrl: check.normalizedUrl,
+    backupStreamType: typeToSave,
+    backupProviderName: check.providerName
+  };
+}
+
 /**
- * Saves or updates a movie's TeraBox or direct streaming configuration in Firestore `streamingConfigs/{movieId}`,
+ * Saves or updates a movie's streaming configuration in Firestore `streamingConfigs/{movieId}`,
  * keeping link details separated from public `movies/{movieId}` metadata.
  */
 export async function saveMovieStreamingConfig(
@@ -231,40 +300,34 @@ export async function saveMovieStreamingConfig(
   payload: {
     providerName?: string;
     streamUrl: string;
+    streamTypeOverride?: StreamType;
+    backupStreamUrl?: string;
+    backupStreamTypeOverride?: StreamType;
     qualities?: QualitySource[];
     subtitles?: SubtitleTrack[];
     enabled?: boolean;
   }
 ): Promise<StreamingConfig> {
-  const urlCheck = classifyPlaybackLink(payload.streamUrl);
-  const validQualities = (payload.qualities || []).filter(q => classifyPlaybackLink(q.url).valid);
-
-  const primaryUrl = urlCheck.valid
-    ? urlCheck.normalizedUrl!
-    : validQualities[0]?.url || '';
-
-  if (!primaryUrl) {
-    throw new Error('Please enter a valid TeraBox sharing link or direct MP4/HLS playback URL.');
-  }
-
-  const classified = classifyPlaybackLink(primaryUrl);
-  const streamType: StreamType = classified.type || 'mp4';
-  const streamingMode: 'direct' | 'terabox_share' = classified.mode === 'terabox_share' ? 'terabox_share' : 'direct';
+  const primary = resolveSaveFields(
+    payload.streamUrl,
+    payload.qualities || [],
+    payload.providerName,
+    payload.streamTypeOverride
+  );
+  const backup = resolveOptionalBackupFields(payload.backupStreamUrl, payload.backupStreamTypeOverride);
   const now = new Date().toISOString();
-
   const existing = await getStreamingConfig(movie.id);
-
-  const defaultProvider = classified.isTeraBox ? 'TeraBox' : 'Direct Stream';
-  const providerName = (payload.providerName || '').trim() || defaultProvider;
 
   const configDoc: StreamingConfig = stripUndefined({
     id: movie.id,
     movieId: movie.id,
     contentType: movie.type,
-    providerName,
-    streamUrl: primaryUrl,
-    streamType,
-    qualities: validQualities,
+    providerName: primary.providerName,
+    streamUrl: primary.primaryUrl,
+    streamType: primary.resolvedType,
+    embedUrl: primary.embedUrl,
+    ...backup,
+    qualities: primary.validQualities,
     subtitles: payload.subtitles || [],
     episodes: existing?.episodes || {},
     enabled: payload.enabled !== false,
@@ -274,12 +337,11 @@ export async function saveMovieStreamingConfig(
 
   await setDoc(doc(db, STREAMING_COLLECTION, movie.id), configDoc, { merge: false });
 
-  // Update only non-sensitive public indicators on `movies/{movieId}`
   await setDoc(
     doc(db, 'movies', movie.id),
     {
       hasStreamingSource: configDoc.enabled && Boolean(configDoc.streamUrl || configDoc.qualities.length > 0),
-      streamingMode,
+      streamingMode: primary.movieMode,
       streamUrl: '',
       videoSources: [],
       updatedAt: now
@@ -291,38 +353,39 @@ export async function saveMovieStreamingConfig(
 }
 
 /**
- * Saves or updates an individual TV episode's TeraBox or direct streaming configuration inside `streamingConfigs/{seriesId}`.
+ * Saves or updates an individual TV episode's streaming configuration inside `streamingConfigs/{seriesId}`.
  */
 export async function saveEpisodeStreamingConfig(
   series: MovieItem,
   episodePayload: EpisodeStreamingConfig
 ): Promise<StreamingConfig> {
-  const urlCheck = classifyPlaybackLink(episodePayload.streamUrl);
-  const validQualities = (episodePayload.qualities || []).filter(q => classifyPlaybackLink(q.url).valid);
+  const primary = resolveSaveFields(
+    episodePayload.streamUrl,
+    episodePayload.qualities || [],
+    episodePayload.providerName,
+    episodePayload.streamType !== 'unsupported' ? episodePayload.streamType : undefined
+  );
+  const backup = resolveOptionalBackupFields(
+    episodePayload.backupStreamUrl,
+    episodePayload.backupStreamType
+  );
 
-  const primaryUrl = urlCheck.valid
-    ? urlCheck.normalizedUrl!
-    : validQualities[0]?.url || '';
-
-  if (!primaryUrl) {
-    throw new Error('Please enter a valid TeraBox link or MP4/HLS URL for this episode.');
-  }
-
-  const classified = classifyPlaybackLink(primaryUrl);
   const existing = await getStreamingConfig(series.id);
   const key = getEpisodeConfigKey(episodePayload.seasonNumber, episodePayload.episodeNumber);
   const now = new Date().toISOString();
-
-  const epProvider = episodePayload.providerName.trim() || (classified.isTeraBox ? 'TeraBox' : 'Direct Stream');
 
   const episodesMap: Record<string, EpisodeStreamingConfig> = {
     ...(existing?.episodes || {}),
     [key]: stripUndefined({
       ...episodePayload,
-      providerName: epProvider,
-      streamUrl: primaryUrl,
-      streamType: classified.type || 'mp4',
-      qualities: validQualities,
+      providerName: primary.providerName,
+      streamUrl: primary.primaryUrl,
+      streamType: primary.resolvedType,
+      embedUrl: primary.embedUrl,
+      backupStreamUrl: backup.backupStreamUrl,
+      backupStreamType: backup.backupStreamType,
+      backupProviderName: backup.backupProviderName,
+      qualities: primary.validQualities,
       subtitles: episodePayload.subtitles || [],
       updatedAt: now
     })
@@ -336,7 +399,7 @@ export async function saveEpisodeStreamingConfig(
     id: series.id,
     movieId: series.id,
     contentType: 'tv',
-    providerName: existing?.providerName || epProvider,
+    providerName: existing?.providerName || primary.providerName,
     streamUrl: existing?.streamUrl || '',
     streamType: existing?.streamType || 'mp4',
     qualities: existing?.qualities || [],
@@ -404,7 +467,6 @@ export async function removeStreamingSource(
     return updatedDoc;
   }
 
-  // Delete entire movie streaming config
   await deleteDoc(doc(db, STREAMING_COLLECTION, movie.id)).catch(() => {});
   await setDoc(
     doc(db, 'movies', movie.id),
@@ -422,21 +484,64 @@ export async function removeStreamingSource(
   return null;
 }
 
+export interface BackupPlaybackTarget {
+  mode: 'direct' | 'embed' | 'terabox_share' | 'external_share';
+  streamType: StreamType;
+  streamUrl: string;
+  embedUrl?: string;
+  providerName: string;
+  isTeraBox: boolean;
+}
+
 export interface ResolvedPlaybackTarget {
   hasSource: boolean;
-  mode: 'direct' | 'terabox_share' | 'none';
+  mode: 'direct' | 'embed' | 'terabox_share' | 'external_share' | 'none';
   streamType?: StreamType;
   isTeraBox?: boolean;
   providerName?: string;
   streamUrl?: string;
+  embedUrl?: string;
+  errorMessage?: string;
+  backupTarget?: BackupPlaybackTarget | null;
   qualities: QualitySource[];
   subtitles: SubtitleTrack[];
 }
 
+function buildBackupTarget(
+  backupUrl?: string,
+  explicitType?: StreamType,
+  explicitProvider?: string
+): BackupPlaybackTarget | null {
+  const trimmed = (backupUrl || '').trim();
+  if (!trimmed) return null;
+  const classified = classifyPlaybackLink(trimmed);
+  if (!classified.valid || classified.mode === 'unsupported' || !classified.normalizedUrl) {
+    return null;
+  }
+  const typeToUse: StreamType =
+    explicitType && explicitType !== 'unsupported' ? explicitType : classified.type;
+  const modeToUse: BackupPlaybackTarget['mode'] =
+    typeToUse === 'terabox_share'
+      ? 'terabox_share'
+      : typeToUse === 'embed'
+        ? 'embed'
+        : typeToUse === 'external_share'
+          ? 'external_share'
+          : 'direct';
+  return {
+    mode: modeToUse,
+    streamType: typeToUse,
+    streamUrl: classified.normalizedUrl,
+    embedUrl: modeToUse === 'embed' ? classified.embedUrl : undefined,
+    providerName: explicitProvider || classified.providerName,
+    isTeraBox: classified.isTeraBox || modeToUse === 'terabox_share'
+  };
+}
+
 /**
  * Resolves the effective playback config for a movie or specific TV episode,
- * checking `streamingConfigs` first and classifying whether the target is a
- * direct video/HLS stream or a TeraBox share page link.
+ * classifying direct streams (MP4/WebM/HLS/DASH), official embeds (YouTube/Vimeo/Drive/etc.),
+ * TeraBox share links, external share links, and backup failover links.
  */
 export function resolvePlaybackTarget(
   movie: MovieItem,
@@ -449,28 +554,96 @@ export function resolvePlaybackTarget(
     providerName?: string,
     qualities: QualitySource[] = [],
     subtitles: SubtitleTrack[] = [],
-    explicitType?: StreamType
+    explicitType?: StreamType,
+    explicitEmbedUrl?: string,
+    backupUrl?: string,
+    backupExplicitType?: StreamType,
+    backupExplicitProvider?: string
   ): ResolvedPlaybackTarget => {
     const classified = classifyPlaybackLink(url);
-    const isShare = explicitType === 'terabox_share' || classified.mode === 'terabox_share';
+    const backupTarget = buildBackupTarget(backupUrl, backupExplicitType, backupExplicitProvider);
+
+    if (!classified.valid || classified.mode === 'unsupported') {
+      if (backupTarget) {
+        return {
+          hasSource: true,
+          mode: backupTarget.mode,
+          streamType: backupTarget.streamType,
+          isTeraBox: backupTarget.isTeraBox,
+          providerName: backupTarget.providerName,
+          streamUrl: backupTarget.streamUrl,
+          embedUrl: backupTarget.embedUrl,
+          backupTarget: null,
+          qualities: [],
+          subtitles: backupTarget.mode === 'direct' ? subtitles : []
+        };
+      }
+      return {
+        hasSource: false,
+        mode: 'none',
+        streamType: 'unsupported',
+        errorMessage: classified.error || 'The configured link format is unsupported.',
+        qualities: [],
+        subtitles: []
+      };
+    }
+
+    // Determine effective streamType, allowing server-verified direct types on extensionless URLs
+    const isDirectExplicit =
+      explicitType === 'mp4' ||
+      explicitType === 'webm' ||
+      explicitType === 'hls' ||
+      explicitType === 'dash';
+
+    let effectiveMode: ResolvedPlaybackTarget['mode'];
+    let effectiveType: StreamType;
+
+    if (classified.mode === 'terabox_share' || explicitType === 'terabox_share') {
+      effectiveMode = 'terabox_share';
+      effectiveType = 'terabox_share';
+    } else if (classified.mode === 'embed' || explicitType === 'embed') {
+      effectiveMode = 'embed';
+      effectiveType = 'embed';
+    } else if (isDirectExplicit || classified.mode === 'direct') {
+      effectiveMode = 'direct';
+      effectiveType = isDirectExplicit ? explicitType! : classified.type;
+    } else {
+      effectiveMode = 'external_share';
+      effectiveType = 'external_share';
+    }
+
+    const canTrackInAppMedia = effectiveMode === 'direct';
+
     return {
       hasSource: true,
-      mode: isShare ? 'terabox_share' : 'direct',
-      streamType: isShare ? 'terabox_share' : classified.type || 'mp4',
-      isTeraBox: classified.isTeraBox || isShare,
-      providerName: providerName || (classified.isTeraBox ? 'TeraBox' : 'Direct Stream'),
+      mode: effectiveMode,
+      streamType: effectiveType,
+      isTeraBox: classified.isTeraBox || effectiveMode === 'terabox_share',
+      providerName: providerName || classified.providerName,
       streamUrl: classified.normalizedUrl || url,
-      qualities: isShare ? [] : qualities,
-      subtitles: isShare ? [] : subtitles
+      embedUrl: effectiveMode === 'embed' ? explicitEmbedUrl || classified.embedUrl : undefined,
+      backupTarget,
+      qualities: canTrackInAppMedia ? qualities : [],
+      subtitles: canTrackInAppMedia ? subtitles : []
     };
   };
 
   if (movie.type === 'tv' && seasonNumber !== undefined && episodeNumber !== undefined) {
     const key = getEpisodeConfigKey(seasonNumber, episodeNumber);
     const epCfg = config?.episodes?.[key];
-    if (epCfg && (epCfg.streamUrl || epCfg.qualities?.length > 0)) {
-      const targetUrl = epCfg.streamUrl || epCfg.qualities[0]?.url || '';
-      return finalize(targetUrl, epCfg.providerName, epCfg.qualities || [], epCfg.subtitles || [], epCfg.streamType);
+    if (epCfg && (epCfg.streamUrl || epCfg.qualities?.length > 0 || epCfg.backupStreamUrl)) {
+      const targetUrl = epCfg.streamUrl || epCfg.qualities[0]?.url || epCfg.backupStreamUrl || '';
+      return finalize(
+        targetUrl,
+        epCfg.providerName,
+        epCfg.qualities || [],
+        epCfg.subtitles || [],
+        epCfg.streamType,
+        epCfg.embedUrl,
+        epCfg.backupStreamUrl,
+        epCfg.backupStreamType,
+        epCfg.backupProviderName
+      );
     }
 
     const seasonObj = movie.seasons?.find(s => s.seasonNumber === seasonNumber);
@@ -483,9 +656,19 @@ export function resolvePlaybackTarget(
   }
 
   // Movie playback resolution
-  if (config && config.enabled !== false && (config.streamUrl || config.qualities?.length > 0)) {
-    const targetUrl = config.streamUrl || config.qualities[0]?.url || '';
-    return finalize(targetUrl, config.providerName, config.qualities || [], config.subtitles || [], config.streamType);
+  if (config && config.enabled !== false && (config.streamUrl || config.qualities?.length > 0 || config.backupStreamUrl)) {
+    const targetUrl = config.streamUrl || config.qualities[0]?.url || config.backupStreamUrl || '';
+    return finalize(
+      targetUrl,
+      config.providerName,
+      config.qualities || [],
+      config.subtitles || [],
+      config.streamType,
+      config.embedUrl,
+      config.backupStreamUrl,
+      config.backupStreamType,
+      config.backupProviderName
+    );
   }
 
   // Legacy fallback if older movie doc still has streamUrl / videoSources

@@ -76,11 +76,19 @@ export interface MovieItem {
 
   // Non-sensitive public streaming status flags (actual URLs stored separately in streamingConfigs)
   hasStreamingSource?: boolean;
-  streamingMode?: 'direct' | 'terabox_share';
+  streamingMode?: 'direct' | 'embed' | 'terabox_share' | 'external_share';
   streamingEpisodeKeys?: string[];
 }
 
-export type StreamType = 'mp4' | 'hls' | 'terabox_share';
+export type StreamType =
+  | 'mp4'
+  | 'webm'
+  | 'hls'
+  | 'dash'
+  | 'embed'
+  | 'terabox_share'
+  | 'external_share'
+  | 'unsupported';
 
 export interface QualitySource {
   label: string;
@@ -102,6 +110,10 @@ export interface EpisodeStreamingConfig {
   providerName: string;
   streamUrl: string;
   streamType: StreamType;
+  embedUrl?: string;
+  backupStreamUrl?: string;
+  backupStreamType?: StreamType;
+  backupProviderName?: string;
   qualities: QualitySource[];
   subtitles: SubtitleTrack[];
   updatedAt?: string;
@@ -114,6 +126,10 @@ export interface StreamingConfig {
   providerName: string;
   streamUrl: string;
   streamType: StreamType;
+  embedUrl?: string;
+  backupStreamUrl?: string;
+  backupStreamType?: StreamType;
+  backupProviderName?: string;
   qualities: QualitySource[];
   subtitles: SubtitleTrack[];
   episodes?: Record<string, EpisodeStreamingConfig>; // key: s{seasonNumber}_e{episodeNumber}

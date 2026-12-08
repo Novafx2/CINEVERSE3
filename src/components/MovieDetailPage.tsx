@@ -29,6 +29,7 @@ import {
   getOptimizedImageUrl,
   getOptimizedSrcSet
 } from '../utils/seoImage';
+import { useRegionPreference } from '../utils/regionPreference';
 import { MovieCard } from './MovieCard';
 
 interface MovieDetailPageProps {
@@ -47,6 +48,7 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = ({
   onNavigatePath
 }) => {
   const { isInWatchlist, toggleWatchlist } = useAuth();
+  const { regionCode, currentRegion, regions, updateRegion } = useRegionPreference();
   const [selectedSeason, setSelectedSeason] = useState(0);
   const [streamingConfig, setStreamingConfig] = useState<StreamingConfig | null>(null);
   const [loadingStream, setLoadingStream] = useState(true);
@@ -174,10 +176,15 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = ({
       : null;
 
   const effectivePrimaryPlayback = movie.type === 'tv' ? primaryTvPlayback : moviePlayback;
-  const isPrimaryTeraBoxShare =
+  const isPrimaryExternalShare =
     Boolean(effectivePrimaryPlayback?.hasSource) &&
-    effectivePrimaryPlayback?.mode === 'terabox_share' &&
+    (effectivePrimaryPlayback?.mode === 'terabox_share' ||
+      effectivePrimaryPlayback?.mode === 'external_share') &&
     Boolean(effectivePrimaryPlayback?.streamUrl);
+  const externalProviderLabel =
+    effectivePrimaryPlayback?.mode === 'terabox_share'
+      ? 'TeraBox'
+      : effectivePrimaryPlayback?.providerName || 'Original Platform';
 
   const rawPoster = movie.posterUrl || movie.backdropUrl || '';
   const rawBackdrop = movie.backdropUrl || movie.posterUrl || '';
@@ -318,7 +325,12 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = ({
                     <span className="text-white/25" aria-hidden="true">·</span>
                     <span className="inline-flex items-center gap-1 text-white">
                       <Globe className="w-3.5 h-3.5 text-[#E50935]" />
-                      <span>{movie.language}</span>
+                      <span>
+                        {movie.originalLanguage &&
+                        movie.originalLanguage.toLowerCase() !== movie.language.toLowerCase()
+                          ? `${movie.language} (Original: ${movie.originalLanguage})`
+                          : movie.language}
+                      </span>
                     </span>
                   </>
                 )}
@@ -355,7 +367,7 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = ({
                   <div className="px-5 py-3 rounded-xl bg-[#141017] text-[#B8B4BC] font-semibold text-xs border border-white/10 min-h-[46px] flex items-center">
                     Checking watch options...
                   </div>
-                ) : isPrimaryTeraBoxShare ? (
+                ) : isPrimaryExternalShare ? (
                   <a
                     href={effectivePrimaryPlayback!.streamUrl}
                     target="_blank"
@@ -363,7 +375,11 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = ({
                     className="cine-btn-primary px-7 py-3.5 rounded-xl text-white font-bold uppercase tracking-wider text-xs sm:text-sm flex items-center gap-2 min-h-[48px] hover:scale-[1.02]"
                   >
                     <ExternalLink className="w-4 h-4" />
-                    <span>Watch via TeraBox</span>
+                    <span>
+                      {effectivePrimaryPlayback?.mode === 'terabox_share'
+                        ? 'Watch via TeraBox'
+                        : `Open on ${externalProviderLabel}`}
+                    </span>
                   </a>
                 ) : hasAuthorizedStream ? (
                   <button
@@ -402,9 +418,9 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = ({
                 </button>
               </div>
 
-              {isPrimaryTeraBoxShare && (
+              {isPrimaryExternalShare && (
                 <p className="text-xs text-[#B8B4BC] max-w-2xl">
-                  Note: Watch links marked TeraBox open on an independent third-party platform governed by its own{' '}
+                  Note: Watch links marked {externalProviderLabel} open on an independent third-party platform governed by its own{' '}
                   <a
                     href="/terms"
                     onClick={(e) => handleLinkClick(e, '/terms')}
@@ -457,11 +473,49 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = ({
           </div>
           <div className="flex flex-col gap-1">
             <h2 className="text-[#B8B4BC] font-semibold uppercase tracking-wider text-[11px]">Language</h2>
-            <p className="text-white font-bold">{movie.language || 'English'}</p>
+            <p className="text-white font-bold">
+              {movie.originalLanguage &&
+              movie.language &&
+              movie.originalLanguage.toLowerCase() !== movie.language.toLowerCase()
+                ? `${movie.language} (Original: ${movie.originalLanguage})`
+                : movie.language || movie.originalLanguage || 'English'}
+            </p>
           </div>
           <div className="flex flex-col gap-1">
             <h2 className="text-[#B8B4BC] font-semibold uppercase tracking-wider text-[11px]">Director / Creator</h2>
             <p className="text-white font-bold">{movie.director || 'CINEVERSE Catalog'}</p>
+          </div>
+        </section>
+
+        {/* Country & Streaming Availability Context */}
+        <section className="cine-card-glass rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-start sm:items-center gap-2.5 text-[#B8B4BC]">
+            <Globe className="w-4 h-4 text-[#E50935] shrink-0 mt-0.5 sm:mt-0" />
+            <span>
+              Viewing Region: <strong className="text-white">{currentRegion.label}</strong> —{' '}
+              {hasAuthorizedStream
+                ? isPrimaryExternalShare
+                  ? `External ${externalProviderLabel} watch link configured; regional access depends on third-party link availability.`
+                  : 'Authorized stream link configured; catalog details remain accessible worldwide.'
+                : 'Catalog metadata is accessible worldwide; external streaming link is currently pending.'}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <label htmlFor="detail-region-select" className="text-[11px] font-semibold text-[#B8B4BC]">
+              Country:
+            </label>
+            <select
+              id="detail-region-select"
+              value={regionCode}
+              onChange={(e) => updateRegion(e.target.value)}
+              className="bg-[#09090D] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#E50935]"
+            >
+              {regions.map(r => (
+                <option key={r.code} value={r.code}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
           </div>
         </section>
 
@@ -529,13 +583,13 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = ({
                       </p>
                     </div>
                     {epPlayback.hasSource &&
-                      (epPlayback.mode === 'terabox_share' ? (
+                      (epPlayback.mode === 'terabox_share' || epPlayback.mode === 'external_share' ? (
                         <a
                           href={epPlayback.streamUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="cine-btn-primary p-3 rounded-xl text-white shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center"
-                          aria-label={`Open ${ep.title} on TeraBox`}
+                          aria-label={`Open ${ep.title} on ${epPlayback.providerName || 'Platform'}`}
                         >
                           <ExternalLink className="w-4 h-4" />
                         </a>

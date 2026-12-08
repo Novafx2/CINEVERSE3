@@ -86,10 +86,15 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
       : null;
 
   const effectivePrimaryPlayback = movie.type === 'tv' ? primaryTvPlayback : moviePlayback;
-  const isPrimaryTeraBoxShare =
+  const isPrimaryExternalShare =
     Boolean(effectivePrimaryPlayback?.hasSource) &&
-    effectivePrimaryPlayback?.mode === 'terabox_share' &&
+    (effectivePrimaryPlayback?.mode === 'terabox_share' ||
+      effectivePrimaryPlayback?.mode === 'external_share') &&
     Boolean(effectivePrimaryPlayback?.streamUrl);
+  const externalProviderLabel =
+    effectivePrimaryPlayback?.mode === 'terabox_share'
+      ? 'TeraBox'
+      : effectivePrimaryPlayback?.providerName || 'Original Platform';
 
   const handlePrimaryWatch = () => {
     if (!hasAuthorizedStream) return;
@@ -170,7 +175,7 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
               <div className="min-h-[44px] flex items-center px-5 py-2.5 rounded-xl bg-white/5 text-[#B8B4BC] font-semibold text-xs border border-white/10">
                 Checking stream availability...
               </div>
-            ) : isPrimaryTeraBoxShare ? (
+            ) : isPrimaryExternalShare ? (
               <a
                 href={effectivePrimaryPlayback!.streamUrl}
                 target="_blank"
@@ -178,7 +183,11 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
                 className="cine-btn-primary px-6 py-3 rounded-xl text-white font-bold text-sm flex items-center gap-2 transition-all hover:scale-105"
               >
                 <ExternalLink className="w-4 h-4" />
-                <span>Open in TeraBox</span>
+                <span>
+                  {effectivePrimaryPlayback?.mode === 'terabox_share'
+                    ? 'Open in TeraBox'
+                    : `Open on ${externalProviderLabel}`}
+                </span>
               </a>
             ) : hasAuthorizedStream ? (
               <button
@@ -258,23 +267,38 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
           </div>
         )}
 
-        {/* Clear info banner for TeraBox Share Links vs Unavailable Streams */}
-        {!loadingStream && isPrimaryTeraBoxShare && (
+        {/* Clear info banner for External Share Links vs Unavailable Streams */}
+        {!loadingStream && isPrimaryExternalShare && (
           <div className="mx-4 sm:mx-6 mt-5 p-4 rounded-2xl bg-[#19151B] border border-[#E50935]/30 text-[#B8B4BC] text-xs flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-3">
               <ExternalLink className="w-4 h-4 text-[#F04478] shrink-0" />
               <span>
-                <strong className="text-white">TeraBox Link Ready:</strong> This title uses a TeraBox sharing link and opens directly on TeraBox for playback.
+                <strong className="text-white">{externalProviderLabel} Link Ready:</strong> This title uses an external share link and opens directly on {externalProviderLabel} for playback.
               </span>
             </div>
-            <a
-              href={effectivePrimaryPlayback!.streamUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="cine-btn-primary px-4 py-2 rounded-lg text-white font-bold text-xs shrink-0 transition-all"
-            >
-              Open in TeraBox
-            </a>
+            <div className="flex items-center gap-2 shrink-0">
+              {effectivePrimaryPlayback?.backupTarget &&
+                (effectivePrimaryPlayback.backupTarget.mode === 'direct' ||
+                  effectivePrimaryPlayback.backupTarget.mode === 'embed') && (
+                  <button
+                    type="button"
+                    onClick={handlePrimaryWatch}
+                    className="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition-all"
+                  >
+                    Watch Backup ({effectivePrimaryPlayback.backupTarget.providerName})
+                  </button>
+                )}
+              <a
+                href={effectivePrimaryPlayback!.streamUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="cine-btn-primary px-4 py-2 rounded-lg text-white font-bold text-xs shrink-0 transition-all"
+              >
+                {effectivePrimaryPlayback?.mode === 'terabox_share'
+                  ? 'Open in TeraBox'
+                  : `Open on ${externalProviderLabel}`}
+              </a>
+            </div>
           </div>
         )}
 
@@ -329,8 +353,8 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
                 <div className="text-xs text-[#B8B4BC] font-mono">
                   {hasAuthorizedStream ? (
                     <span className="text-emerald-400">
-                      {isPrimaryTeraBoxShare
-                        ? 'TeraBox Share Link Ready'
+                      {isPrimaryExternalShare
+                        ? `${externalProviderLabel} Share Link Ready`
                         : moviePlayback.providerName || streamingConfig?.providerName || 'Direct Stream'}
                       {moviePlayback.qualities.length > 0
                         ? ` · ${moviePlayback.qualities.map(q => q.label).join(' / ')}`
@@ -390,7 +414,9 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
                         <p className="text-xs text-slate-400 line-clamp-2 mt-1">{ep.synopsis}</p>
                       </div>
                       <div className="shrink-0">
-                        {epPlayback.hasSource && epPlayback.mode === 'terabox_share' && epPlayback.streamUrl ? (
+                        {epPlayback.hasSource &&
+                        (epPlayback.mode === 'terabox_share' || epPlayback.mode === 'external_share') &&
+                        epPlayback.streamUrl ? (
                           <a
                             href={epPlayback.streamUrl}
                             target="_blank"
@@ -398,7 +424,11 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
                             className="cine-btn-primary px-4 py-2 rounded-xl text-white text-xs font-bold inline-flex items-center gap-1.5"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
-                            <span>Open in TeraBox</span>
+                            <span>
+                              {epPlayback.mode === 'terabox_share'
+                                ? 'Open in TeraBox'
+                                : `Open on ${epPlayback.providerName || 'Platform'}`}
+                            </span>
                           </a>
                         ) : epPlayback.hasSource ? (
                           <button

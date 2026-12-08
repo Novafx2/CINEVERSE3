@@ -2,13 +2,15 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Plus, Search, Edit3, Trash2, Check, X, Film,
   AlertCircle, Video, Eye, ChevronDown, ExternalLink,
-  Link2, Globe, EyeOff, Tag, AlignLeft, Clock
+  Link2, Globe, EyeOff, Tag, AlignLeft, Clock, Activity, RefreshCw
 } from 'lucide-react';
-import { MovieItem } from '../../types/movie';
+import { MovieItem, StreamType } from '../../types/movie';
 import { languagesList } from '../../data/mockMovies';
 import { ImageUploadField, ImageUploadState } from './ImageUploadField';
 import {
   classifyPlaybackLink,
+  inspectPlaybackLinkOnServer,
+  ServerLinkInspectionResult,
   getStreamingConfig,
   saveMovieStreamingConfig,
   removeStreamingSource
@@ -63,6 +65,10 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
   const [editingMovie, setEditingMovie] = useState<Partial<MovieItem> | null>(null);
   const [teraboxLink, setTeraboxLink] = useState('');
+  const [backupLink, setBackupLink] = useState('');
+  const [verifiedStreamType, setVerifiedStreamType] = useState<StreamType | undefined>(undefined);
+  const [linkInspection, setLinkInspection] = useState<ServerLinkInspectionResult | null>(null);
+  const [isInspectingLink, setIsInspectingLink] = useState(false);
   const [hadExistingStreamConfig, setHadExistingStreamConfig] = useState(false);
   const [loadingStreamLink, setLoadingStreamLink] = useState(false);
   const [showOptionalDetails, setShowOptionalDetails] = useState(false);
@@ -143,9 +149,29 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
   };
 
   const linkPreview = useMemo(() => {
+    if (linkInspection) return linkInspection.classification;
     if (!teraboxLink.trim()) return null;
     return classifyPlaybackLink(teraboxLink);
-  }, [teraboxLink]);
+  }, [teraboxLink, linkInspection]);
+
+  const backupLinkPreview = useMemo(() => {
+    if (!backupLink.trim()) return null;
+    return classifyPlaybackLink(backupLink);
+  }, [backupLink]);
+
+  const handleInspectMovieLink = async () => {
+    if (!teraboxLink.trim()) return;
+    setIsInspectingLink(true);
+    try {
+      const report = await inspectPlaybackLinkOnServer(teraboxLink);
+      setLinkInspection(report);
+      if (report.classification.valid && report.classification.type !== 'unsupported') {
+        setVerifiedStreamType(report.classification.type);
+      }
+    } finally {
+      setIsInspectingLink(false);
+    }
+  };
 
   const handleStartCreate = () => {
     const currentYear = new Date().getFullYear();
@@ -153,6 +179,9 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
     setFormError(null);
     setShowOptionalDetails(false);
     setTeraboxLink('');
+    setBackupLink('');
+    setVerifiedStreamType(undefined);
+    setLinkInspection(null);
     setCustomGenreInput('');
     setHadExistingStreamConfig(false);
     setEditingMovie({
@@ -194,16 +223,24 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
     setCustomGenreInput('');
     setEditingMovie(JSON.parse(JSON.stringify(movie)));
     setTeraboxLink(movie.streamUrl || '');
+    setBackupLink('');
+    setVerifiedStreamType(undefined);
+    setLinkInspection(null);
     setHadExistingStreamConfig(Boolean(movie.hasStreamingSource || movie.streamUrl));
     setLoadingStreamLink(true);
     try {
       const cfg = await getStreamingConfig(movie.id);
       if (cfg?.streamUrl) {
         setTeraboxLink(cfg.streamUrl);
+        setVerifiedStreamType(cfg.streamType);
         setHadExistingStreamConfig(true);
       } else if (cfg?.qualities?.[0]?.url) {
         setTeraboxLink(cfg.qualities[0].url);
+        setVerifiedStreamType(cfg.streamType);
         setHadExistingStreamConfig(true);
+      }
+      if (cfg?.backupStreamUrl) {
+        setBackupLink(cfg.backupStreamUrl);
       }
     } finally {
       setLoadingStreamLink(false);
@@ -214,6 +251,9 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
     originalPosterUrlRef.current = '';
     setEditingMovie(null);
     setTeraboxLink('');
+    setBackupLink('');
+    setVerifiedStreamType(undefined);
+    setLinkInspection(null);
     setCustomGenreInput('');
     setFormError(null);
     setPosterUploadState({ uploading: false, error: null });
@@ -244,10 +284,18 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
     }
 
     const trimmedLink = teraboxLink.trim();
+    const trimmedBackup = backupLink.trim();
     if (trimmedLink) {
       const check = classifyPlaybackLink(trimmedLink);
       if (!check.valid) {
-        setFormError(check.error || 'Please enter a valid http:// or https:// TeraBox link.');
+        setFormError(check.error || 'Please enter a valid video stream, embed, or share link.');
+        return;
+      }
+    }
+    if (trimmedBackup) {
+      const bCheck = classifyPlaybackLink(trimmedBackup);
+      if (!bCheck.valid) {
+        setFormError(`Backup link invalid: ${bCheck.error || 'Enter a valid http:// or https:// URL.'}`);
         return;
       }
     }
@@ -265,6 +313,22 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
       const nextBackdropUrl = shouldSyncBackdrop
         ? nextPosterUrl
         : (editingMovie.backdropUrl || '');
+
+      const primaryClassified = trimmedLink ? classifyPlaybackLink(trimmedLink) : null;
+      const effectiveMode: MovieItem['streamingMode'] = trimmedLink
+        ? verifiedStreamType === 'mp4' ||
+          verifiedStreamType === 'webm' ||
+          verifiedStreamType === 'hls' ||
+          verifiedStreamType === 'dash'
+          ? 'direct'
+          : primaryClassified?.mode === 'terabox_share'
+            ? 'terabox_share'
+            : primaryClassified?.mode === 'embed'
+              ? 'embed'
+              : primaryClassified?.mode === 'external_share'
+                ? 'external_share'
+                : 'direct'
+        : undefined;
 
       const movieToSave: MovieItem = {
         ...(editingMovie as MovieItem),
@@ -293,11 +357,7 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
         status: statusToSave,
         publishingStatus: statusToSave,
         hasStreamingSource: Boolean(trimmedLink) || false,
-        streamingMode: trimmedLink
-          ? classifyPlaybackLink(trimmedLink).mode === 'terabox_share'
-            ? 'terabox_share'
-            : 'direct'
-          : undefined,
+        streamingMode: effectiveMode,
         streamUrl: '',
         videoSources: [],
         updatedAt: new Date().toISOString()
@@ -306,10 +366,11 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
       await onSaveMovie(movieToSave);
 
       if (trimmedLink) {
-        const classified = classifyPlaybackLink(trimmedLink);
         await saveMovieStreamingConfig(movieToSave, {
-          providerName: classified.isTeraBox ? 'TeraBox' : 'Direct Stream',
+          providerName: primaryClassified?.providerName,
           streamUrl: trimmedLink,
+          streamTypeOverride: verifiedStreamType,
+          backupStreamUrl: trimmedBackup || undefined,
           qualities: [],
           subtitles: [],
           enabled: true
@@ -526,12 +587,20 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
                         onClick={() => onConfigureStreaming?.(movie.id)}
                         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-[11px] min-h-[40px]"
                       >
-                        {movie.streamingMode === 'terabox_share' ? (
+                        {movie.streamingMode === 'terabox_share' || movie.streamingMode === 'external_share' ? (
                           <ExternalLink className="w-3.5 h-3.5" />
                         ) : (
                           <Video className="w-3.5 h-3.5" />
                         )}
-                        <span>{movie.streamingMode === 'terabox_share' ? 'TeraBox Set' : 'Stream Set'}</span>
+                        <span>
+                          {movie.streamingMode === 'terabox_share'
+                            ? 'TeraBox Set'
+                            : movie.streamingMode === 'embed'
+                              ? 'Embed Set'
+                              : movie.streamingMode === 'external_share'
+                                ? 'External Link'
+                                : 'Stream Set'}
+                        </span>
                       </button>
                     ) : (
                       <button
@@ -656,13 +725,19 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
                             onClick={() => onConfigureStreaming?.(movie.id)}
                             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-mono text-[11px] transition-colors"
                           >
-                            {movie.streamingMode === 'terabox_share' ? (
+                            {movie.streamingMode === 'terabox_share' || movie.streamingMode === 'external_share' ? (
                               <ExternalLink className="w-3.5 h-3.5" />
                             ) : (
                               <Video className="w-3.5 h-3.5" />
                             )}
                             <span>
-                              {movie.streamingMode === 'terabox_share' ? 'TeraBox Link Set' : 'Stream Configured'}
+                              {movie.streamingMode === 'terabox_share'
+                                ? 'TeraBox Link Set'
+                                : movie.streamingMode === 'embed'
+                                  ? 'Embed Link Set'
+                                  : movie.streamingMode === 'external_share'
+                                    ? 'External Link Set'
+                                    : 'Stream Configured'}
                             </span>
                           </button>
                         ) : (
@@ -996,16 +1071,20 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
                 />
               </div>
 
-              {/* 7. TeraBox Sharing / Streaming Link */}
-              <div className="flex flex-col gap-1.5">
+              {/* 7. Video / Streaming Link & Optional Backup */}
+              <div className="flex flex-col gap-3 p-4 rounded-2xl bg-[#0d0910] border border-white/10">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-bold text-white uppercase tracking-wider">
-                    7. TeraBox Sharing / Streaming Link
+                    7. Video / Streaming Link
                   </label>
                   {teraboxLink && (
                     <button
                       type="button"
-                      onClick={() => setTeraboxLink('')}
+                      onClick={() => {
+                        setTeraboxLink('');
+                        setVerifiedStreamType(undefined);
+                        setLinkInspection(null);
+                      }}
                       className="text-[11px] text-[#B8B4BC] hover:text-[#E50935] transition-colors"
                     >
                       Clear link
@@ -1013,36 +1092,90 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
                   )}
                 </div>
 
-                <input
-                  type="url"
-                  value={teraboxLink}
-                  onChange={(e) => setTeraboxLink(e.target.value)}
-                  disabled={loadingStreamLink}
-                  placeholder="https://terabox.com/s/... or direct .mp4 / .m3u8 URL"
-                  className="bg-[#09090D] border border-white/10 rounded-xl px-4 py-3 text-xs text-white font-mono placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
-                />
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="url"
+                    value={teraboxLink}
+                    onChange={(e) => {
+                      setTeraboxLink(e.target.value);
+                      setVerifiedStreamType(undefined);
+                      setLinkInspection(null);
+                    }}
+                    disabled={loadingStreamLink}
+                    placeholder="https://.../movie.mp4, .webm, .m3u8, .mpd, YouTube/Vimeo/Drive, or https://1024terabox.com/s/..."
+                    className="flex-1 bg-[#09090D] border border-white/10 rounded-xl px-4 py-3 text-xs text-white font-mono placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
+                  />
+                  <button
+                    type="button"
+                    disabled={!teraboxLink.trim() || isInspectingLink || loadingStreamLink}
+                    onClick={handleInspectMovieLink}
+                    className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+                  >
+                    <Activity className="w-3.5 h-3.5 text-[#E50935]" />
+                    <span>{isInspectingLink ? 'Checking...' : 'Check Link'}</span>
+                  </button>
+                </div>
 
                 {loadingStreamLink ? (
                   <span className="text-[11px] text-[#B8B4BC] font-mono">Loading saved link...</span>
                 ) : linkPreview ? (
-                  linkPreview.valid ? (
-                    <span
-                      className={`text-[11px] font-mono ${
-                        linkPreview.mode === 'terabox_share' ? 'text-[#F04478]' : 'text-emerald-400'
-                      }`}
-                    >
-                      {linkPreview.mode === 'terabox_share'
-                        ? 'TeraBox share link detected — viewers will see an "Open in TeraBox" button.'
-                        : `Direct ${linkPreview.type?.toUpperCase()} video detected — plays directly in the built-in player.`}
+                  <div
+                    className={`p-2.5 rounded-xl border text-[11px] font-mono flex flex-col gap-1 ${
+                      !linkPreview.valid
+                        ? 'bg-red-950/30 border-red-500/40 text-red-300'
+                        : linkPreview.mode === 'terabox_share' || linkPreview.mode === 'external_share'
+                          ? 'bg-pink-950/25 border-pink-500/30 text-[#F04478]'
+                          : linkPreview.mode === 'embed'
+                            ? 'bg-sky-950/25 border-sky-500/30 text-sky-300'
+                            : 'bg-emerald-950/25 border-emerald-500/30 text-emerald-300'
+                    }`}
+                  >
+                    <span className="font-bold">
+                      {linkPreview.providerName} · {linkPreview.type.toUpperCase().replace('_', ' ')}
                     </span>
-                  ) : (
-                    <span className="text-[11px] font-mono text-red-400">{linkPreview.error}</span>
-                  )
+                    <span>
+                      {linkInspection?.message || linkPreview.error || linkPreview.note}
+                    </span>
+                  </div>
                 ) : (
                   <span className="text-[11px] text-[#B8B4BC]">
-                    Optional at upload time. You can publish the poster now and add or replace the TeraBox link anytime.
+                    Optional at upload time. Supports direct MP4/WebM/HLS/DASH streams, official YouTube/Vimeo/Drive embeds, or TeraBox share links.
                   </span>
                 )}
+
+                {/* Optional Backup Link */}
+                <div className="flex flex-col gap-1.5 pt-2 border-t border-white/10">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[11px] font-bold text-[#B8B4BC] uppercase flex items-center gap-1.5">
+                      <RefreshCw className="w-3 h-3 text-[#E50935]" />
+                      <span>Backup Link (Optional Failover)</span>
+                    </label>
+                    {backupLink && (
+                      <button
+                        type="button"
+                        onClick={() => setBackupLink('')}
+                        className="text-[11px] text-[#B8B4BC] hover:text-[#E50935]"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="url"
+                    value={backupLink}
+                    onChange={(e) => setBackupLink(e.target.value)}
+                    disabled={loadingStreamLink}
+                    placeholder="Optional backup stream, embed, or TeraBox URL..."
+                    className="bg-[#09090D] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white font-mono placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
+                  />
+                  {backupLinkPreview && (
+                    <span className={`text-[10px] font-mono ${backupLinkPreview.valid ? 'text-emerald-300' : 'text-red-400'}`}>
+                      {backupLinkPreview.valid
+                        ? `Backup detected: ${backupLinkPreview.providerName} (${backupLinkPreview.type.toUpperCase()})`
+                        : backupLinkPreview.error}
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* 8. Additional Movie Details (Collapsible) */}

@@ -305,7 +305,12 @@ export const genresList = [
 
 export const languagesList = [
   'All',
+  'Hindi',
+  'Urdu',
   'English',
+  'Hindi Dubbed',
+  'Punjabi',
+  'Korean',
   'Japanese',
   'Spanish',
   'French'

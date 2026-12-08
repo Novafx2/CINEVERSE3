@@ -1,21 +1,24 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Video, Search, Film, Tv, Play, Save, Trash2, Plus,
-  Subtitles, CheckCircle2, AlertCircle, Globe, ShieldCheck,
-  UploadCloud, X, Eye
+  Subtitles, CheckCircle2, AlertCircle, ShieldCheck,
+  UploadCloud, X, Activity, RefreshCw, ExternalLink
 } from 'lucide-react';
 import {
   MovieItem,
   StreamingConfig,
   QualitySource,
-  SubtitleTrack
+  SubtitleTrack,
+  StreamType
 } from '../../types/movie';
 import {
   getStreamingConfig,
   saveMovieStreamingConfig,
   saveEpisodeStreamingConfig,
   removeStreamingSource,
-  validateStreamUrl,
+  classifyPlaybackLink,
+  inspectPlaybackLinkOnServer,
+  ServerLinkInspectionResult,
   validateSubtitleUrl,
   getEpisodeConfigKey
 } from '../../services/streamingService';
@@ -58,8 +61,13 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
   const [selectedEpisodeIdx, setSelectedEpisodeIdx] = useState(0);
 
   // Form states for current target (movie or selected episode)
-  const [providerName, setProviderName] = useState('Authorized CDN');
+  const [providerName, setProviderName] = useState('');
   const [streamUrl, setStreamUrl] = useState('');
+  const [backupStreamUrl, setBackupStreamUrl] = useState('');
+  const [verifiedStreamType, setVerifiedStreamType] = useState<StreamType | undefined>(undefined);
+  const [inspectionReport, setInspectionReport] = useState<ServerLinkInspectionResult | null>(null);
+  const [isInspecting, setIsInspecting] = useState(false);
+
   const [qualities, setQualities] = useState<QualitySource[]>([]);
   const [subtitles, setSubtitles] = useState<SubtitleTrack[]>([]);
 
@@ -118,6 +126,8 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
       }
       setLoadingConfig(true);
       setErrorMsg(null);
+      setInspectionReport(null);
+      setVerifiedStreamType(undefined);
       setSelectedSeasonIdx(0);
       setSelectedEpisodeIdx(0);
       const cfg = await getStreamingConfig(selectedMovie.id);
@@ -133,6 +143,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
   // Populate editor fields from loadedConfig (for Movie or active TV Episode)
   useEffect(() => {
     if (!selectedMovie) return;
+    setInspectionReport(null);
 
     if (selectedMovie.type === 'movie') {
       const legacyQualities: QualitySource[] = (selectedMovie.videoSources || []).map(entry => {
@@ -143,17 +154,20 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
         return { label: 'HD', url: entry.trim() };
       }).filter(q => Boolean(q.url));
 
-      const isTb = loadedConfig?.streamType === 'terabox_share';
-      setProviderName(loadedConfig?.providerName || (isTb ? 'TeraBox' : 'TeraBox / Direct Stream'));
+      setProviderName(loadedConfig?.providerName || '');
       setStreamUrl(loadedConfig?.streamUrl || selectedMovie.streamUrl || '');
+      setBackupStreamUrl(loadedConfig?.backupStreamUrl || '');
+      setVerifiedStreamType(loadedConfig?.streamType);
       setQualities(loadedConfig?.qualities?.length ? loadedConfig.qualities : legacyQualities);
       setSubtitles(loadedConfig?.subtitles || []);
     } else {
       const season = selectedMovie.seasons?.[selectedSeasonIdx];
       const episode = season?.episodes?.[selectedEpisodeIdx];
       if (!season || !episode) {
-        setProviderName('TeraBox / Direct Stream');
+        setProviderName('');
         setStreamUrl('');
+        setBackupStreamUrl('');
+        setVerifiedStreamType(undefined);
         setQualities([]);
         setSubtitles([]);
         return;
@@ -161,23 +175,59 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
       const key = getEpisodeConfigKey(season.seasonNumber, episode.episodeNumber);
       const epCfg = loadedConfig?.episodes?.[key];
 
-      setProviderName(epCfg?.providerName || loadedConfig?.providerName || 'TeraBox / Direct Stream');
+      setProviderName(epCfg?.providerName || '');
       setStreamUrl(epCfg?.streamUrl || episode.streamUrl || '');
+      setBackupStreamUrl(epCfg?.backupStreamUrl || '');
+      setVerifiedStreamType(epCfg?.streamType);
       setQualities(epCfg?.qualities || []);
       setSubtitles(epCfg?.subtitles || []);
     }
   }, [selectedMovie, loadedConfig, selectedSeasonIdx, selectedEpisodeIdx]);
 
-  const urlValidation = useMemo(() => {
+  const urlClassification = useMemo(() => {
     if (!streamUrl.trim()) return null;
-    return validateStreamUrl(streamUrl);
+    return classifyPlaybackLink(streamUrl);
   }, [streamUrl]);
+
+  const backupClassification = useMemo(() => {
+    if (!backupStreamUrl.trim()) return null;
+    return classifyPlaybackLink(backupStreamUrl);
+  }, [backupStreamUrl]);
+
+  const handlePrimaryUrlChange = (nextVal: string) => {
+    setStreamUrl(nextVal);
+    setVerifiedStreamType(undefined);
+    setInspectionReport(null);
+  };
+
+  const handleInspectPrimaryLink = async () => {
+    if (!streamUrl.trim()) {
+      setErrorMsg('Paste a video URL first before validating.');
+      return;
+    }
+    setErrorMsg(null);
+    setIsInspecting(true);
+    try {
+      const report = await inspectPlaybackLinkOnServer(streamUrl);
+      setInspectionReport(report);
+      if (report.classification.valid && report.classification.type !== 'unsupported') {
+        setVerifiedStreamType(report.classification.type);
+        if (!providerName.trim()) {
+          setProviderName(report.classification.providerName);
+        }
+      }
+    } finally {
+      setIsInspecting(false);
+    }
+  };
 
   const handleAddQuality = () => {
     setErrorMsg(null);
-    const check = validateStreamUrl(newQualityUrl);
-    if (!check.valid) {
-      setErrorMsg(check.error || 'Invalid quality stream URL.');
+    const check = classifyPlaybackLink(newQualityUrl);
+    if (!check.valid || check.mode !== 'direct') {
+      setErrorMsg(
+        check.error || 'Quality variants require direct MP4, WebM, HLS (.m3u8), or DASH (.mpd) URLs.'
+      );
       return;
     }
     setQualities(prev => [
@@ -235,53 +285,162 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
     setSubtitles(prev => prev.filter(s => s.id !== id));
   };
 
+  const buildPreviewConfig = (): StreamingConfig | null => {
+    if (!selectedMovie) return null;
+    const urlCheck = classifyPlaybackLink(streamUrl);
+    const primaryUrl = urlCheck.valid ? urlCheck.normalizedUrl! : qualities[0]?.url || '';
+    if (!primaryUrl) return null;
+
+    const effectiveType: StreamType =
+      verifiedStreamType && verifiedStreamType !== 'unsupported'
+        ? verifiedStreamType
+        : urlCheck.type || 'mp4';
+
+    const backupCheck = backupStreamUrl.trim() ? classifyPlaybackLink(backupStreamUrl) : null;
+    const effectiveProvider = providerName.trim() || urlCheck.providerName;
+
+    if (selectedMovie.type === 'movie') {
+      return {
+        id: selectedMovie.id,
+        movieId: selectedMovie.id,
+        contentType: 'movie',
+        providerName: effectiveProvider,
+        streamUrl: primaryUrl,
+        streamType: effectiveType,
+        embedUrl: effectiveType === 'embed' ? urlCheck.embedUrl : undefined,
+        backupStreamUrl: backupCheck?.valid ? backupCheck.normalizedUrl : undefined,
+        backupStreamType: backupCheck?.valid ? backupCheck.type : undefined,
+        backupProviderName: backupCheck?.valid ? backupCheck.providerName : undefined,
+        qualities,
+        subtitles,
+        enabled: true,
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    const season = selectedMovie.seasons?.[selectedSeasonIdx];
+    const episode = season?.episodes?.[selectedEpisodeIdx];
+    if (!season || !episode) return null;
+    const key = getEpisodeConfigKey(season.seasonNumber, episode.episodeNumber);
+
+    return {
+      ...(loadedConfig || {
+        id: selectedMovie.id,
+        movieId: selectedMovie.id,
+        contentType: 'tv',
+        providerName: effectiveProvider,
+        streamUrl: '',
+        streamType: 'mp4',
+        qualities: [],
+        subtitles: [],
+        enabled: true,
+        updatedAt: new Date().toISOString()
+      }),
+      episodes: {
+        ...(loadedConfig?.episodes || {}),
+        [key]: {
+          seasonNumber: season.seasonNumber,
+          episodeNumber: episode.episodeNumber,
+          providerName: effectiveProvider,
+          streamUrl: primaryUrl,
+          streamType: effectiveType,
+          embedUrl: effectiveType === 'embed' ? urlCheck.embedUrl : undefined,
+          backupStreamUrl: backupCheck?.valid ? backupCheck.normalizedUrl : undefined,
+          backupStreamType: backupCheck?.valid ? backupCheck.type : undefined,
+          backupProviderName: backupCheck?.valid ? backupCheck.providerName : undefined,
+          qualities,
+          subtitles
+        }
+      }
+    };
+  };
+
+  const persistStreamingConfig = async (): Promise<StreamingConfig | null> => {
+    if (!selectedMovie) return null;
+
+    if (selectedMovie.type === 'movie') {
+      const saved = await saveMovieStreamingConfig(selectedMovie, {
+        providerName,
+        streamUrl,
+        streamTypeOverride: verifiedStreamType,
+        backupStreamUrl,
+        qualities,
+        subtitles,
+        enabled: true
+      });
+      setLoadedConfig(saved);
+      await onRefreshMovies?.();
+      showToast(`Saved playback configuration for "${selectedMovie.title}".`);
+      return saved;
+    }
+
+    const season = selectedMovie.seasons?.[selectedSeasonIdx];
+    const episode = season?.episodes?.[selectedEpisodeIdx];
+    if (!season || !episode) {
+      throw new Error('Select a valid season and episode first.');
+    }
+
+    const primaryUrlCheck = classifyPlaybackLink(streamUrl);
+    const primaryUrl = primaryUrlCheck.valid
+      ? primaryUrlCheck.normalizedUrl!
+      : qualities[0]?.url || '';
+
+    if (!primaryUrl) {
+      throw new Error(
+        primaryUrlCheck.error ||
+          'A valid stream URL (MP4/WebM/HLS/DASH), official embed URL, or TeraBox/external share link is required.'
+      );
+    }
+
+    const effectiveType: StreamType =
+      verifiedStreamType && verifiedStreamType !== 'unsupported'
+        ? verifiedStreamType
+        : primaryUrlCheck.type;
+
+    const saved = await saveEpisodeStreamingConfig(selectedMovie, {
+      seasonNumber: season.seasonNumber,
+      episodeNumber: episode.episodeNumber,
+      providerName: providerName.trim() || primaryUrlCheck.providerName,
+      streamUrl: primaryUrl,
+      streamType: effectiveType,
+      embedUrl: effectiveType === 'embed' ? primaryUrlCheck.embedUrl : undefined,
+      backupStreamUrl: backupStreamUrl.trim() || undefined,
+      qualities,
+      subtitles
+    });
+    setLoadedConfig(saved);
+    await onRefreshMovies?.();
+    showToast(`Saved stream for S${season.seasonNumber} E${episode.episodeNumber} — ${episode.title}`);
+    return saved;
+  };
+
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedMovie) return;
     setErrorMsg(null);
     setIsSaving(true);
-
     try {
-      if (selectedMovie.type === 'movie') {
-        const saved = await saveMovieStreamingConfig(selectedMovie, {
-          providerName,
-          streamUrl,
-          qualities,
-          subtitles,
-          enabled: true
+      await persistStreamingConfig();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to save streaming configuration.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSaveAndTest = async () => {
+    if (!selectedMovie) return;
+    setErrorMsg(null);
+    setIsSaving(true);
+    try {
+      const saved = await persistStreamingConfig();
+      if (saved) {
+        setTestingPreview({
+          movie: selectedMovie,
+          config: saved,
+          seasonIdx: selectedMovie.type === 'tv' ? selectedSeasonIdx : 0,
+          episodeIdx: selectedMovie.type === 'tv' ? selectedEpisodeIdx : 0
         });
-        setLoadedConfig(saved);
-        await onRefreshMovies?.();
-        showToast(`Saved streaming config for "${selectedMovie.title}".`);
-      } else {
-        const season = selectedMovie.seasons?.[selectedSeasonIdx];
-        const episode = season?.episodes?.[selectedEpisodeIdx];
-        if (!season || !episode) {
-          throw new Error('Select a valid season and episode first.');
-        }
-
-        const primaryUrlCheck = validateStreamUrl(streamUrl);
-        const primaryUrl = primaryUrlCheck.valid
-          ? primaryUrlCheck.normalizedUrl!
-          : qualities[0]?.url || '';
-
-        if (!primaryUrl) {
-          throw new Error('A valid TeraBox sharing link or MP4/HLS (.m3u8) URL is required for this episode.');
-        }
-
-        const classifiedPrimary = validateStreamUrl(primaryUrl);
-        const saved = await saveEpisodeStreamingConfig(selectedMovie, {
-          seasonNumber: season.seasonNumber,
-          episodeNumber: episode.episodeNumber,
-          providerName: providerName.trim() || (classifiedPrimary.isTeraBox ? 'TeraBox' : 'Direct Stream'),
-          streamUrl: primaryUrl,
-          streamType: classifiedPrimary.type || 'mp4',
-          qualities,
-          subtitles
-        });
-        setLoadedConfig(saved);
-        await onRefreshMovies?.();
-        showToast(`Saved stream for S${season.seasonNumber} E${episode.episodeNumber} — ${episode.title}`);
       }
     } catch (err: any) {
       setErrorMsg(err?.message || 'Failed to save streaming configuration.');
@@ -305,21 +464,27 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
         });
         setLoadedConfig(updated);
         setStreamUrl('');
+        setBackupStreamUrl('');
+        setVerifiedStreamType(undefined);
+        setInspectionReport(null);
         setQualities([]);
         setSubtitles([]);
         await onRefreshMovies?.();
-        showToast(`Removed stream source for S${season.seasonNumber} E${episode.episodeNumber}`);
+        showToast(`Cleared stream source for S${season.seasonNumber} E${episode.episodeNumber}`);
       } else {
         await removeStreamingSource(selectedMovie);
         setLoadedConfig(null);
         setStreamUrl('');
+        setBackupStreamUrl('');
+        setVerifiedStreamType(undefined);
+        setInspectionReport(null);
         setQualities([]);
         setSubtitles([]);
         await onRefreshMovies?.();
-        showToast(`Removed streaming configuration for "${selectedMovie.title}"`);
+        showToast(`Cleared streaming configuration for "${selectedMovie.title}"`);
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to remove streaming configuration.');
+      setErrorMsg(err?.message || 'Failed to clear streaming configuration.');
     } finally {
       setIsRemoving(false);
     }
@@ -344,76 +509,49 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
     if (!selectedMovie) return;
     setErrorMsg(null);
 
-    const urlCheck = validateStreamUrl(streamUrl);
-    const primaryUrl = urlCheck.valid ? urlCheck.normalizedUrl! : qualities[0]?.url || '';
-    if (!primaryUrl) {
-      setErrorMsg('Enter a valid TeraBox sharing link or MP4 / HLS (.m3u8) URL before testing playback.');
+    if (urlClassification && !urlClassification.valid) {
+      setErrorMsg(urlClassification.error || 'Enter a valid playable video or share link before testing playback.');
       return;
     }
 
-    const tempType = validateStreamUrl(primaryUrl).type || 'mp4';
-
-    if (selectedMovie.type === 'movie') {
-      const previewCfg: StreamingConfig = {
-        id: selectedMovie.id,
-        movieId: selectedMovie.id,
-        contentType: 'movie',
-        providerName,
-        streamUrl: primaryUrl,
-        streamType: tempType,
-        qualities,
-        subtitles,
-        enabled: true,
-        updatedAt: new Date().toISOString()
-      };
-      setTestingPreview({
-        movie: selectedMovie,
-        config: previewCfg,
-        seasonIdx: 0,
-        episodeIdx: 0
-      });
-    } else {
-      const season = selectedMovie.seasons?.[selectedSeasonIdx];
-      const episode = season?.episodes?.[selectedEpisodeIdx];
-      if (!season || !episode) return;
-      const key = getEpisodeConfigKey(season.seasonNumber, episode.episodeNumber);
-      const previewCfg: StreamingConfig = {
-        ...(loadedConfig || {
-          id: selectedMovie.id,
-          movieId: selectedMovie.id,
-          contentType: 'tv',
-          providerName,
-          streamUrl: '',
-          streamType: 'mp4',
-          qualities: [],
-          subtitles: [],
-          enabled: true,
-          updatedAt: new Date().toISOString()
-        }),
-        episodes: {
-          ...(loadedConfig?.episodes || {}),
-          [key]: {
-            seasonNumber: season.seasonNumber,
-            episodeNumber: episode.episodeNumber,
-            providerName,
-            streamUrl: primaryUrl,
-            streamType: tempType,
-            qualities,
-            subtitles
-          }
-        }
-      };
-      setTestingPreview({
-        movie: selectedMovie,
-        config: previewCfg,
-        seasonIdx: selectedSeasonIdx,
-        episodeIdx: selectedEpisodeIdx
-      });
+    const previewCfg = buildPreviewConfig();
+    if (!previewCfg) {
+      setErrorMsg('Paste a valid MP4, WebM, HLS (.m3u8), DASH (.mpd), official embed, or TeraBox link first.');
+      return;
     }
+
+    setTestingPreview({
+      movie: selectedMovie,
+      config: previewCfg,
+      seasonIdx: selectedMovie.type === 'tv' ? selectedSeasonIdx : 0,
+      episodeIdx: selectedMovie.type === 'tv' ? selectedEpisodeIdx : 0
+    });
   };
 
   const activeSeason = selectedMovie?.seasons?.[selectedSeasonIdx];
   const activeEpisode = activeSeason?.episodes?.[selectedEpisodeIdx];
+
+  const getCatalogBadgeLabel = (item: MovieItem) => {
+    const configured = Boolean(
+      item.hasStreamingSource ||
+        item.streamUrl ||
+        (item.videoSources && item.videoSources.length > 0) ||
+        (item.streamingEpisodeKeys && item.streamingEpisodeKeys.length > 0)
+    );
+    if (!configured) return { label: 'Not Configured', tone: 'bg-black/40 text-slate-300 border-white/10' };
+    if (item.streamingMode === 'terabox_share') {
+      return { label: 'TeraBox Share', tone: 'bg-pink-500/15 text-pink-300 border-pink-500/30' };
+    }
+    if (item.streamingMode === 'embed') {
+      return { label: 'Official Embed', tone: 'bg-sky-500/15 text-sky-300 border-sky-500/30' };
+    }
+    if (item.streamingMode === 'external_share') {
+      return { label: 'External Link', tone: 'bg-amber-500/15 text-amber-300 border-amber-500/30' };
+    }
+    return { label: 'Direct Stream', tone: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' };
+  };
+
+  const effectivePreviewClass = inspectionReport?.classification || urlClassification;
 
   return (
     <div className="flex flex-col gap-6">
@@ -429,14 +567,14 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
         <div>
           <h2 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
             <Video className="w-6 h-6 text-pink-400" />
-            <span>TeraBox &amp; Streaming Configuration</span>
+            <span>Universal Video &amp; Link Manager</span>
           </h2>
           <p className="text-xs text-slate-300 mt-1">
-            Attach or update TeraBox sharing links, direct MP4/HLS streams, resolution variants, and subtitles for any movie or episode.
+            Paste MP4, WebM, HLS (.m3u8), DASH (.mpd), YouTube/Vimeo/Drive embeds, or TeraBox share links. CINEVERSE auto-detects link type, validates reachability, and supports backup failover.
           </p>
         </div>
 
-        <div className="px-3.5 py-2 rounded-xl bg-[#dc143c]/15 border border-red-500/30 text-pink-300 text-[11px] font-mono flex items-center gap-2">
+        <div className="px-3.5 py-2 rounded-xl bg-[#dc143c]/15 border border-red-500/30 text-pink-300 text-[11px] font-mono flex items-center gap-2 shrink-0">
           <ShieldCheck className="w-4 h-4 text-pink-400 shrink-0" />
           <span>Stored in streamingConfigs</span>
         </div>
@@ -460,6 +598,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
             {(['all', 'movie', 'tv'] as const).map(t => (
               <button
                 key={t}
+                type="button"
                 onClick={() => setTypeFilter(t)}
                 className={`flex-1 py-1.5 rounded-xl text-xs font-semibold capitalize transition-colors ${
                   typeFilter === t ? 'bg-gradient-to-r from-[#dc143c] to-[#ff2e88] text-white shadow-md shadow-red-600/25' : 'bg-white/5 text-slate-300 hover:bg-white/10'
@@ -472,17 +611,13 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
 
           <div className="flex-1 overflow-y-auto flex flex-col gap-2 pr-1">
             {filteredCatalog.map(item => {
-              const configured = Boolean(
-                item.hasStreamingSource ||
-                item.streamUrl ||
-                (item.videoSources && item.videoSources.length > 0) ||
-                (item.streamingEpisodeKeys && item.streamingEpisodeKeys.length > 0)
-              );
+              const badge = getCatalogBadgeLabel(item);
               const isSelected = selectedMovie?.id === item.id;
 
               return (
                 <button
                   key={item.id}
+                  type="button"
                   onClick={() => setSelectedId(item.id)}
                   className={`w-full text-left p-3 rounded-2xl border transition-all flex items-center gap-3 ${
                     isSelected
@@ -515,12 +650,8 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                       </span>
                     </div>
                     <div className="mt-1">
-                      <span className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-mono font-bold ${
-                        configured
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                          : 'bg-black/40 text-slate-300 border border-white/10'
-                      }`}>
-                        {configured ? 'Stream Configured' : 'Not Configured'}
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-mono font-bold border ${badge.tone}`}>
+                        {badge.label}
                       </span>
                     </div>
                   </div>
@@ -531,13 +662,13 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
         </div>
 
         {/* Right Panel: Streaming Form */}
-        <div className="lg:col-span-2 p-6 rounded-3xl bg-[#14060c] border border-red-500/20 flex flex-col gap-6">
+        <div className="lg:col-span-2 p-5 sm:p-6 rounded-3xl bg-[#14060c] border border-red-500/20 flex flex-col gap-6">
           {!selectedMovie ? (
             <div className="py-28 flex flex-col items-center justify-center text-center gap-3">
               <Video className="w-12 h-12 text-pink-400/50" />
               <h3 className="text-base font-bold text-white">Select a Movie or TV Series</h3>
               <p className="text-xs text-slate-300 max-w-md">
-                Choose any title on the left to attach or update a TeraBox sharing link, direct MP4/HLS streaming URL, resolution options, and subtitles.
+                Choose any title on the left to paste a primary video URL, optional backup link, quality variants, and subtitles.
               </p>
             </div>
           ) : (
@@ -558,16 +689,17 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                     </div>
                   )}
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-lg font-extrabold text-white truncate">{selectedMovie.title}</h3>
-                    </div>
+                    <h3 className="text-lg font-extrabold text-white truncate">{selectedMovie.title}</h3>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      {selectedMovie.type === 'tv' ? 'TV Series (Per-Episode Streaming)' : 'Feature Film'} · {selectedMovie.releaseYear}
+                      {selectedMovie.type === 'tv' ? 'TV Series (Per-Episode Links)' : 'Feature Film'} · {selectedMovie.releaseYear}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  <span className={`px-3 py-1.5 rounded-xl text-[11px] font-mono border ${getCatalogBadgeLabel(selectedMovie).tone}`}>
+                    {getCatalogBadgeLabel(selectedMovie).label}
+                  </span>
                   <button
                     type="button"
                     onClick={handleTogglePublish}
@@ -599,7 +731,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                 <div className="p-4 rounded-2xl bg-[#090205] border border-red-500/20 flex flex-col gap-3">
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <span className="text-xs font-bold text-slate-200 uppercase tracking-wider">
-                      Select Season & Episode
+                      Select Season &amp; Episode
                     </span>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {(selectedMovie.seasons || []).map((s, sIdx) => (
@@ -649,7 +781,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                     </div>
                   ) : (
                     <p className="text-xs text-slate-300">
-                      No episodes found on this series yet. Add seasons/episodes in TV Series & Episodes CMS first.
+                      No episodes found on this series yet. Add seasons/episodes in TV Series &amp; Episodes CMS first.
                     </p>
                   )}
                 </div>
@@ -661,56 +793,160 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                 </div>
               ) : (selectedMovie.type === 'movie' || activeEpisode) && (
                 <>
-                  {/* Primary TeraBox Link / Direct Stream & Provider */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-slate-300 uppercase">Provider / Label</label>
-                      <input
-                        type="text"
-                        value={providerName}
-                        onChange={(e) => setProviderName(e.target.value)}
-                        placeholder="e.g. TeraBox, Direct CDN"
-                        className="bg-[#090205] border border-red-500/20 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#e11d48]"
-                      />
+                  {/* Primary Video Link + Auto-Detection + Server Check */}
+                  <div className="p-4 rounded-2xl bg-[#090205] border border-red-500/20 flex flex-col gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div className="flex flex-col gap-1.5">
+                        <label className="text-xs font-bold text-slate-300 uppercase">Provider Label (Optional)</label>
+                        <input
+                          type="text"
+                          value={providerName}
+                          onChange={(e) => setProviderName(e.target.value)}
+                          placeholder={effectivePreviewClass?.providerName || 'Auto-detected provider'}
+                          className="bg-[#14060c] border border-red-500/20 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#e11d48]"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2 flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="text-xs font-bold text-slate-300 uppercase">
+                            Primary Video / Share / Embed URL
+                          </label>
+                          {streamUrl && (
+                            <button
+                              type="button"
+                              onClick={() => handlePrimaryUrlChange('')}
+                              className="text-[11px] text-slate-400 hover:text-red-400"
+                            >
+                              Clear URL
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="url"
+                            value={streamUrl}
+                            onChange={(e) => handlePrimaryUrlChange(e.target.value)}
+                            placeholder="https://.../movie.mp4, .m3u8, .mpd, YouTube/Vimeo/Drive, or https://1024terabox.com/s/..."
+                            className="flex-1 bg-[#14060c] border border-red-500/20 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-[#e11d48]"
+                          />
+                          <button
+                            type="button"
+                            disabled={isInspecting || !streamUrl.trim()}
+                            onClick={handleInspectPrimaryLink}
+                            className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+                          >
+                            <Activity className="w-3.5 h-3.5 text-pink-400" />
+                            <span>{isInspecting ? 'Checking...' : 'Check Link'}</span>
+                          </button>
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="sm:col-span-2 flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-slate-300 uppercase">
-                        TeraBox Sharing Link or Direct MP4 / HLS (.m3u8) URL
-                      </label>
+                    {/* Auto-Detected Link Type Card */}
+                    {effectivePreviewClass && (
+                      <div
+                        className={`p-3 rounded-xl border text-xs flex flex-col gap-1.5 ${
+                          !effectivePreviewClass.valid
+                            ? 'bg-red-950/30 border-red-500/40 text-red-200'
+                            : effectivePreviewClass.mode === 'direct'
+                              ? 'bg-emerald-950/30 border-emerald-500/35 text-emerald-200'
+                              : effectivePreviewClass.mode === 'embed'
+                                ? 'bg-sky-950/30 border-sky-500/35 text-sky-200'
+                                : 'bg-pink-950/30 border-pink-500/35 text-pink-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2 font-bold">
+                            {effectivePreviewClass.valid ? (
+                              effectivePreviewClass.mode === 'direct' || effectivePreviewClass.mode === 'embed' ? (
+                                <Play className="w-3.5 h-3.5" />
+                              ) : (
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              )
+                            ) : (
+                              <AlertCircle className="w-3.5 h-3.5" />
+                            )}
+                            <span>
+                              Detected: {effectivePreviewClass.providerName} ·{' '}
+                              {effectivePreviewClass.type.toUpperCase().replace('_', ' ')}
+                            </span>
+                          </div>
+                          <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-black/40">
+                            {effectivePreviewClass.mode === 'direct'
+                              ? 'Plays in CINEVERSE Player'
+                              : effectivePreviewClass.mode === 'embed'
+                                ? 'Official Iframe Embed'
+                                : effectivePreviewClass.mode === 'terabox_share' ||
+                                    effectivePreviewClass.mode === 'external_share'
+                                  ? 'Opens on Original Platform'
+                                  : 'Unsupported'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] opacity-90">
+                          {inspectionReport?.message || effectivePreviewClass.error || effectivePreviewClass.note}
+                        </p>
+                        {inspectionReport?.checkedOnServer && (
+                          <div className="text-[10px] font-mono opacity-80 flex flex-wrap gap-3 pt-0.5">
+                            <span>HTTP: {inspectionReport.status ?? 'N/A'}</span>
+                            {inspectionReport.contentType && (
+                              <span>MIME: {inspectionReport.contentType}</span>
+                            )}
+                            {inspectionReport.corsAllowed !== null && (
+                              <span>CORS Header: {inspectionReport.corsAllowed ? 'Present' : 'Missing'}</span>
+                            )}
+                            {inspectionReport.acceptRanges && <span>Seekable: Yes</span>}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Optional Backup Link */}
+                    <div className="flex flex-col gap-1.5 pt-2 border-t border-white/10">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-bold text-slate-300 uppercase flex items-center gap-1.5">
+                          <RefreshCw className="w-3.5 h-3.5 text-pink-400" />
+                          <span>Backup Link (Optional Failover)</span>
+                        </label>
+                        {backupStreamUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setBackupStreamUrl('')}
+                            className="text-[11px] text-slate-400 hover:text-red-400"
+                          >
+                            Clear backup
+                          </button>
+                        )}
+                      </div>
                       <input
                         type="url"
-                        value={streamUrl}
-                        onChange={(e) => setStreamUrl(e.target.value)}
-                        placeholder="https://terabox.com/s/... or https://.../video.mp4"
-                        className="bg-[#090205] border border-red-500/20 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-[#e11d48]"
+                        value={backupStreamUrl}
+                        onChange={(e) => setBackupStreamUrl(e.target.value)}
+                        placeholder="Optional fallback MP4, .m3u8, embed URL, or TeraBox link if primary fails..."
+                        className="bg-[#14060c] border border-red-500/20 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-[#e11d48]"
                       />
-                      {urlValidation && (
-                        <span className={`text-[10px] font-mono ${
-                          !urlValidation.valid
-                            ? 'text-red-400'
-                            : urlValidation.mode === 'terabox_share'
-                              ? 'text-pink-300'
-                              : 'text-emerald-400'
-                        }`}>
-                          {!urlValidation.valid
-                            ? urlValidation.error
-                            : urlValidation.mode === 'terabox_share'
-                              ? 'TeraBox share link detected — viewers will see an "Open in TeraBox" button'
-                              : `Direct ${urlValidation.type?.toUpperCase()} playback URL detected`}
+                      {backupClassification && (
+                        <span
+                          className={`text-[10px] font-mono ${
+                            backupClassification.valid ? 'text-emerald-300' : 'text-red-400'
+                          }`}
+                        >
+                          {backupClassification.valid
+                            ? `Backup ready: ${backupClassification.providerName} (${backupClassification.type.toUpperCase()})`
+                            : backupClassification.error}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Genuine Video Quality Variants */}
+                  {/* Genuine Video Quality Variants (for Direct Streams) */}
                   <div className="p-4 rounded-2xl bg-[#090205] border border-red-500/20 flex flex-col gap-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
                       <span className="text-xs font-bold text-white uppercase tracking-wider">
-                        Genuine Available Video Qualities ({qualities.length})
+                        Optional Resolution Variants ({qualities.length})
                       </span>
                       <span className="text-[10px] text-slate-400">
-                        Only configured qualities appear in player settings
+                        Only configured direct MP4/WebM/HLS/DASH URLs appear in player settings
                       </span>
                     </div>
 
@@ -750,7 +986,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                         type="url"
                         value={newQualityUrl}
                         onChange={(e) => setNewQualityUrl(e.target.value)}
-                        placeholder="https://... (MP4 or .m3u8 for this quality)"
+                        placeholder="https://... (.mp4, .webm, .m3u8, or .mpd)"
                         className="sm:col-span-2 bg-[#14060c] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white font-mono text-[11px] focus:outline-none focus:border-[#e11d48]"
                       />
                       <button
@@ -769,7 +1005,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
                         <Subtitles className="w-4 h-4 text-pink-400" />
-                        <span>Subtitles (.SRT & .VTT) ({subtitles.length})</span>
+                        <span>Subtitles (.SRT &amp; .VTT) ({subtitles.length})</span>
                       </span>
                     </div>
 
@@ -842,14 +1078,14 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
 
                   {/* Action Buttons */}
                   <div className="flex items-center justify-between flex-wrap gap-3 pt-4 border-t border-red-500/15">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <button
                         type="button"
                         onClick={handleTestPlayback}
                         className="px-4 py-2.5 rounded-xl bg-[#ff2e88]/20 hover:bg-[#ff2e88]/30 text-pink-200 border border-pink-500/30 font-bold text-xs flex items-center gap-2 transition-colors"
                       >
                         <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Test Playback</span>
+                        <span>Test Preview</span>
                       </button>
 
                       <button
@@ -859,18 +1095,30 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                         className="px-4 py-2.5 rounded-xl bg-red-600/15 hover:bg-red-600/25 text-red-300 border border-red-500/30 font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:opacity-50"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                        <span>{isRemoving ? 'Removing...' : 'Remove Stream'}</span>
+                        <span>{isRemoving ? 'Clearing...' : 'Clear Stream'}</span>
                       </button>
                     </div>
 
-                    <button
-                      type="submit"
-                      disabled={isSaving}
-                      className="px-6 py-2.5 rounded-xl cine-btn-primary text-white font-bold text-xs flex items-center gap-2 transition-all disabled:opacity-50"
-                    >
-                      <Save className="w-4 h-4" />
-                      <span>{isSaving ? 'Saving...' : 'Save Streaming Configuration'}</span>
-                    </button>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        disabled={isSaving}
+                        onClick={handleSaveAndTest}
+                        className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-2 transition-colors disabled:opacity-50"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>{isSaving ? 'Saving...' : 'Save & Test Playback'}</span>
+                      </button>
+
+                      <button
+                        type="submit"
+                        disabled={isSaving}
+                        className="px-6 py-2.5 rounded-xl cine-btn-primary text-white font-bold text-xs flex items-center gap-2 transition-all disabled:opacity-50"
+                      >
+                        <Save className="w-4 h-4" />
+                        <span>{isSaving ? 'Saving...' : 'Save Link'}</span>
+                      </button>
+                    </div>
                   </div>
                 </>
               )}

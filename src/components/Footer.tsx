@@ -1,5 +1,6 @@
 import React from 'react';
-import { ShieldCheck, Cpu, Lock } from 'lucide-react';
+import { ShieldCheck, Cpu, Lock, Globe } from 'lucide-react';
+import { useRegionPreference } from '../utils/regionPreference';
 
 interface FooterProps {
   onOpenAdmin?: () => void;
@@ -16,6 +17,7 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenTerms,
   onNavigatePath
 }) => {
+  const { regionCode, regions, updateRegion } = useRegionPreference();
   const handleLinkNav = (
     e: React.MouseEvent<HTMLAnchorElement>,
     path: string,
@@ -64,6 +66,7 @@ export const Footer: React.FC<FooterProps> = ({
             <a href="/tv-series" onClick={(e) => handleLinkNav(e, '/tv-series')} className="text-xs text-[#B8B4BC] hover:text-white transition-colors py-0.5">TV Series</a>
             <a href="/trending" onClick={(e) => handleLinkNav(e, '/trending')} className="text-xs text-[#B8B4BC] hover:text-white transition-colors py-0.5">Trending</a>
             <a href="/categories" onClick={(e) => handleLinkNav(e, '/categories')} className="text-xs text-[#B8B4BC] hover:text-white transition-colors py-0.5">Genres &amp; Categories</a>
+            <a href="/subscription" onClick={(e) => handleLinkNav(e, '/subscription')} className="text-xs text-[#B8B4BC] hover:text-white transition-colors py-0.5">Subscriptions</a>
             <a href="/search" onClick={(e) => handleLinkNav(e, '/search')} className="text-xs text-[#B8B4BC] hover:text-white transition-colors py-0.5">Search Catalog</a>
           </div>
 
@@ -156,7 +159,21 @@ export const Footer: React.FC<FooterProps> = ({
             >
               Terms of Service
             </a>
-            <span>English (US)</span>
+            <label className="inline-flex items-center gap-1.5 text-xs text-[#B8B4BC]">
+              <Globe className="w-3.5 h-3.5 text-[#E50935]" />
+              <select
+                aria-label="Preferred Viewing Region"
+                value={regionCode}
+                onChange={(e) => updateRegion(e.target.value)}
+                className="bg-transparent border border-white/15 rounded-lg px-2 py-1 text-xs text-[#B8B4BC] hover:text-white focus:outline-none focus:border-[#E50935]"
+              >
+                {regions.map(r => (
+                  <option key={r.code} value={r.code} className="bg-[#141017] text-white">
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
         </div>
       </div>

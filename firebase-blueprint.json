@@ -97,7 +97,7 @@
     },
     "StreamingConfig": {
       "title": "StreamingConfig",
-      "description": "Private authorized streaming URLs, quality options, provider metadata, and subtitles separated from public movie metadata",
+      "description": "Private authorized streaming URLs, backup URLs, quality options, provider metadata, and subtitles separated from public movie metadata",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
@@ -105,7 +105,11 @@
         "contentType": { "type": "string", "maxLength": 20 },
         "providerName": { "type": "string", "maxLength": 200 },
         "streamUrl": { "type": "string", "maxLength": 1000 },
-        "streamType": { "type": "string", "maxLength": 20 },
+        "streamType": { "type": "string", "maxLength": 30 },
+        "embedUrl": { "type": "string", "maxLength": 1000 },
+        "backupStreamUrl": { "type": "string", "maxLength": 1000 },
+        "backupStreamType": { "type": "string", "maxLength": 30 },
+        "backupProviderName": { "type": "string", "maxLength": 200 },
         "qualities": { "type": "array" },
         "subtitles": { "type": "array" },
         "episodes": { "type": "object" },

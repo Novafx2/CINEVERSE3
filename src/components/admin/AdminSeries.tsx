@@ -6,6 +6,7 @@ import {
 import { MovieItem, Season, Episode } from '../../types/movie';
 import { languagesList } from '../../data/mockMovies';
 import { ImageUploadField, ImageUploadState } from './ImageUploadField';
+import { classifyPlaybackLink } from '../../services/streamingService';
 
 interface AdminSeriesProps {
   movies: MovieItem[];
@@ -760,10 +761,12 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-slate-300 uppercase">Authorized Episode Stream URL (HLS / MP4)</label>
+                <label className="text-xs font-bold text-slate-300 uppercase">
+                  Episode Video / Share / Embed URL
+                </label>
                 <input
                   type="url"
-                  placeholder="https://stream.cineverse.app/hls/ep.m3u8"
+                  placeholder="https://.../ep.mp4, .m3u8, .mpd, YouTube/Vimeo/Drive, or TeraBox link"
                   value={editingEpisode.episode.streamUrl || ''}
                   onChange={(e) => setEditingEpisode({
                     ...editingEpisode,
@@ -771,6 +774,16 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                   })}
                   className="bg-[#16070d] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white font-mono text-[11px] focus:outline-none focus:border-[#e11d48]"
                 />
+                {editingEpisode.episode.streamUrl?.trim() && (() => {
+                  const epClass = classifyPlaybackLink(editingEpisode.episode.streamUrl!);
+                  return (
+                    <span className={`text-[10px] font-mono ${epClass.valid ? 'text-emerald-300' : 'text-red-400'}`}>
+                      {epClass.valid
+                        ? `${epClass.providerName} · ${epClass.type.toUpperCase()} (${epClass.playableInApp ? 'Plays in player' : 'Opens on original platform'})`
+                        : epClass.error}
+                    </span>
+                  );
+                })()}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-red-500/15">

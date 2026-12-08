@@ -35,16 +35,13 @@ import { AnnouncementBar } from './components/AnnouncementBar';
 import { SubscriptionView } from './components/SubscriptionView';
 import {
   COLLECTION_DEFINITIONS,
-  GENRE_SEO_PROFILES,
   getMovieCanonicalPath,
   getMovieSlug,
-  resolveGenreProfile,
   slugifyText
 } from './data/seoKeywords';
 import {
   applySeoHead,
-  buildBreadcrumbSchema,
-  buildMovieSchemas
+  computeRouteSeoMeta
 } from './services/seoService';
 
 type RouteState =
@@ -56,7 +53,7 @@ type RouteState =
   | { kind: 'genre'; slug: string }
   | { kind: 'collection'; slug: string }
   | { kind: 'movie'; slugOrId: string }
-  | { kind: 'search'; q?: string }
+  | { kind: 'search'; q?: string; lang?: string; genre?: string }
   | { kind: 'watchlist' }
   | { kind: 'subscription' }
   | { kind: 'profile' }
@@ -96,7 +93,12 @@ function parseRouteFromLocation(): RouteState {
   if (pathname === '/profile') return { kind: 'profile' };
   if (pathname === '/admin') return { kind: 'admin' };
   if (pathname === '/search') {
-    return { kind: 'search', q: params.get('q') || '' };
+    return {
+      kind: 'search',
+      q: params.get('q') || '',
+      lang: params.get('lang') || 'All',
+      genre: params.get('genre') || 'All'
+    };
   }
 
   if (pathname.startsWith('/genre/')) {
@@ -193,8 +195,14 @@ function MainAppContent() {
     const initial = parseRouteFromLocation();
     return initial.kind === 'search' ? initial.q || '' : '';
   });
-  const [searchGenre, setSearchGenre] = useState<string>('All');
-  const [searchLanguage, setSearchLanguage] = useState<string>('All');
+  const [searchGenre, setSearchGenre] = useState<string>(() => {
+    const initial = parseRouteFromLocation();
+    return initial.kind === 'search' ? initial.genre || 'All' : 'All';
+  });
+  const [searchLanguage, setSearchLanguage] = useState<string>(() => {
+    const initial = parseRouteFromLocation();
+    return initial.kind === 'search' ? initial.lang || 'All' : 'All';
+  });
 
   const { movies, isLoading } = useFirestoreData();
   const { watchProgress } = useAuth();
@@ -222,8 +230,10 @@ function MainAppContent() {
 
     const nextRoute = parseRouteFromLocation();
     setRoute(nextRoute);
-    if (nextRoute.kind === 'search' && nextRoute.q !== undefined) {
-      setSearchQuery(nextRoute.q);
+    if (nextRoute.kind === 'search') {
+      if (nextRoute.q !== undefined) setSearchQuery(nextRoute.q);
+      if (nextRoute.lang !== undefined) setSearchLanguage(nextRoute.lang);
+      if (nextRoute.genre !== undefined) setSearchGenre(nextRoute.genre);
     }
   };
 
@@ -235,8 +245,10 @@ function MainAppContent() {
     const handlePopState = () => {
       const next = parseRouteFromLocation();
       setRoute(next);
-      if (next.kind === 'search' && next.q !== undefined) {
-        setSearchQuery(next.q);
+      if (next.kind === 'search') {
+        if (next.q !== undefined) setSearchQuery(next.q);
+        if (next.lang !== undefined) setSearchLanguage(next.lang);
+        if (next.genre !== undefined) setSearchGenre(next.genre);
       }
     };
     window.addEventListener('popstate', handlePopState);
@@ -289,284 +301,15 @@ function MainAppContent() {
 
   // Apply complete dynamic SEO head metadata & JSON-LD structured data per route
   useEffect(() => {
-    if (route.kind === 'home') {
-      applySeoHead({
-        title: 'CINEVERSE — Free & Authorized Movies and TV Series Discovery',
-        description:
-          'Discover free and authorized movies, public-domain classics, and TV series on CINEVERSE. Explore genres, cast credits, trailers, and verified watch links.',
-        canonicalPath: '/',
-        robots: 'index, follow',
-        keywords:
-          'free movies online, watch movies online free legally, public domain movies, free classic movies, action movies, sci-fi movies, documentary movies'
-      });
+    if (route.kind === 'movie' && isLoading && !activeDetailMovie) {
       return;
     }
-
-    if (route.kind === 'movies') {
-      applySeoHead({
-        title: 'Free & Authorized Movies Catalog — Browse Online | CINEVERSE',
-        description:
-          'Browse published feature films on CINEVERSE by genre, language, and release year with synopses, trailers, and direct or TeraBox watch links.',
-        canonicalPath: '/movies',
-        robots: 'index, follow',
-        keywords: 'free movies online, watch movies online free legally, movie catalog, feature films',
-        structuredData: [
-          buildBreadcrumbSchema([
-            { name: 'Home', path: '/' },
-            { name: 'Movies', path: '/movies' }
-          ])
-        ]
-      });
-      return;
-    }
-
-    if (route.kind === 'tv') {
-      applySeoHead({
-        title: 'TV Series & Episodic Catalog — Seasons & Guides | CINEVERSE',
-        description:
-          'Explore multi-season TV series on CINEVERSE with complete episode synopses, cast credits, trailers, and verified watch options.',
-        canonicalPath: '/tv-series',
-        robots: 'index, follow',
-        structuredData: [
-          buildBreadcrumbSchema([
-            { name: 'Home', path: '/' },
-            { name: 'TV Series', path: '/tv-series' }
-          ])
-        ]
-      });
-      return;
-    }
-
-    if (route.kind === 'trending') {
-      applySeoHead({
-        title: 'Trending Movies & Featured Releases — CINEVERSE',
-        description:
-          'Browse featured and trending movies and TV series currently highlighted in the CINEVERSE catalog.',
-        canonicalPath: '/trending',
-        robots: 'index, follow',
-        structuredData: [
-          buildBreadcrumbSchema([
-            { name: 'Home', path: '/' },
-            { name: 'Trending', path: '/trending' }
-          ])
-        ]
-      });
-      return;
-    }
-
-    if (route.kind === 'categories') {
-      applySeoHead({
-        title: 'Movie Genres & Categories — Action, Horror, Sci-Fi & More | CINEVERSE',
-        description:
-          'Explore curated movie and TV genres on CINEVERSE including Action, Sci-Fi, Thriller, Horror, Comedy, Romance, Adventure, and Documentary.',
-        canonicalPath: '/categories',
-        robots: 'index, follow',
-        structuredData: [
-          buildBreadcrumbSchema([
-            { name: 'Home', path: '/' },
-            { name: 'Categories', path: '/categories' }
-          ])
-        ]
-      });
-      return;
-    }
-
-    if (route.kind === 'genre') {
-      const profile = resolveGenreProfile(route.slug);
-      const isKnown = Boolean(GENRE_SEO_PROFILES[profile.slug]);
-      const hasMatches = publishedMovies.some(m =>
-        (m.genres || []).some(g => slugifyText(g) === profile.slug)
-      );
-      applySeoHead({
-        title: `${profile.name} Movies — Discover ${profile.name} Titles | CINEVERSE`,
-        description: profile.metaDescription,
-        canonicalPath: `/genre/${profile.slug}`,
-        robots: isKnown || hasMatches ? 'index, follow' : 'noindex, follow',
-        keywords: `${profile.name.toLowerCase()} movies, watch ${profile.name.toLowerCase()} films online, CINEVERSE ${profile.name.toLowerCase()}`,
-        structuredData: [
-          buildBreadcrumbSchema([
-            { name: 'Home', path: '/' },
-            { name: 'Categories', path: '/categories' },
-            { name: `${profile.name} Movies`, path: `/genre/${profile.slug}` }
-          ])
-        ]
-      });
-      return;
-    }
-
-    if (route.kind === 'collection') {
-      const col = COLLECTION_DEFINITIONS[route.slug];
-      if (col) {
-        applySeoHead({
-          title: col.seoTitle,
-          description: col.metaDescription,
-          canonicalPath: `/collections/${col.slug}`,
-          robots: 'index, follow',
-          structuredData: [
-            buildBreadcrumbSchema([
-              { name: 'Home', path: '/' },
-              { name: col.title, path: `/collections/${col.slug}` }
-            ])
-          ]
-        });
-      }
-      return;
-    }
-
-    if (route.kind === 'movie') {
-      if (activeDetailMovie) {
-        const yearPart = activeDetailMovie.releaseYear ? ` (${activeDetailMovie.releaseYear})` : '';
-        const mediaLabel = activeDetailMovie.type === 'tv' ? 'TV Series' : 'Movie';
-        const canonical = getMovieCanonicalPath(activeDetailMovie);
-        const breadcrumb = buildBreadcrumbSchema([
-          { name: 'Home', path: '/' },
-          {
-            name: activeDetailMovie.type === 'tv' ? 'TV Series' : 'Movies',
-            path: activeDetailMovie.type === 'tv' ? '/tv-series' : '/movies'
-          },
-          { name: activeDetailMovie.title, path: canonical }
-        ]);
-        applySeoHead({
-          title: `${activeDetailMovie.title}${yearPart} — ${mediaLabel} Details & Watch Links | CINEVERSE`,
-          description:
-            activeDetailMovie.synopsis?.trim() ||
-            `Explore ${activeDetailMovie.title}${yearPart} on CINEVERSE including cast credits, genres, trailers, and viewing options.`,
-          canonicalPath: canonical,
-          robots: 'index, follow',
-          ogType: activeDetailMovie.type === 'tv' ? 'video.tv_show' : 'video.movie',
-          image: activeDetailMovie.posterUrl || activeDetailMovie.backdropUrl,
-          keywords: [
-            activeDetailMovie.title,
-            ...(activeDetailMovie.genres || []),
-            activeDetailMovie.language || 'English',
-            mediaLabel
-          ].join(', '),
-          structuredData: [breadcrumb, ...buildMovieSchemas(activeDetailMovie)]
-        });
-      } else if (!isLoading) {
-        applySeoHead({
-          title: 'Title Not Found — CINEVERSE',
-          description: 'The requested movie or TV series could not be found in the CINEVERSE catalog.',
-          canonicalPath: `/movie/${route.slugOrId}`,
-          robots: 'noindex, nofollow'
-        });
-      }
-      return;
-    }
-
-    if (route.kind === 'about') {
-      applySeoHead({
-        title: 'About CINEVERSE — Free & Authorized Movie Discovery Platform',
-        description:
-          'Learn how CINEVERSE helps viewers discover free and authorized movies, classic cinema, trailers, and external watch links.',
-        canonicalPath: '/about',
-        robots: 'index, follow',
-        structuredData: [
-          buildBreadcrumbSchema([
-            { name: 'Home', path: '/' },
-            { name: 'About Us', path: '/about' }
-          ])
-        ]
-      });
-      return;
-    }
-
-    if (route.kind === 'contact') {
-      applySeoHead({
-        title: 'Contact Us — CINEVERSE Support & Inquiries',
-        description:
-          'Contact the CINEVERSE site administrator for catalog updates, external link feedback, copyright notices, or privacy inquiries.',
-        canonicalPath: '/contact',
-        robots: 'index, follow',
-        structuredData: [
-          buildBreadcrumbSchema([
-            { name: 'Home', path: '/' },
-            { name: 'Contact Us', path: '/contact' }
-          ])
-        ]
-      });
-      return;
-    }
-
-    if (route.kind === 'privacy-policy') {
-      applySeoHead({
-        title: 'Privacy Policy — CINEVERSE',
-        description:
-          'Read how CINEVERSE handles Google Sign-In, Firebase Authentication, Cloud Firestore data, Cloudinary poster assets, and third-party TeraBox links.',
-        canonicalPath: '/privacy-policy',
-        robots: 'index, follow',
-        structuredData: [
-          buildBreadcrumbSchema([
-            { name: 'Home', path: '/' },
-            { name: 'Privacy Policy', path: '/privacy-policy' }
-          ])
-        ]
-      });
-      return;
-    }
-
-    if (route.kind === 'terms') {
-      applySeoHead({
-        title: 'Terms of Service — CINEVERSE',
-        description:
-          'Review CINEVERSE Terms of Service covering catalog access, user accounts, Google Sign-In, third-party TeraBox links, and service limitations.',
-        canonicalPath: '/terms',
-        robots: 'index, follow',
-        structuredData: [
-          buildBreadcrumbSchema([
-            { name: 'Home', path: '/' },
-            { name: 'Terms of Service', path: '/terms' }
-          ])
-        ]
-      });
-      return;
-    }
-
-    if (route.kind === 'search') {
-      applySeoHead({
-        title: searchQuery
-          ? `Search: ${searchQuery} — CINEVERSE`
-          : 'Search Movies & TV Series — CINEVERSE',
-        description: 'Search movies, TV series, actors, directors, and genres across the CINEVERSE catalog.',
-        canonicalPath: '/search',
-        robots: 'noindex, follow'
-      });
-      return;
-    }
-
-    if (route.kind === 'subscription') {
-      applySeoHead({
-        title: 'Subscriptions & Plans — CINEVERSE',
-        description:
-          'Explore CINEVERSE membership tiers and features preview.',
-        canonicalPath: '/subscription',
-        robots: 'index, follow',
-        structuredData: [
-          buildBreadcrumbSchema([
-            { name: 'Home', path: '/' },
-            { name: 'Subscription', path: '/subscription' }
-          ])
-        ]
-      });
-      return;
-    }
-
-    if (route.kind === 'watchlist' || route.kind === 'profile' || route.kind === 'admin') {
-      applySeoHead({
-        title: `${route.kind.charAt(0).toUpperCase() + route.kind.slice(1)} — CINEVERSE`,
-        description: 'User account and catalog management area on CINEVERSE.',
-        canonicalPath: `/${route.kind}`,
-        robots: 'noindex, nofollow'
-      });
-      return;
-    }
-
-    applySeoHead({
-      title: 'Page Not Found — CINEVERSE',
-      description: 'The requested page could not be found on CINEVERSE.',
-      canonicalPath: '/',
-      robots: 'noindex, nofollow'
+    const seoConfig = computeRouteSeoMeta(route, publishedMovies, {
+      isLoading,
+      searchQuery,
+      activeDetailMovie
     });
+    applySeoHead(seoConfig);
   }, [route, activeDetailMovie, isLoading, publishedMovies, searchQuery]);
 
   const handleCloseWelcomeNotice = () => {
@@ -641,7 +384,7 @@ function MainAppContent() {
                   setSearchLanguage(lang);
                   setSearchGenre('All');
                   setSearchQuery('');
-                  navigateToPath('/search');
+                  navigateToPath(`/search?lang=${encodeURIComponent(lang)}`);
                 }}
                 onNavigatePath={(path) => navigateToPath(path)}
               />
