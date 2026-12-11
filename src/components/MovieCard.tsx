@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Play, Star, Bookmark, Check, Info, Clock, Film } from 'lucide-react';
+import { Play, Star, Bookmark, Check, Film } from 'lucide-react';
 import { MovieItem } from '../types/movie';
 import { useAuth } from '../context/AuthContext';
 import { getMovieCanonicalPath } from '../data/seoKeywords';
@@ -42,96 +42,66 @@ export const MovieCard: React.FC<MovieCardProps> = ({
   return (
     <article
       onClick={() => onSelect(movie)}
-      className={`cine-card-glass group relative flex-shrink-0 ${
-        fluid ? 'w-full' : 'w-[156px] sm:w-[200px] lg:w-[224px]'
-      } rounded-2xl overflow-hidden cursor-pointer hover:-translate-y-1`}
+      className={`group relative flex-shrink-0 ${
+        fluid ? 'w-full' : 'w-[126px] sm:w-[152px] md:w-[156px] lg:w-[150px] xl:w-[154px]'
+      } aspect-[2/3] rounded-xl overflow-hidden cursor-pointer bg-[#101018] border border-white/[0.14] hover:border-[#8B5CF6]/75 transition-all duration-300 hover:-translate-y-1 shadow-[0_10px_28px_-12px_rgba(0,0,0,0.92),0_0_18px_-12px_rgba(59,130,246,0.35)] hover:shadow-[0_16px_36px_-10px_rgba(229,9,53,0.45),0_0_24px_-8px_rgba(139,92,246,0.45)]`}
     >
-      {/* Poster Image Container (2:3 Cinema Poster Ratio, Artwork Preserved) */}
-      <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#141017]">
-        {movie.posterUrl && !posterFailed ? (
-          <img
-            src={optimizedPosterUrl}
-            srcSet={posterSrcSet}
-            sizes={fluid ? '(max-width: 640px) 46vw, 230px' : '(max-width: 640px) 156px, 224px'}
-            alt={getDescriptivePosterAlt(movie)}
-            width={320}
-            height={480}
-            loading="lazy"
-            decoding="async"
-            onError={() => setPosterFailed(true)}
-            className="w-full h-full object-cover object-center group-hover:scale-[1.06] transition-transform duration-500 ease-out"
-            referrerPolicy="no-referrer"
-          />
-        ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#19151B] via-[#141017] to-[#09090D] text-[#B8B4BC] p-4 text-center gap-2.5">
-            <Film className="w-9 h-9 text-[#E50935]" />
-            <span className="font-cinema text-lg uppercase tracking-wide text-white line-clamp-2">
-              {movie.title}
-            </span>
-            <span className="text-[11px] text-[#B8B4BC]">{movie.releaseYear}</span>
-          </div>
-        )}
-
-        {/* Hover Actions Overlay (Clean artwork at rest) */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#09090D] via-[#09090D]/45 to-transparent opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-300 flex flex-col justify-between p-3 sm:p-3.5">
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleWatchlist(movie.id);
-              }}
-              aria-label={saved ? `Remove ${movie.title} from watchlist` : `Add ${movie.title} to watchlist`}
-              className="p-2 rounded-xl bg-[#09090D]/80 hover:bg-[#E50935] text-white backdrop-blur-md border border-white/15 transition-colors min-w-[38px] min-h-[38px] flex items-center justify-center"
-            >
-              {saved ? <Check className="w-4 h-4 text-emerald-400" /> : <Bookmark className="w-4 h-4" />}
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (hasStream) {
-                  onPlay(movie);
-                } else {
-                  onSelect(movie);
-                }
-              }}
-              className="cine-btn-primary flex-1 px-3 py-2 rounded-xl font-bold uppercase tracking-wider text-[11px] flex items-center justify-center gap-1.5 min-h-[40px]"
-            >
-              <Play className="w-3.5 h-3.5 fill-white shrink-0" />
-              <span className="truncate">{progressItem ? 'Resume' : 'Watch'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelect(movie);
-              }}
-              aria-label={`More Info for ${movie.title}`}
-              title="More Info"
-              className="cine-btn-secondary p-2 rounded-xl text-white min-w-[40px] min-h-[40px] flex items-center justify-center shrink-0"
-            >
-              <Info className="w-4 h-4" />
-            </button>
-          </div>
+      {/* Full-bleed Movie Poster Artwork */}
+      {movie.posterUrl && !posterFailed ? (
+        <img
+          src={optimizedPosterUrl}
+          srcSet={posterSrcSet}
+          sizes={fluid ? '(max-width: 640px) 46vw, 230px' : '(max-width: 640px) 126px, 160px'}
+          alt={getDescriptivePosterAlt(movie)}
+          width={320}
+          height={480}
+          loading="lazy"
+          decoding="async"
+          onError={() => setPosterFailed(true)}
+          className="w-full h-full object-cover object-center group-hover:scale-[1.06] transition-transform duration-500 ease-out"
+          referrerPolicy="no-referrer"
+        />
+      ) : (
+        <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#19151B] via-[#121017] to-[#08080D] text-[#B8B4BC] p-3 text-center gap-2">
+          <Film className="w-8 h-8 text-[#E50935]" />
+          <span className="font-cinema text-base uppercase tracking-wide text-white line-clamp-2">
+            {movie.title}
+          </span>
+          <span className="text-[11px] text-white/60">{movie.releaseYear}</span>
         </div>
+      )}
 
-        {/* Watch Progress Bar */}
-        {progressItem && percent > 0 && (
-          <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/80">
-            <div className="h-full bg-[#E50935]" style={{ width: `${percent}%` }} />
+      {/* Top Overlay: Small IMDb / Rating Badge (left) & Watchlist Button (right hover/saved) */}
+      <div className="absolute inset-x-0 top-0 p-2 flex items-start justify-between gap-1 pointer-events-none">
+        {typeof movie.imdbRating === 'number' && movie.imdbRating > 0 ? (
+          <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-black/75 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white tabular-nums shadow-md">
+            <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
+            <span>{movie.imdbRating.toFixed(1)}</span>
           </div>
+        ) : (
+          <span />
         )}
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleWatchlist(movie.id);
+          }}
+          aria-label={saved ? `Remove ${movie.title} from watchlist` : `Add ${movie.title} to watchlist`}
+          title={saved ? 'In Watchlist' : 'Add to Watchlist'}
+          className={`pointer-events-auto p-1.5 rounded-full bg-black/70 hover:bg-[#E50935] text-white backdrop-blur-md border border-white/15 transition-all min-w-[28px] min-h-[28px] flex items-center justify-center ${
+            saved ? 'opacity-100 border-emerald-400/50' : 'opacity-90 sm:opacity-0 sm:group-hover:opacity-100 group-focus-within:opacity-100'
+          }`}
+        >
+          {saved ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Bookmark className="w-3.5 h-3.5" />}
+        </button>
       </div>
 
-      {/* Card Footer Info */}
-      <div className="p-3 sm:p-3.5 flex flex-col gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs sm:text-sm font-bold text-white truncate group-hover:text-[#F04478] transition-colors">
+      {/* Bottom Scrim & Metadata + Play Trigger */}
+      <div className="absolute inset-x-0 bottom-0 pt-14 pb-2 px-2 sm:pb-2.5 sm:px-2.5 bg-gradient-to-t from-black via-black/82 to-transparent flex items-end justify-between gap-1.5 sm:gap-2">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-[11.5px] sm:text-[13px] font-bold text-white leading-tight line-clamp-2 group-hover:text-[#F04478] transition-colors drop-shadow">
             <a
               href={movieHref}
               onClick={(e) => {
@@ -141,33 +111,42 @@ export const MovieCard: React.FC<MovieCardProps> = ({
                   onSelect(movie);
                 }
               }}
-              className="focus:outline-none hover:underline underline-offset-4"
+              className="focus:outline-none hover:underline underline-offset-2"
             >
               {movie.title}
             </a>
           </h3>
-          {progressItem && (
-            <span className="text-[10px] font-mono text-[#F04478] flex items-center gap-1 shrink-0">
-              <Clock className="w-3 h-3" />
-              {percent}%
-            </span>
-          )}
+          <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-white/75 mt-0.5 truncate">
+            <span className="tabular-nums shrink-0">{movie.releaseYear}</span>
+            <span aria-hidden="true">•</span>
+            <span className="truncate">{primaryGenre}</span>
+          </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs text-[#B8B4BC]">
-          <div className="flex items-center gap-1.5 min-w-0 truncate">
-            <span className="tabular-nums shrink-0">{movie.releaseYear}</span>
-            <span className="text-white/25 shrink-0" aria-hidden="true">·</span>
-            <span className="font-medium truncate">{primaryGenre}</span>
-          </div>
-          {typeof movie.imdbRating === 'number' && movie.imdbRating > 0 && (
-            <span className="inline-flex items-center gap-0.5 text-amber-400 font-semibold shrink-0 tabular-nums">
-              <Star className="w-3 h-3 fill-amber-400" />
-              <span>{movie.imdbRating}</span>
-            </span>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (hasStream) {
+              onPlay(movie);
+            } else {
+              onSelect(movie);
+            }
+          }}
+          aria-label={`Watch ${movie.title}`}
+          title={hasStream ? `Watch ${movie.title}` : `View ${movie.title}`}
+          className="w-7 h-7 rounded-full bg-black/65 hover:bg-[#E50935] border border-white/40 hover:border-[#E50935] text-white flex items-center justify-center transition-all shrink-0 group-hover:scale-105"
+        >
+          <Play className="w-3 h-3 fill-white ml-0.5" />
+        </button>
       </div>
+
+      {/* Watch Progress Bar */}
+      {progressItem && percent > 0 && (
+        <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/80">
+          <div className="h-full bg-[#E50935]" style={{ width: `${percent}%` }} />
+        </div>
+      )}
     </article>
   );
 };

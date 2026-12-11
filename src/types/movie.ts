@@ -69,6 +69,20 @@ export interface MovieItem {
   voteCount?: number;
   originalLanguage?: string;
 
+  // Worldwide Cinema & Open Data Source fields
+  countryOfOrigin?: string; // ISO 2-letter code e.g. 'FR', 'JP', 'KR', 'PK', 'IN', 'US'
+  productionCountries?: string[];
+  originalTitle?: string; // Authentic local title (e.g. "기생충", "Les Misérables", "千と千尋の神隠し")
+  filmIndustry?: string; // e.g. "French Cinema", "Anime / Japanese Cinema", "K-Drama"
+  isPublicDomain?: boolean;
+  dataSource?: {
+    provider: 'wikidata' | 'tvmaze' | 'archive_org' | 'curated' | 'admin' | string;
+    sourceId?: string;
+    license?: string;
+    attribution?: string;
+    permalink?: string;
+  };
+
   // Search indexing metadata (populated automatically on save/sync)
   aliases?: string[];
   titleLower?: string;

@@ -1,5 +1,6 @@
 import { MovieItem } from '../types/movie';
 import { mockMovies } from '../data/mockMovies';
+import { getAllCountries } from '../data/worldwideCountries';
 import {
   COLLECTION_DEFINITIONS,
   GENRE_SEO_PROFILES,
@@ -167,6 +168,17 @@ export function buildSitemapXml(siteOrigin: string, publishedMovies: MovieItem[]
       lastmod: todayIso,
       changefreq: 'weekly',
       priority: '0.8'
+    });
+  });
+
+  // Country Landing Pages (20+ countries)
+  const allCountries = getAllCountries();
+  allCountries.forEach(country => {
+    entries.push({
+      loc: `${origin}/country/${country.slug}`,
+      lastmod: todayIso,
+      changefreq: 'weekly',
+      priority: '0.85'
     });
   });
 

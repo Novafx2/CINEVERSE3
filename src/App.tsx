@@ -4,6 +4,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { useFirestoreData } from './hooks/useFirestoreData';
 import { MovieItem } from './types/movie';
 import { Navbar } from './components/Navbar';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { HeroBanner } from './components/HeroBanner';
 import { MovieDetailsModal } from './components/MovieDetailsModal';
 import { VideoPlayerModal } from './components/VideoPlayerModal';
@@ -28,6 +29,7 @@ import { PrivacyPolicyView } from './components/PrivacyPolicyView';
 import { TermsOfServiceView } from './components/TermsOfServiceView';
 import { GenreCollectionView } from './components/GenreCollectionView';
 import { MovieDetailPage } from './components/MovieDetailPage';
+import { CountryLandingPage } from './components/CountryLandingPage';
 import { AboutView } from './components/AboutView';
 import { ContactView } from './components/ContactView';
 import { SurpriseMeWidget } from './components/SurpriseMeWidget';
@@ -43,6 +45,15 @@ import {
   applySeoHead,
   computeRouteSeoMeta
 } from './services/seoService';
+import {
+  NotificationPromptCard,
+  LiveNotificationToast
+} from './components/NotificationPromptCard';
+import { CookieConsentBanner } from './components/CookieConsentBanner';
+import {
+  attachForegroundPushListener,
+  NOTIFICATION_EVENTS
+} from './services/pushNotificationService';
 
 type RouteState =
   | { kind: 'home' }
@@ -52,6 +63,7 @@ type RouteState =
   | { kind: 'categories' }
   | { kind: 'genre'; slug: string }
   | { kind: 'collection'; slug: string }
+  | { kind: 'country'; slug: string }
   | { kind: 'movie'; slugOrId: string }
   | { kind: 'search'; q?: string; lang?: string; genre?: string }
   | { kind: 'watchlist' }
@@ -114,6 +126,11 @@ function parseRouteFromLocation(): RouteState {
     return { kind: 'not-found', path: pathname };
   }
 
+  if (pathname.startsWith('/country/')) {
+    const slug = decodeURIComponent(pathname.slice('/country/'.length)).toLowerCase().trim();
+    if (slug) return { kind: 'country', slug };
+  }
+
   if (pathname.startsWith('/movie/')) {
     const slugOrId = decodeURIComponent(pathname.slice('/movie/'.length));
     if (slugOrId) return { kind: 'movie', slugOrId };
@@ -153,6 +170,8 @@ function tabToPath(tab: string): string {
       return '/movies';
     case 'tv':
       return '/tv-series';
+    case 'web-series':
+      return '/tv-series?view=web-series';
     case 'trending':
       return '/trending';
     case 'categories':
@@ -255,6 +274,40 @@ function MainAppContent() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  // Attach foreground FCM listener (if permission already granted) and notification click navigation
+  useEffect(() => {
+    void attachForegroundPushListener();
+
+    const handleNotificationNavigate = (event: Event) => {
+      const url = (event as CustomEvent<{ url?: string }>)?.detail?.url;
+      if (typeof url === 'string' && url.startsWith('/')) {
+        navigateToPath(url);
+      }
+    };
+
+    const handleServiceWorkerMessage = (event: MessageEvent) => {
+      if (
+        event.data?.type === 'CINEVERSE_NOTIFICATION_NAVIGATE' &&
+        typeof event.data.url === 'string' &&
+        event.data.url.startsWith('/')
+      ) {
+        navigateToPath(event.data.url);
+      }
+    };
+
+    window.addEventListener(NOTIFICATION_EVENTS.NAVIGATE, handleNotificationNavigate);
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
+    }
+
+    return () => {
+      window.removeEventListener(NOTIFICATION_EVENTS.NAVIGATE, handleNotificationNavigate);
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage);
+      }
+    };
+  }, []);
+
   // Canonicalize legacy ?title=<movieId> URLs to clean /movie/<slug> pages
   useEffect(() => {
     if (isLoading || publishedMovies.length === 0) return;
@@ -337,11 +390,15 @@ function MainAppContent() {
 
   const continueWatchingMovies = publishedMovies.filter(m => watchProgress[m.id]);
   const trendingMovies = publishedMovies.filter(m => m.trending);
-  const currentTab = routeToNavTab(route);
+  const isWebSeriesView =
+    route.kind === 'tv' &&
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('view') === 'web-series';
+
+  const currentTab = isWebSeriesView ? 'web-series' : routeToNavTab(route);
 
   return (
-    <div className="min-h-screen bg-transparent text-white flex flex-col selection:bg-[#E50935] selection:text-white">
-      <AnnouncementBar />
+    <div className="min-h-screen bg-[#050509] text-white flex flex-col selection:bg-[#E50935] selection:text-white">
       <Navbar
         currentTab={currentTab}
         setCurrentTab={setCurrentTab}
@@ -353,6 +410,7 @@ function MainAppContent() {
         }}
         movies={movies}
         onSelectMovie={handleOpenMoviePage}
+        onNavigateToCountry={(slug) => navigateToPath(`/country/${slug}`)}
         onSearchSubmit={(q) => {
           setSearchQuery(q);
           setSearchGenre('All');
@@ -361,9 +419,9 @@ function MainAppContent() {
         }}
       />
 
-      <main className="flex-1">
+      <main className={route.kind === 'home' ? 'flex-1' : 'flex-1 pt-[68px] sm:pt-[78px] lg:pt-[84px]'}>
         {route.kind === 'home' && (
-          <div className="flex flex-col gap-2 pb-12">
+          <div className="flex flex-col pb-12">
             <HeroBanner
               movie={heroMovie}
               movies={publishedMovies.length > 0 ? publishedMovies : movies}
@@ -371,24 +429,23 @@ function MainAppContent() {
               onDetails={handleOpenMoviePage}
             />
 
-            <div className="mt-2 sm:mt-4">
-              <DiscoverySections
-                movies={movies}
-                continueWatchingMovies={continueWatchingMovies}
-                onSelect={handleOpenMoviePage}
-                onPlay={(m) => handleStartPlay(m)}
-                onFilterByGenre={(genre) => {
-                  navigateToPath(`/genre/${slugifyText(genre)}`);
-                }}
-                onFilterByLanguage={(lang) => {
-                  setSearchLanguage(lang);
-                  setSearchGenre('All');
-                  setSearchQuery('');
-                  navigateToPath(`/search?lang=${encodeURIComponent(lang)}`);
-                }}
-                onNavigatePath={(path) => navigateToPath(path)}
-              />
-            </div>
+            <DiscoverySections
+              movies={movies}
+              continueWatchingMovies={continueWatchingMovies}
+              onSelect={handleOpenMoviePage}
+              onPlay={(m) => handleStartPlay(m)}
+              onFilterByGenre={(genre) => {
+                navigateToPath(`/genre/${slugifyText(genre)}`);
+              }}
+              onFilterByLanguage={(lang) => {
+                setSearchLanguage(lang);
+                setSearchGenre('All');
+                setSearchQuery('');
+                navigateToPath(`/search?lang=${encodeURIComponent(lang)}`);
+              }}
+              onNavigatePath={(path) => navigateToPath(path)}
+              onNavigateToCountry={(slug) => navigateToPath(`/country/${slug}`)}
+            />
           </div>
         )}
 
@@ -403,6 +460,7 @@ function MainAppContent() {
         {route.kind === 'tv' && (
           <TvSeriesView
             movies={movies}
+            mode={isWebSeriesView ? 'web-series' : 'tv'}
             onSelect={handleOpenMoviePage}
             onPlay={(m) => handleStartPlay(m)}
           />
@@ -472,6 +530,16 @@ function MainAppContent() {
             onSelectMovie={handleOpenMoviePage}
             onPlayMovie={(m) => handleStartPlay(m)}
             onNavigatePath={(path) => navigateToPath(path)}
+          />
+        )}
+
+        {route.kind === 'country' && (
+          <CountryLandingPage
+            countrySlug={route.slug}
+            movies={movies}
+            onSelectMovie={handleOpenMoviePage}
+            onNavigateHome={() => navigateToPath('/')}
+            onNavigateToCountry={(slug) => navigateToPath(`/country/${slug}`)}
           />
         )}
 
@@ -621,12 +689,33 @@ function MainAppContent() {
         onPlay={(m) => handleStartPlay(m)}
       />
 
+      <div className="pb-4">
+        <AnnouncementBar />
+      </div>
+
       <Footer
         onOpenAdmin={() => navigateToPath('/admin')}
         onOpenWelcomeNotice={() => setIsWelcomeNoticeOpen(true)}
         onOpenPrivacyPolicy={() => navigateToPath('/privacy-policy')}
         onOpenTerms={() => navigateToPath('/terms')}
         onNavigatePath={(path) => navigateToPath(path)}
+      />
+
+      <LiveNotificationToast onNavigateUrl={(url) => navigateToPath(url)} />
+
+      <NotificationPromptCard
+        isBlockedByOverlay={
+          isWelcomeNoticeOpen || Boolean(playingState) || Boolean(modalMovie)
+        }
+      />
+
+      <CookieConsentBanner
+        onOpenPrivacyPolicy={() => navigateToPath('/privacy-policy')}
+      />
+
+      <MobileBottomNav
+        currentTab={currentTab}
+        onNavigateTab={setCurrentTab}
       />
     </div>
   );

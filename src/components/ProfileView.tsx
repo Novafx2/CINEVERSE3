@@ -1,9 +1,44 @@
-import React from 'react';
-import { User, Bookmark, Settings, LogOut, Crown, CheckCircle2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { User, Bookmark, Settings, LogOut, Crown, CheckCircle2, Bell, BellOff, Cookie } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import {
+  enablePushNotifications,
+  getPushSubscriptionState,
+  NotificationCategory,
+  PushSubscriptionState,
+  unsubscribeFromNotifications,
+  updateNotificationTopics
+} from '../services/pushNotificationService';
+import { openCookiePreferencesModal } from '../services/cookieConsentService';
 
 export const ProfileView: React.FC = () => {
   const { user, signOut, watchlist, openAuthModal } = useAuth();
+  const [pushState, setPushState] = useState<PushSubscriptionState | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+
+  useEffect(() => {
+    void getPushSubscriptionState().then(setPushState);
+  }, []);
+
+  const handleTogglePush = async () => {
+    setPushBusy(true);
+    try {
+      if (pushState?.subscribed) {
+        setPushState(await unsubscribeFromNotifications());
+      } else {
+        setPushState(await enablePushNotifications(pushState?.topics));
+      }
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleToggleCategory = async (cat: NotificationCategory) => {
+    const current = pushState?.topics || ['movies', 'tv', 'web-series', 'episodes'];
+    const next = current.includes(cat) ? current.filter(c => c !== cat) : [...current, cat];
+    if (next.length === 0) return;
+    setPushState(await updateNotificationTopics(next));
+  };
 
   if (!user) {
     return (
@@ -87,6 +122,81 @@ export const ProfileView: React.FC = () => {
         </div>
       </div>
 
+      {/* Push Notifications & Cookie Controls */}
+      <div className="cine-card-glass p-6 sm:p-8 rounded-3xl flex flex-col gap-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            {pushState?.subscribed ? (
+              <Bell className="w-5 h-5 text-emerald-400" />
+            ) : (
+              <BellOff className="w-5 h-5 text-[#E50935]" />
+            )}
+            <div>
+              <h2 className="cine-section-heading text-2xl text-white">Push Notification Preferences</h2>
+              <p className="text-xs text-[#B8B4BC]">
+                {pushState?.subscribed
+                  ? 'Subscribed to new CINEVERSE movie, TV series, and episode release alerts.'
+                  : 'Currently unsubscribed. Enable alerts to be notified when new releases arrive.'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleTogglePush}
+            disabled={pushBusy}
+            className={`px-5 py-2.5 rounded-full text-xs font-bold transition-all shrink-0 ${
+              pushState?.subscribed
+                ? 'bg-white/10 hover:bg-red-500/20 border border-white/20 text-white'
+                : 'cine-btn-primary text-white'
+            }`}
+          >
+            {pushBusy ? 'Updating...' : pushState?.subscribed ? 'Unsubscribe' : 'Enable Notifications'}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: 'movies', label: 'New Movies' },
+              { id: 'tv', label: 'TV Series' },
+              { id: 'web-series', label: 'Web Series' },
+              { id: 'episodes', label: 'New Episodes' }
+            ] as const
+          ).map(cat => {
+            const active = (pushState?.topics || ['movies', 'tv', 'web-series', 'episodes']).includes(cat.id);
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => handleToggleCategory(cat.id)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                  active
+                    ? 'bg-[#3B82F6]/20 border-[#3B82F6]/60 text-white'
+                    : 'bg-white/5 border-white/10 text-[#B8B4BC]'
+                }`}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-4 flex-wrap">
+          <div className="flex items-center gap-2 text-xs text-[#B8B4BC]">
+            <Cookie className="w-4 h-4 text-[#60A5FA]" />
+            <span>Cookie &amp; Privacy Preferences are managed independently from push permissions.</span>
+          </div>
+          <button
+            type="button"
+            onClick={openCookiePreferencesModal}
+            className="px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-white"
+          >
+            Manage Cookie Preferences
+          </button>
+        </div>
+      </div>
+
       <div className="cine-card-glass p-6 sm:p-8 rounded-3xl flex flex-col gap-6">
         <h2 className="cine-section-heading text-2xl text-white flex items-center gap-3">
           <Settings className="w-5 h-5 text-[#E50935]" />
@@ -107,3 +217,4 @@ export const ProfileView: React.FC = () => {
     </div>
   );
 };
+

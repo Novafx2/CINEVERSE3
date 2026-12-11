@@ -9,9 +9,10 @@ interface TvSeriesViewProps {
   movies: MovieItem[];
   onSelect: (movie: MovieItem) => void;
   onPlay: (movie: MovieItem) => void;
+  mode?: 'tv' | 'web-series';
 }
 
-export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, onPlay }) => {
+export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, onPlay, mode = 'tv' }) => {
   const [selectedGenre, setSelectedGenre] = useState('All');
   const [selectedLanguage, setSelectedLanguage] = useState('All');
   const [selectedYear, setSelectedYear] = useState('All');
@@ -103,10 +104,14 @@ export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, on
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-3">
           <div className="w-1.5 h-8 rounded-full bg-[#E50935]" />
-          <h1 className="cine-section-heading text-3xl sm:text-5xl text-white">TV Series &amp; Originals</h1>
+          <h1 className="cine-section-heading text-3xl sm:text-5xl text-white">
+            {mode === 'web-series' ? 'Web Series & Originals' : 'TV Series & Originals'}
+          </h1>
         </div>
         <p className="text-xs sm:text-sm text-[#B8B4BC]">
-          Stream binge-worthy episodic series and CINEVERSE originals with complete season catalogs
+          {mode === 'web-series'
+            ? 'Discover streaming web series, limited dramas, and international OTT originals with season guides'
+            : 'Stream binge-worthy episodic series and CINEVERSE originals with complete season catalogs'}
         </p>
       </div>
 

@@ -7,13 +7,18 @@ import {
   deleteDoc,
   writeBatch,
   query,
-  where
+  where,
+  arrayUnion
 } from 'firebase/firestore';
 import { auth, db, testConnection } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
-import { mockMovies } from '../data/mockMovies';
+import { initialWorldwideMovies, mockMovies } from '../data/mockMovies';
 import { MovieItem } from '../types/movie';
 import { buildSearchKeywords, clearSearchCache } from '../services/searchService';
+
+const DELETED_SEED_DOC_COLLECTION = 'categories';
+const DELETED_SEED_DOC_ID = '__deleted_bundled_catalog__';
+const BUNDLED_MOVIE_IDS = new Set(initialWorldwideMovies.map(m => m.id));
 
 enum OperationType {
   CREATE = 'create',
@@ -81,7 +86,7 @@ function stripUndefined<T>(value: T): T {
 
 export function useFirestoreData() {
   const { isAdmin, isLoading: authLoading } = useAuth();
-  const [movies, setMovies] = useState<MovieItem[]>(mockMovies);
+  const [movies, setMovies] = useState<MovieItem[]>(initialWorldwideMovies);
   const [isLoading, setIsLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -97,12 +102,51 @@ export function useFirestoreData() {
     if (authLoading) return;
 
     let isMounted = true;
+    let latestFirestoreMovies: MovieItem[] | null = null;
+    let deletedSeedIds = new Set<string>();
+
     setIsLoading(true);
     setSyncError(null);
 
     void testConnection().then(connected => {
       if (isMounted) setIsConnected(connected);
     });
+
+    const recomputeCatalog = () => {
+      if (!isMounted || latestFirestoreMovies === null) return;
+      clearSearchCache();
+      const visibleFallbacks = initialWorldwideMovies.filter(m => !deletedSeedIds.has(m.id));
+      if (latestFirestoreMovies.length > 0) {
+        const existingIds = new Set(latestFirestoreMovies.map(m => m.id));
+        const existingTitles = new Set(latestFirestoreMovies.map(m => m.title.toLowerCase().trim()));
+        const merged = [
+          ...latestFirestoreMovies,
+          ...visibleFallbacks.filter(
+            m => !existingIds.has(m.id) && !existingTitles.has(m.title.toLowerCase().trim())
+          )
+        ];
+        setMovies(merged);
+      } else {
+        setMovies(visibleFallbacks);
+      }
+      setIsConnected(true);
+      setSyncError(null);
+      setCatalogVersion(v => v + 1);
+      setIsLoading(false);
+    };
+
+    const deletedSeedsUnsub = onSnapshot(
+      doc(db, DELETED_SEED_DOC_COLLECTION, DELETED_SEED_DOC_ID),
+      docSnap => {
+        if (!isMounted) return;
+        const rawIds = docSnap.exists() ? docSnap.data()?.ids : [];
+        deletedSeedIds = new Set(Array.isArray(rawIds) ? rawIds.filter((x): x is string => typeof x === 'string') : []);
+        recomputeCatalog();
+      },
+      () => {
+        // Non-fatal if doc hasn't been created yet
+      }
+    );
 
     // Admins listen to the full catalog (published + drafts); visitors only query published items
     const moviesQuery = isAdmin
@@ -117,30 +161,21 @@ export function useFirestoreData() {
         snapshot.forEach(docSnap => {
           firestoreMovies.push({ id: docSnap.id, ...(docSnap.data() as Omit<MovieItem, 'id'>) });
         });
-
-        clearSearchCache();
-        if (firestoreMovies.length > 0) {
-          setMovies(firestoreMovies);
-        } else {
-          setMovies(isAdmin ? [] : mockMovies);
-        }
-
-        setIsConnected(true);
-        setSyncError(null);
-        setCatalogVersion(v => v + 1);
-        setIsLoading(false);
+        latestFirestoreMovies = firestoreMovies;
+        recomputeCatalog();
       },
       err => {
         if (!isMounted) return;
         logFirestoreError(err, OperationType.GET, 'movies');
         setSyncError('Live catalog sync unavailable. Showing local catalog.');
-        setMovies(mockMovies);
+        setMovies(initialWorldwideMovies.filter(m => !deletedSeedIds.has(m.id)));
         setIsLoading(false);
       }
     );
 
     return () => {
       isMounted = false;
+      deletedSeedsUnsub();
       unsubscribe();
     };
   }, [isAdmin, authLoading, refreshTick]);
@@ -196,11 +231,27 @@ export function useFirestoreData() {
     }
   };
 
-  // Delete movie or series
+  // Delete ONLY the selected movie or series record (and its exclusive streamingConfig doc),
+  // preserving all other records and shared media assets.
   const removeMovie = async (movieId: string) => {
+    if (!movieId) throw new Error('Invalid content ID');
     try {
       await deleteDoc(doc(db, 'movies', movieId));
+      await deleteDoc(doc(db, 'streamingConfigs', movieId)).catch(() => {});
+
+      if (BUNDLED_MOVIE_IDS.has(movieId)) {
+        await setDoc(
+          doc(db, DELETED_SEED_DOC_COLLECTION, DELETED_SEED_DOC_ID),
+          {
+            ids: arrayUnion(movieId),
+            updatedAt: new Date().toISOString()
+          },
+          { merge: true }
+        );
+      }
+
       clearSearchCache();
+      setMovies(prev => prev.filter(m => m.id !== movieId));
       setCatalogVersion(v => v + 1);
       return true;
     } catch (error) {

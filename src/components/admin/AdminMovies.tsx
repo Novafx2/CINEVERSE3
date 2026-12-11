@@ -2,11 +2,13 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Plus, Search, Edit3, Trash2, Check, X, Film,
   AlertCircle, Video, Eye, ChevronDown, ExternalLink,
-  Link2, Globe, EyeOff, Tag, AlignLeft, Clock, Activity, RefreshCw
+  Link2, Globe, EyeOff, Tag, AlignLeft, Clock, Activity, RefreshCw, Sparkles
 } from 'lucide-react';
 import { MovieItem, StreamType } from '../../types/movie';
 import { languagesList } from '../../data/mockMovies';
 import { ImageUploadField, ImageUploadState } from './ImageUploadField';
+import { MetadataFetcherModal, FetcherPostAction } from './MetadataFetcherModal';
+import type { ExternalMetadataResult } from '../../services/serverMetadataService';
 import {
   classifyPlaybackLink,
   inspectPlaybackLinkOnServer,
@@ -15,6 +17,7 @@ import {
   saveMovieStreamingConfig,
   removeStreamingSource
 } from '../../services/streamingService';
+import { triggerAutoPublishNotificationIfEnabled } from '../../services/pushNotificationService';
 
 export const ADMIN_GENRE_OPTIONS: readonly string[] = [
   'Action',
@@ -73,6 +76,65 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
   const [loadingStreamLink, setLoadingStreamLink] = useState(false);
   const [showOptionalDetails, setShowOptionalDetails] = useState(false);
   const [customGenreInput, setCustomGenreInput] = useState('');
+  const [isMetadataFetcherOpen, setIsMetadataFetcherOpen] = useState(false);
+  const posterSectionRef = useRef<HTMLDivElement | null>(null);
+  const watchLinkInputRef = useRef<HTMLInputElement | null>(null);
+  const optionalDetailsRef = useRef<HTMLDivElement | null>(null);
+
+  const handleSelectMetadataResult = (result: ExternalMetadataResult, postAction?: FetcherPostAction) => {
+    if (!editingMovie) return;
+    const runtimeLabel = result.runtimeMinutes ? `${result.runtimeMinutes}m` : editingMovie.duration;
+    setEditingMovie({
+      ...editingMovie,
+      title: result.title,
+      originalTitle: result.originalTitle || editingMovie.originalTitle,
+      synopsis: result.synopsis || editingMovie.synopsis,
+      releaseDate: result.releaseDate || editingMovie.releaseDate,
+      releaseYear: result.releaseYear || editingMovie.releaseYear,
+      genres: result.genres && result.genres.length > 0 ? result.genres : editingMovie.genres,
+      language: result.language || editingMovie.language,
+      originalLanguage: result.language || editingMovie.originalLanguage,
+      countryOfOrigin: result.countryOfOrigin || editingMovie.countryOfOrigin,
+      director: result.director || editingMovie.director,
+      runtime: runtimeLabel,
+      duration: runtimeLabel,
+      imdbRating: typeof result.rating === 'number' ? result.rating : editingMovie.imdbRating,
+      // Only set provider poster/backdrop when genuinely returned; never overwrite an existing custom poster with empty string
+      posterUrl: result.posterUrl ? result.posterUrl : editingMovie.posterUrl,
+      backdropUrl: result.backdropUrl
+        ? result.backdropUrl
+        : result.posterUrl
+          ? result.posterUrl
+          : editingMovie.backdropUrl,
+      cast:
+        result.cast && result.cast.length > 0
+          ? result.cast.map(c => ({ name: c.name, role: c.role || 'Cast', avatar: c.avatar || '' }))
+          : editingMovie.cast,
+      dataSource: {
+        provider: result.provider,
+        sourceId: result.sourceId,
+        license: result.license,
+        attribution: result.attribution,
+        permalink: result.permalink
+      }
+    });
+
+    if (postAction === 'edit') {
+      setShowOptionalDetails(true);
+      setTimeout(() => optionalDetailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+    } else if (postAction === 'poster') {
+      setTimeout(() => posterSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+    } else if (postAction === 'watch_link') {
+      setTimeout(() => {
+        watchLinkInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        watchLinkInputRef.current?.focus();
+      }, 120);
+    }
+
+    showToast(
+      `Loaded metadata for "${result.title}" (${result.releaseYear || 'N/A'}). Existing watch links preserved.`
+    );
+  };
 
   const handleToggleGenre = (genre: string) => {
     if (!editingMovie) return;
@@ -363,6 +425,10 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
         updatedAt: new Date().toISOString()
       };
 
+      const existingMovieRecord = movies.find((m) => m.id === movieToSave.id);
+      const wasAlreadyPublished =
+        Boolean(existingMovieRecord) && existingMovieRecord?.status !== 'draft';
+
       await onSaveMovie(movieToSave);
 
       if (trimmedLink) {
@@ -381,6 +447,10 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
         await onRefreshMovies?.();
       }
 
+      if (statusToSave === 'published' && !wasAlreadyPublished) {
+        void triggerAutoPublishNotificationIfEnabled(movieToSave, 'movie');
+      }
+
       setErrorMessage(null);
       showToast(
         statusToSave === 'published'
@@ -396,14 +466,18 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
   };
 
   const handleTogglePublishStatus = async (movie: MovieItem) => {
-    const nextStatus = movie.status === 'draft' ? 'published' : 'draft';
+    const nextStatus: 'published' | 'draft' = movie.status === 'draft' ? 'published' : 'draft';
     try {
-      await onSaveMovie({
+      const updated: MovieItem = {
         ...movie,
         status: nextStatus,
         publishingStatus: nextStatus,
         updatedAt: new Date().toISOString()
-      });
+      };
+      await onSaveMovie(updated);
+      if (nextStatus === 'published') {
+        void triggerAutoPublishNotificationIfEnabled(updated, 'movie');
+      }
       showToast(`"${movie.title}" is now ${nextStatus}.`);
     } catch (err: any) {
       setErrorMessage(`Update failed: ${err.message || 'Permission denied'}`);
@@ -413,10 +487,6 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
   const handleConfirmDelete = async () => {
     if (!isDeletingId) return;
     try {
-      const target = featureMovies.find(m => m.id === isDeletingId);
-      if (target) {
-        await removeStreamingSource(target).catch(() => {});
-      }
       await onRemoveMovie(isDeletingId);
       setErrorMessage(null);
       showToast('Movie deleted successfully');
@@ -804,11 +874,21 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
         <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex items-center justify-center p-0 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
           <div className="relative w-full max-w-2xl bg-[#141017] rounded-none sm:rounded-3xl border-0 sm:border sm:border-white/10 p-4 sm:p-8 shadow-2xl min-h-screen sm:min-h-0 max-h-screen sm:max-h-[92vh] my-auto flex flex-col gap-4 sm:gap-5">
             <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-white/10 shrink-0">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Film className="w-5 h-5 text-[#E50935] shrink-0" />
-                <h3 className="text-lg sm:text-xl font-bold text-white truncate">
-                  {editingMovie.title ? `Edit "${editingMovie.title}"` : 'Add New Movie'}
-                </h3>
+              <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Film className="w-5 h-5 text-[#E50935] shrink-0" />
+                  <h3 className="text-lg sm:text-xl font-bold text-white truncate">
+                    {editingMovie.title ? `Edit "${editingMovie.title}"` : 'Add New Movie'}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsMetadataFetcherOpen(true)}
+                  className="px-3 py-1.5 rounded-xl bg-red-600/20 hover:bg-red-600/30 border border-red-500/30 text-red-300 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-red-400" />
+                  <span>Auto-Fetch Metadata</span>
+                </button>
               </div>
 
               <button
@@ -832,6 +912,74 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
             )}
 
             <form onSubmit={(e) => handleSaveForm(e, 'published')} className="flex flex-col gap-5 flex-1 overflow-y-auto pr-1 pb-4">
+              {/* Live Metadata & Poster Card Preview Strip */}
+              {(editingMovie.title || editingMovie.posterUrl || editingMovie.dataSource?.sourceId) && (
+                <div className="p-3.5 rounded-2xl bg-[#0d0910] border border-white/10 flex items-start gap-3.5">
+                  <div className="w-16 h-24 rounded-xl overflow-hidden bg-neutral-950 border border-white/10 shrink-0 flex items-center justify-center">
+                    {editingMovie.posterUrl ? (
+                      <img
+                        src={editingMovie.posterUrl}
+                        alt={editingMovie.title || 'Poster preview'}
+                        className="w-full h-full object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="text-center p-1 text-[9px] text-neutral-500">No Poster</div>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-xs font-extrabold text-white truncate">
+                        {editingMovie.title || 'Untitled Movie'}
+                      </span>
+                      {editingMovie.dataSource?.provider && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                          {editingMovie.dataSource.provider.toUpperCase()} · {editingMovie.dataSource.sourceId}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-neutral-400">
+                      {[
+                        editingMovie.releaseDate || editingMovie.releaseYear || 'Year N/A',
+                        editingMovie.language || 'Language N/A',
+                        editingMovie.countryOfOrigin
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                    <div className="flex items-center gap-2 pt-1 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => posterSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                        className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-white"
+                      >
+                        Replace Poster
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowOptionalDetails(true);
+                          setTimeout(() => optionalDetailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-white"
+                      >
+                        Edit Details
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          watchLinkInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          watchLinkInputRef.current?.focus();
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-200 border border-emerald-500/30 text-[11px] font-semibold"
+                      >
+                        Add Watch Link
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* 1. Movie Title */}
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold text-white uppercase tracking-wider">
@@ -1056,9 +1204,9 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
               </div>
 
               {/* 6. Movie Poster Image Upload */}
-              <div className="flex flex-col gap-1.5">
+              <div ref={posterSectionRef} className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold text-white uppercase tracking-wider">
-                  6. Movie Poster Image Upload
+                  6. Movie Poster Image Upload / Replacement
                 </label>
                 <ImageUploadField
                   label="Movie Poster (JPG, PNG, WebP)"
@@ -1075,7 +1223,7 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
               <div className="flex flex-col gap-3 p-4 rounded-2xl bg-[#0d0910] border border-white/10">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-bold text-white uppercase tracking-wider">
-                    7. Video / Streaming Link
+                    7. Watch Link (Manual Authorized URL)
                   </label>
                   {teraboxLink && (
                     <button
@@ -1094,6 +1242,7 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
 
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
+                    ref={watchLinkInputRef}
                     type="url"
                     value={teraboxLink}
                     onChange={(e) => {
@@ -1179,7 +1328,7 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
               </div>
 
               {/* 8. Additional Movie Details (Collapsible) */}
-              <div className="border border-white/10 rounded-2xl bg-[#19151B] overflow-hidden">
+              <div ref={optionalDetailsRef} className="border border-white/10 rounded-2xl bg-[#19151B] overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setShowOptionalDetails(prev => !prev)}
@@ -1344,6 +1493,15 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
           </div>
         </div>
       )}
+      {/* Metadata Fetcher Modal */}
+      <MetadataFetcherModal
+        isOpen={isMetadataFetcherOpen}
+        onClose={() => setIsMetadataFetcherOpen(false)}
+        onSelectResult={handleSelectMetadataResult}
+        defaultTypeFilter="movie"
+        existingMovies={movies}
+        onOpenExisting={(existing) => void handleStartEdit(existing)}
+      />
     </div>
   );
 };

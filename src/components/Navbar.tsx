@@ -2,13 +2,29 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Search, Bookmark, User as UserIcon, Film, LogIn, Menu, X,
   LogOut, Clock, ShieldCheck, Star, ArrowRight, Home, Tv,
-  Crown, Sun, Moon
+  Crown, Sun, Moon, Bell, BellOff, Clapperboard, LayoutGrid, Globe, ChevronDown, Check
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { MovieItem } from '../types/movie';
-import { getLiveSuggestions } from '../services/searchService';
+import { getLiveSuggestions, isPublishedContent } from '../services/searchService';
 import { getDescriptivePosterAlt, getOptimizedImageUrl } from '../utils/seoImage';
+import { useCountryPreference } from '../utils/countryPreference';
+import { CountrySelectorModal } from './CountrySelectorModal';
+import { AnnouncementBar } from './AnnouncementBar';
+import { CountryFlag } from './CountryFlag';
+import {
+  enablePushNotifications,
+  getNotificationsFeed,
+  getPushSubscriptionState,
+  markAllNotificationsRead,
+  NOTIFICATION_EVENTS,
+  NotificationCategory,
+  NotificationItem,
+  PushSubscriptionState,
+  unsubscribeFromNotifications,
+  updateNotificationTopics
+} from '../services/pushNotificationService';
 
 interface NavbarProps {
   currentTab: string;
@@ -17,14 +33,16 @@ interface NavbarProps {
   movies?: MovieItem[];
   onSelectMovie?: (movie: MovieItem) => void;
   onSearchSubmit?: (query: string) => void;
+  onNavigateToCountry?: (slug: string) => void;
 }
 
 const NAV_ITEMS = [
   { id: 'home', href: '/', label: 'Home', icon: Home },
   { id: 'movies', href: '/movies', label: 'Movies', icon: Film },
-  { id: 'tv', href: '/tv-series', label: 'TV Shows', icon: Tv },
-  { id: 'watchlist', href: '/watchlist', label: 'My List', icon: Bookmark },
-  { id: 'subscription', href: '/subscription', label: 'Subscription', icon: Crown }
+  { id: 'tv', href: '/tv-series', label: 'TV Series', icon: Tv },
+  { id: 'web-series', href: '/tv-series?view=web-series', label: 'Web Series', icon: Clapperboard },
+  { id: 'categories', href: '/categories', label: 'Browse', icon: LayoutGrid },
+  { id: 'watchlist', href: '/watchlist', label: 'Watchlist', icon: Bookmark }
 ] as const;
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -33,17 +51,28 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSearchClick,
   movies = [],
   onSelectMovie,
-  onSearchSubmit
+  onSearchSubmit,
+  onNavigateToCountry
 }) => {
   const { user, watchlist, openAuthModal, signOut, isAdmin } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const isLight = theme === 'light';
 
+  const { selectedCountry } = useCountryPreference();
+  const [countryModalOpen, setCountryModalOpen] = useState(false);
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [brokenSuggestionIds, setBrokenSuggestionIds] = useState<Record<string, boolean>>({});
+  const [pushState, setPushState] = useState<PushSubscriptionState | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushFeedback, setPushFeedback] = useState<string | null>(null);
+  const [notificationsFeed, setNotificationsFeed] = useState<NotificationItem[]>(() =>
+    getNotificationsFeed()
+  );
 
   // Live search bar & autocomplete state
   const [searchInput, setSearchInput] = useState('');
@@ -52,6 +81,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const notificationsRef = useRef<HTMLDivElement>(null);
   const desktopSearchRef = useRef<HTMLDivElement>(null);
   const desktopInputRef = useRef<HTMLInputElement>(null);
   const mobileSearchRef = useRef<HTMLDivElement>(null);
@@ -64,6 +94,26 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, []);
 
   useEffect(() => {
+    void getPushSubscriptionState().then(setPushState);
+    const onStateChanged = (e: Event) => {
+      const detail = (e as CustomEvent<PushSubscriptionState>).detail;
+      if (detail) setPushState(detail);
+      else void getPushSubscriptionState().then(setPushState);
+    };
+    const onFeedUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<NotificationItem[]>).detail;
+      if (Array.isArray(detail)) setNotificationsFeed(detail);
+      else setNotificationsFeed(getNotificationsFeed());
+    };
+    window.addEventListener(NOTIFICATION_EVENTS.STATE_CHANGED, onStateChanged);
+    window.addEventListener(NOTIFICATION_EVENTS.FEED_UPDATED, onFeedUpdated);
+    return () => {
+      window.removeEventListener(NOTIFICATION_EVENTS.STATE_CHANGED, onStateChanged);
+      window.removeEventListener(NOTIFICATION_EVENTS.FEED_UPDATED, onFeedUpdated);
+    };
+  }, []);
+
+  useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedQuery(searchInput.trim());
     }, 160);
@@ -73,6 +123,54 @@ export const Navbar: React.FC<NavbarProps> = ({
   const suggestions = useMemo(() => {
     return getLiveSuggestions(movies, debouncedQuery, 6);
   }, [movies, debouncedQuery]);
+
+  const recentPublished = useMemo(() => {
+    return movies
+      .filter(isPublishedContent)
+      .slice()
+      .sort((a, b) => {
+        const tA = Date.parse(a.updatedAt || a.createdAt || '') || 0;
+        const tB = Date.parse(b.updatedAt || b.createdAt || '') || 0;
+        if (tB !== tA) return tB - tA;
+        return (b.releaseYear || 0) - (a.releaseYear || 0);
+      })
+      .slice(0, 4);
+  }, [movies]);
+
+  const unreadNotificationCount = useMemo(() => {
+    const unreadFeed = notificationsFeed.filter(n => !n.read).length;
+    if (unreadFeed > 0) return unreadFeed;
+    return notificationsFeed.length === 0 ? Math.min(3, recentPublished.length) : 0;
+  }, [notificationsFeed, recentPublished.length]);
+
+  const handleTogglePushSubscription = async () => {
+    setPushBusy(true);
+    setPushFeedback(null);
+    try {
+      if (pushState?.subscribed) {
+        const next = await unsubscribeFromNotifications();
+        setPushState(next);
+        setPushFeedback('Unsubscribed from release alerts.');
+      } else {
+        const next = await enablePushNotifications(pushState?.topics);
+        setPushState(next);
+        setPushFeedback(next.statusMessage || (next.subscribed ? 'Notifications enabled!' : 'Permission not granted.'));
+      }
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleToggleTopic = async (topic: NotificationCategory) => {
+    const currentTopics = pushState?.topics || ['movies', 'tv', 'web-series', 'episodes'];
+    const exists = currentTopics.includes(topic);
+    const nextTopics = exists
+      ? currentTopics.filter(t => t !== topic)
+      : [...currentTopics, topic];
+    if (nextTopics.length === 0) return;
+    const updated = await updateNotificationTopics(nextTopics);
+    setPushState(updated);
+  };
 
   useEffect(() => {
     if (debouncedQuery.length > 0 && suggestions.length > 0) {
@@ -88,6 +186,9 @@ export const Navbar: React.FC<NavbarProps> = ({
       const target = event.target as Node;
       if (dropdownRef.current && !dropdownRef.current.contains(target)) {
         setProfileDropdownOpen(false);
+      }
+      if (notificationsRef.current && !notificationsRef.current.contains(target)) {
+        setNotificationsOpen(false);
       }
       const inDesktopSearch = desktopSearchRef.current?.contains(target);
       const inMobileSearch = mobileSearchRef.current?.contains(target);
@@ -112,6 +213,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const handleSelectSuggestion = (item: MovieItem) => {
     setSuggestionsOpen(false);
     setMobileSearchOpen(false);
+    setNotificationsOpen(false);
     if (onSelectMovie) {
       onSelectMovie(item);
     }
@@ -160,7 +262,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         } ${
           isLight
             ? 'bg-white/95 border-black/10 shadow-2xl shadow-black/15'
-            : 'bg-[#141017]/95 border-white/15 shadow-2xl shadow-black/80'
+            : 'bg-[#101016]/95 border-white/15 shadow-2xl shadow-black/80'
         } backdrop-blur-2xl border rounded-2xl overflow-hidden z-50`}
       >
         <div
@@ -247,7 +349,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           className={`w-full py-3 px-4 text-xs font-semibold flex items-center justify-between transition-colors border-t min-h-[44px] ${
             isLight
               ? 'bg-slate-50 hover:bg-[#E50935] text-slate-900 hover:text-white border-black/10'
-              : 'bg-[#19151B] hover:bg-[#E50935] text-white border-white/10'
+              : 'bg-[#141017] hover:bg-[#E50935] text-white border-white/10'
           }`}
         >
           <span className="truncate">View all results for &quot;{debouncedQuery}&quot;</span>
@@ -258,358 +360,562 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header
-      className={`sticky top-0 z-40 transition-all duration-300 border-b ${
-        isLight
-          ? isScrolled
-            ? 'bg-white/85 backdrop-blur-2xl border-black/10 shadow-[0_8px_30px_rgba(15,15,25,0.08)]'
-            : 'bg-white/70 backdrop-blur-xl border-black/10'
-          : isScrolled
-            ? 'bg-[#09090D]/75 backdrop-blur-2xl border-white/10 shadow-[0_12px_36px_-14px_rgba(0,0,0,0.85)]'
-            : 'bg-[#09090D]/45 backdrop-blur-xl border-white/10'
-      } px-3.5 sm:px-6 py-2.5`}
-    >
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4 lg:gap-6">
-        {/* Left: Brand Wordmark & Logo */}
-        <a
-          href="/"
-          onClick={(e) => {
-            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-              e.preventDefault();
-              setCurrentTab('home');
-              setMobileMenuOpen(false);
-              setMobileSearchOpen(false);
-            }
-          }}
-          className={`flex items-center gap-2.5 whitespace-nowrap shrink-0 group focus:outline-none min-h-[42px] ${
-            isLight ? 'text-slate-900' : 'text-white'
-          }`}
-        >
-          <img
-            src="/icon-192.png"
-            alt="Cinverse Movies logo"
-            width={34}
-            height={34}
-            decoding="async"
-            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover border border-white/15 group-hover:scale-105 transition-transform"
+    <header className="fixed top-0 inset-x-0 z-40 px-2.5 sm:px-5 pt-2 sm:pt-2.5 pointer-events-none">
+      <div
+        className={`pointer-events-auto max-w-[1380px] mx-auto rounded-2xl transition-all duration-300 relative ${
+          isLight
+            ? isScrolled
+              ? 'bg-white/86 backdrop-blur-2xl backdrop-saturate-150 border border-black/10 shadow-[0_12px_34px_rgba(15,15,25,0.14)]'
+              : 'bg-white/76 backdrop-blur-xl backdrop-saturate-150 border border-black/10 shadow-[0_8px_24px_rgba(15,15,25,0.08)]'
+            : isScrolled
+              ? 'cv-liquid-navbar-scrolled'
+              : 'cv-liquid-navbar'
+        } px-3 sm:px-5 py-1.5 sm:py-2`}
+      >
+        {/* Subtle Liquid Glass Top Specular Line */}
+        {!isLight && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent"
           />
-          <span
-            className={`font-cinema text-2xl sm:text-[26px] tracking-[0.08em] ${
-              isLight ? 'text-slate-900' : 'text-white'
-            }`}
+        )}
+        <div className="flex items-center justify-between gap-2 sm:gap-3.5 relative z-10">
+          {/* Left: Official CINEVERSE MOVIES Logo + Bold CINEVERSE Wordmark */}
+          <a
+            href="/"
+            aria-label="CINEVERSE MOVIES Home"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                e.preventDefault();
+                setCurrentTab('home');
+                setMobileMenuOpen(false);
+                setMobileSearchOpen(false);
+              }
+            }}
+            className="flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 group focus:outline-none"
           >
-            CINEVERSE
-          </span>
-        </a>
+            <img
+              src="/assets/aistudio/icon-192_0c55eb1d.png"
+              alt="CINEVERSE MOVIES"
+              width={52}
+              height={52}
+              className="h-10 w-10 sm:h-12 sm:w-12 lg:h-[52px] lg:w-[52px] lg:-my-1.5 object-contain shrink-0 block transition-transform duration-200 group-hover:scale-105"
+            />
+            <span className="text-[17px] sm:text-xl font-extrabold tracking-tight leading-none flex items-center select-none">
+              <span className={isLight ? 'text-slate-950' : 'text-white'}>CINE</span>
+              <span className="text-[#E50935]">VERSE</span>
+            </span>
+          </a>
 
-        {/* Center: Clean Transparent Desktop Navigation Links (No Solid Red Buttons) */}
-        <nav
-          aria-label="Main navigation"
-          className="hidden lg:flex items-center justify-center gap-5 xl:gap-7 text-[13px] font-medium"
-        >
-          {NAV_ITEMS.map(nav => {
-            const Icon = nav.icon;
-            const active = currentTab === nav.id;
-            return (
-              <a
-                key={nav.id}
-                href={nav.href}
-                onClick={(e) => {
-                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-                    e.preventDefault();
-                    setCurrentTab(nav.id);
-                  }
-                }}
-                className={`relative py-2 px-1 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
-                  active
-                    ? isLight
-                      ? 'text-slate-950 font-semibold'
-                      : 'text-white font-semibold'
-                    : isLight
-                      ? 'text-slate-600 hover:text-slate-950'
-                      : 'text-white/75 hover:text-white'
-                }`}
-              >
-                <Icon
-                  className={`w-3.5 h-3.5 transition-colors ${
-                    active ? 'text-[#E50935]' : 'opacity-80'
-                  }`}
-                />
-                <span>{nav.label}</span>
-                {nav.id === 'watchlist' && watchlist.length > 0 && (
-                  <span
-                    className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
-                      isLight
-                        ? 'bg-black/5 text-slate-700'
-                        : 'bg-white/10 text-white/90'
-                    }`}
-                  >
-                    {watchlist.length}
-                  </span>
-                )}
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-[#E50935]"
-                  />
-                )}
-              </a>
-            );
-          })}
-        </nav>
-
-        {/* Right: Search Bar, Theme Toggle, Profile / Account & Mobile Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          {/* Desktop / Tablet Live Search Input */}
-          <div className="relative hidden md:block" ref={desktopSearchRef}>
-            <div
-              className={`flex items-center rounded-xl border transition-all duration-200 w-48 lg:w-56 xl:w-64 ${
-                isLight
-                  ? 'bg-black/[0.04] border-black/10 focus-within:border-[#E50935]/70 focus-within:bg-white'
-                  : 'bg-white/[0.06] border-white/15 focus-within:border-white/35 focus-within:bg-black/45'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => desktopInputRef.current?.focus()}
-                aria-label="Focus search input"
-                className={`p-2 transition-colors shrink-0 min-h-[38px] min-w-[38px] flex items-center justify-center ${
-                  isLight ? 'text-slate-500 hover:text-slate-900' : 'text-white/70 hover:text-white'
-                }`}
-              >
-                <Search className="w-4 h-4" />
-              </button>
-
-              <input
-                ref={desktopInputRef}
-                type="text"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                onFocus={() => {
-                  if (suggestions.length > 0) setSuggestionsOpen(true);
-                }}
-                onKeyDown={handleKeyDown}
-                placeholder="Search movies..."
-                className={`w-full bg-transparent text-xs focus:outline-none pr-7 ${
-                  isLight
-                    ? 'text-slate-900 placeholder-slate-500'
-                    : 'text-white placeholder-white/55'
-                }`}
-              />
-
-              {searchInput && (
-                <button
-                  type="button"
-                  onClick={() => handleClearSearch(false)}
-                  aria-label="Clear Search"
-                  className={`absolute right-1.5 p-1 rounded-full ${
-                    isLight
-                      ? 'text-slate-500 hover:text-slate-900 hover:bg-black/5'
-                      : 'text-white/70 hover:text-white hover:bg-white/10'
+          {/* Center: Floating Glass Navigation Pills */}
+          <nav
+            aria-label="Main navigation"
+            className="hidden lg:flex items-center justify-center gap-1.5 text-[13px] font-semibold"
+          >
+            {NAV_ITEMS.map(nav => {
+              const Icon = nav.icon;
+              const active = currentTab === nav.id;
+              return (
+                <a
+                  key={nav.id}
+                  href={nav.href}
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                      e.preventDefault();
+                      setCurrentTab(nav.id);
+                    }
+                  }}
+                  className={`px-3.5 py-1.5 rounded-full flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'cv-liquid-active text-white'
+                      : isLight
+                        ? 'text-slate-700 hover:text-slate-950 hover:bg-black/5 border border-black/10'
+                        : 'text-white/88 hover:text-white bg-white/[0.04] hover:bg-white/[0.11] border border-white/[0.14] hover:border-[#3B82F6]/55 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
                   }`}
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <Icon
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      active ? 'text-white' : isLight ? 'text-slate-500' : 'text-white/80'
+                    }`}
+                  />
+                  <span>{nav.label}</span>
+                  {nav.id === 'watchlist' && watchlist.length > 0 && (
+                    <span
+                      className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full tabular-nums ${
+                        active
+                          ? 'bg-white/20 text-white'
+                          : isLight
+                            ? 'bg-black/10 text-slate-800'
+                            : 'bg-white/15 text-white'
+                      }`}
+                    >
+                      {watchlist.length}
+                    </span>
+                  )}
+                </a>
+              );
+            })}
+          </nav>
+
+          {/* Right: Search Bar, Notification Bell & Purple Profile Avatar */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* Desktop / Tablet Live Search Pill */}
+            <div className="relative hidden md:block" ref={desktopSearchRef}>
+              <div
+                className={`flex items-center rounded-full border transition-all duration-200 w-44 lg:w-52 xl:w-60 pl-3.5 pr-1.5 backdrop-blur-xl ${
+                  isLight
+                    ? 'bg-white/75 border-black/15 focus-within:border-[#E50935]/70'
+                    : 'bg-white/[0.06] hover:bg-white/[0.1] border-[#3B82F6]/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] focus-within:border-[#8B5CF6]/70 focus-within:bg-[#0B0B14]/90'
+                }`}
+              >
+                <input
+                  ref={desktopInputRef}
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  onFocus={() => {
+                    if (suggestions.length > 0) setSuggestionsOpen(true);
+                  }}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Search movies, TV shows..."
+                  className={`w-full bg-transparent text-xs py-1.5 focus:outline-none ${
+                    isLight
+                      ? 'text-slate-900 placeholder-slate-500'
+                      : 'text-white placeholder-white/55'
+                  }`}
+                />
+
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={() => handleClearSearch(false)}
+                    aria-label="Clear Search"
+                    className={`p-1 rounded-full shrink-0 ${
+                      isLight
+                        ? 'text-slate-500 hover:text-slate-900 hover:bg-black/5'
+                        : 'text-white/60 hover:text-white hover:bg-white/10'
+                    }`}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleSubmitSearch}
+                  aria-label="Search catalog"
+                  className={`p-1.5 rounded-full transition-colors shrink-0 min-h-[30px] min-w-[30px] flex items-center justify-center ${
+                    isLight ? 'text-slate-600 hover:text-slate-950' : 'text-white/80 hover:text-white'
+                  }`}
+                >
+                  <Search className="w-3.5 h-3.5" />
                 </button>
-              )}
+              </div>
+
+              {renderSuggestionsDropdown(false)}
             </div>
 
-            {renderSuggestionsDropdown(false)}
-          </div>
-
-          {/* Mobile Search Icon Button (< md) */}
+          {/* Mobile Search Control (< md) — compact button on phones so brand lockup stays full-size */}
           <button
             type="button"
             onClick={() => {
               const next = !mobileSearchOpen;
               setMobileSearchOpen(next);
               setMobileMenuOpen(false);
+              setNotificationsOpen(false);
               if (next) {
                 setTimeout(() => mobileInputRef.current?.focus(), 60);
               }
             }}
             aria-label={mobileSearchOpen ? 'Close search bar' : 'Open search bar'}
             aria-expanded={mobileSearchOpen}
-            className={`md:hidden rounded-xl transition-colors min-h-[42px] min-w-[42px] flex items-center justify-center ${
+            className={`md:hidden rounded-full transition-all w-9 h-9 sm:w-36 sm:px-3 sm:gap-1.5 flex items-center justify-center sm:justify-between shrink-0 ${
               mobileSearchOpen
                 ? isLight
-                  ? 'bg-black/10 text-slate-950'
-                  : 'bg-white/15 text-white'
+                  ? 'bg-black/10 text-slate-950 border border-black/15'
+                  : 'bg-[#E50935]/20 text-white border border-[#E50935]/60'
                 : isLight
-                  ? 'text-slate-700 hover:bg-black/5 hover:text-slate-950'
-                  : 'text-white/85 hover:bg-white/10 hover:text-white'
+                  ? 'bg-white/70 text-slate-600 hover:bg-white/95 border border-black/10'
+                  : 'cv-liquid-control text-white'
             }`}
           >
-            {mobileSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+            <span className="hidden sm:inline text-xs text-white/75 truncate">
+              {searchInput.trim() ? searchInput : 'Search...'}
+            </span>
+            {mobileSearchOpen ? (
+              <X className="w-4 h-4 shrink-0 text-white" />
+            ) : (
+              <Search className="w-4 h-4 shrink-0 text-white/90" />
+            )}
           </button>
 
-          {/* Dark / Light Theme Toggle */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
-            title={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
-            className={`rounded-xl transition-colors min-h-[42px] min-w-[42px] flex items-center justify-center ${
-              isLight
-                ? 'text-slate-700 hover:bg-black/5 hover:text-slate-950'
-                : 'text-white/85 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-          </button>
-
-          {/* User Profile / Account Icon */}
-          {user ? (
-            <div className="relative" ref={dropdownRef}>
-              <button
-                type="button"
-                onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-                aria-label="User Profile Menu"
-                className={`flex items-center gap-2 px-2 py-1.5 rounded-xl transition-colors focus:outline-none min-h-[42px] min-w-[42px] justify-center ${
-                  isLight
-                    ? 'hover:bg-black/5 text-slate-900'
-                    : 'hover:bg-white/10 text-white'
-                }`}
-              >
-                {user.avatar ? (
-                  <img
-                    src={user.avatar}
-                    alt={`${user.name} profile avatar`}
-                    width={28}
-                    height={28}
-                    decoding="async"
-                    className="w-7 h-7 rounded-full object-cover border border-white/20"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <div
-                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border ${
-                      isLight
-                        ? 'bg-slate-200 text-slate-900 border-black/15'
-                        : 'bg-white/15 text-white border-white/20'
-                    }`}
-                  >
-                    {user.name?.[0] || user.email?.[0] || 'U'}
-                  </div>
-                )}
-                <span className="text-xs font-semibold hidden xl:inline max-w-[100px] truncate">
-                  {user.name.split(' ')[0]}
-                </span>
-              </button>
-
-              {profileDropdownOpen && (
-                <div
-                  className={`absolute right-0 mt-2 w-64 backdrop-blur-2xl border rounded-2xl p-2 shadow-2xl flex flex-col gap-1 z-50 ${
-                    isLight
-                      ? 'bg-white/95 border-black/10 text-slate-900'
-                      : 'bg-[#141017]/95 border-white/15 text-white'
-                  }`}
-                >
-                  <div
-                    className={`px-3 py-2.5 border-b flex flex-col gap-0.5 ${
-                      isLight ? 'border-black/10' : 'border-white/10'
-                    }`}
-                  >
-                    <span className="text-sm font-bold truncate">{user.name}</span>
-                    <span className={`text-xs truncate ${isLight ? 'text-slate-500' : 'text-[#B8B4BC]'}`}>
-                      {user.email}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => { setCurrentTab('profile'); setProfileDropdownOpen(false); }}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors text-left min-h-[44px] ${
-                      isLight
-                        ? 'text-slate-700 hover:text-slate-950 hover:bg-black/5'
-                        : 'text-[#B8B4BC] hover:text-white hover:bg-white/5'
-                    }`}
-                  >
-                    <UserIcon className="w-4 h-4 text-[#E50935]" />
-                    <span>My Profile</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => { setCurrentTab('watchlist'); setProfileDropdownOpen(false); }}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors text-left min-h-[44px] ${
-                      isLight
-                        ? 'text-slate-700 hover:text-slate-950 hover:bg-black/5'
-                        : 'text-[#B8B4BC] hover:text-white hover:bg-white/5'
-                    }`}
-                  >
-                    <Bookmark className="w-4 h-4 text-[#E50935]" />
-                    <span>My List ({watchlist.length})</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => { setCurrentTab('subscription'); setProfileDropdownOpen(false); }}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors text-left min-h-[44px] ${
-                      isLight
-                        ? 'text-slate-700 hover:text-slate-950 hover:bg-black/5'
-                        : 'text-[#B8B4BC] hover:text-white hover:bg-white/5'
-                    }`}
-                  >
-                    <Crown className="w-4 h-4 text-[#E50935]" />
-                    <span>Subscription Plans</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => { setCurrentTab('home'); setProfileDropdownOpen(false); }}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors text-left min-h-[44px] ${
-                      isLight
-                        ? 'text-slate-700 hover:text-slate-950 hover:bg-black/5'
-                        : 'text-[#B8B4BC] hover:text-white hover:bg-white/5'
-                    }`}
-                  >
-                    <Clock className="w-4 h-4 text-[#F04478]" />
-                    <span>Continue Watching</span>
-                  </button>
-
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => { setCurrentTab('admin'); setProfileDropdownOpen(false); }}
-                      className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold border transition-colors text-left min-h-[44px] ${
-                        isLight
-                          ? 'text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200'
-                          : 'text-amber-300 bg-[#19151B] hover:bg-[#E50935]/20 border-[#E50935]/35'
-                      }`}
-                    >
-                      <ShieldCheck className="w-4 h-4 text-amber-500" />
-                      <span>Admin CMS Dashboard</span>
-                    </button>
-                  )}
-
-                  <div className={`h-px my-1 ${isLight ? 'bg-black/10' : 'bg-white/10'}`} />
-
-                  <button
-                    type="button"
-                    onClick={() => { signOut(); setProfileDropdownOpen(false); }}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-[#E50935] hover:bg-[#E50935]/10 transition-colors text-left min-h-[44px]"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    <span>Sign Out</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
+          {/* Notification Bell Popover (Push Alerts Opt-In/Unsubscribe + Live Notifications) */}
+          <div className="relative" ref={notificationsRef}>
             <button
               type="button"
-              onClick={openAuthModal}
-              aria-label="Sign In or Account"
-              className={`px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap flex items-center gap-1.5 min-h-[42px] border ${
-                isLight
-                  ? 'text-slate-800 hover:text-slate-950 border-black/10 hover:bg-black/5'
-                  : 'text-white/90 hover:text-white border-white/15 hover:bg-white/10'
+              onClick={() => {
+                const opening = !notificationsOpen;
+                setNotificationsOpen(opening);
+                setProfileDropdownOpen(false);
+                if (opening) {
+                  setNotificationsFeed(markAllNotificationsRead());
+                }
+              }}
+              aria-label="Notifications and release alerts"
+              className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-all ${
+                notificationsOpen
+                  ? 'cv-liquid-active text-white'
+                  : isLight
+                    ? 'bg-white/60 text-slate-700 hover:bg-white/90 border border-black/10'
+                    : 'cv-liquid-control text-white'
               }`}
             >
-              <UserIcon className="w-4 h-4" />
-              <span className="hidden sm:inline">Sign In</span>
+              <Bell className="w-4 h-4 fill-white/90" />
+              {unreadNotificationCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#E50935] border border-[#090910] text-[10px] font-extrabold text-white flex items-center justify-center tabular-nums shadow-[0_2px_8px_rgba(229,9,53,0.8)]">
+                  {unreadNotificationCount}
+                </span>
+              )}
             </button>
-          )}
+
+            {notificationsOpen && (
+              <div
+                className={`fixed inset-x-3 top-[66px] sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2.5 w-auto sm:w-96 backdrop-blur-2xl border rounded-2xl p-3.5 shadow-2xl z-50 flex flex-col gap-3 max-h-[75vh] overflow-y-auto ${
+                  isLight
+                    ? 'bg-white/95 border-black/10 text-slate-900'
+                    : 'bg-[#0C0D18]/96 border-[#8B5CF6]/35 text-white'
+                }`}
+              >
+                {/* Web Push Subscription Control Panel */}
+                <div className="rounded-xl p-3 bg-gradient-to-r from-[#E50935]/12 via-[#3B82F6]/10 to-[#8B5CF6]/14 border border-white/12 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {pushState?.subscribed ? (
+                        <Bell className="w-4 h-4 text-emerald-400 shrink-0" />
+                      ) : (
+                        <BellOff className="w-4 h-4 text-[#F04478] shrink-0" />
+                      )}
+                      <span className="text-xs font-bold truncate">
+                        {pushState?.subscribed ? 'Release Alerts Active' : 'Release Push Alerts'}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleTogglePushSubscription}
+                      disabled={pushBusy}
+                      className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all shrink-0 ${
+                        pushState?.subscribed
+                          ? 'bg-white/10 hover:bg-red-500/25 border border-white/20 text-white'
+                          : 'bg-[#E50935] hover:bg-[#C8102E] text-white shadow-[0_4px_12px_rgba(229,9,53,0.5)]'
+                      }`}
+                    >
+                      {pushBusy
+                        ? 'Updating...'
+                        : pushState?.subscribed
+                          ? 'Unsubscribe'
+                          : 'Enable Alerts'}
+                    </button>
+                  </div>
+
+                  {/* Topic Preferences */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { id: 'movies', label: 'Movies' },
+                        { id: 'tv', label: 'TV Series' },
+                        { id: 'web-series', label: 'Web Series' },
+                        { id: 'episodes', label: 'Episodes' }
+                      ] as const
+                    ).map(cat => {
+                      const checked = (pushState?.topics || ['movies', 'tv', 'web-series', 'episodes']).includes(cat.id);
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => handleToggleTopic(cat.id)}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors flex items-center gap-1 ${
+                            checked
+                              ? 'bg-[#3B82F6]/20 border-[#3B82F6]/50 text-white'
+                              : 'bg-white/5 border-white/10 text-white/55'
+                          }`}
+                        >
+                          {checked && <Check className="w-2.5 h-2.5 text-[#60A5FA]" />}
+                          <span>{cat.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {pushFeedback && (
+                    <p className="text-[11px] text-[#93C5FD] leading-snug">{pushFeedback}</p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#F04478]">
+                    {notificationsFeed.length > 0 ? 'Recent Alerts & Releases' : 'Latest on CINEVERSE'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotificationsOpen(false);
+                      setCurrentTab('trending');
+                    }}
+                    className="text-[11px] font-semibold text-[#B8B4BC] hover:text-white"
+                  >
+                    View Trending →
+                  </button>
+                </div>
+
+                {notificationsFeed.length > 0 && (
+                  <div className="flex flex-col divide-y divide-white/10 max-h-48 overflow-y-auto">
+                    {notificationsFeed.slice(0, 5).map(notif => (
+                      <button
+                        key={notif.id}
+                        type="button"
+                        onClick={() => {
+                          setNotificationsOpen(false);
+                          window.dispatchEvent(
+                            new CustomEvent(NOTIFICATION_EVENTS.NAVIGATE, {
+                              detail: { url: notif.url || '/' }
+                            })
+                          );
+                        }}
+                        className="flex items-center gap-3 py-2 px-1.5 rounded-lg hover:bg-white/5 text-left transition-colors"
+                      >
+                        {notif.posterUrl ? (
+                          <img
+                            src={getOptimizedImageUrl(notif.posterUrl, 100)}
+                            alt={notif.title}
+                            className="w-9 h-12 rounded object-cover shrink-0 bg-neutral-900"
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <div className="w-9 h-12 rounded bg-neutral-900 flex items-center justify-center shrink-0">
+                            <Bell className="w-4 h-4 text-[#E50935]" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold truncate">{notif.title}</div>
+                          <div className="text-[11px] text-[#B8B4BC] line-clamp-1">{notif.message}</div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Streaming Platform Tip */}
+                <div className="rounded-xl overflow-hidden">
+                  <AnnouncementBar />
+                </div>
+
+                <div className="flex flex-col divide-y divide-white/10">
+                  {recentPublished.map(item => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleSelectSuggestion(item)}
+                      className="flex items-center gap-3 py-2 px-1.5 rounded-lg hover:bg-white/5 text-left transition-colors"
+                    >
+                      {item.posterUrl ? (
+                        <img
+                          src={getOptimizedImageUrl(item.posterUrl, 100)}
+                          alt={item.title}
+                          className="w-9 h-12 rounded object-cover shrink-0 bg-neutral-900"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <div className="w-9 h-12 rounded bg-neutral-900 flex items-center justify-center shrink-0">
+                          <Film className="w-4 h-4 text-[#E50935]" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-bold truncate">{item.title}</div>
+                        <div className="text-[11px] text-[#B8B4BC] truncate">
+                          {item.releaseYear} · {(item.genres || []).slice(0, 2).join(', ')}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* User Profile / Purple Avatar Circle + Chevron */}
+          <div className="relative" ref={dropdownRef}>
+            <button
+              type="button"
+              onClick={() => {
+                setProfileDropdownOpen(prev => !prev);
+                setNotificationsOpen(false);
+              }}
+              aria-label={user ? 'User Profile Menu' : 'Account and Preferences Menu'}
+              className="flex items-center gap-1 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+            >
+              {user?.avatar ? (
+                <img
+                  src={user.avatar}
+                  alt={`${user.name} profile avatar`}
+                  width={36}
+                  height={36}
+                  decoding="async"
+                  className="w-9 h-9 rounded-full object-cover border-2 border-[#8B5CF6]/75 hover:border-[#E50935] shadow-[0_4px_14px_rgba(139,92,246,0.45)] transition-colors"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#9333EA] to-[#6D28D9] border border-white/25 flex items-center justify-center text-xs font-bold text-white shadow-[0_4px_16px_rgba(139,92,246,0.48)] transition-all">
+                  {user ? (user.name?.[0] || user.email?.[0] || 'N').toUpperCase() : <UserIcon className="w-4 h-4" />}
+                </div>
+              )}
+              <ChevronDown className={`w-3.5 h-3.5 hidden sm:block ${isLight ? 'text-slate-700' : 'text-white/75'}`} />
+            </button>
+
+            {profileDropdownOpen && (
+              <div
+                className={`absolute right-0 mt-2 w-64 backdrop-blur-2xl border rounded-2xl p-2 shadow-2xl flex flex-col gap-1 z-50 ${
+                  isLight
+                    ? 'bg-white/95 border-black/10 text-slate-900'
+                    : 'bg-[#101016]/95 border-white/15 text-white'
+                }`}
+              >
+                {user ? (
+                  <>
+                    <div
+                      className={`px-3 py-2.5 border-b flex flex-col gap-0.5 ${
+                        isLight ? 'border-black/10' : 'border-white/10'
+                      }`}
+                    >
+                      <span className="text-sm font-bold truncate">{user.name}</span>
+                      <span className={`text-xs truncate ${isLight ? 'text-slate-500' : 'text-[#B8B4BC]'}`}>
+                        {user.email}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => { setCurrentTab('profile'); setProfileDropdownOpen(false); }}
+                      className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors text-left min-h-[42px] ${
+                        isLight ? 'text-slate-700 hover:bg-black/5' : 'text-[#B8B4BC] hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      <UserIcon className="w-4 h-4 text-[#E50935]" />
+                      <span>My Profile</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => { setCurrentTab('watchlist'); setProfileDropdownOpen(false); }}
+                      className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors text-left min-h-[42px] ${
+                        isLight ? 'text-slate-700 hover:bg-black/5' : 'text-[#B8B4BC] hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      <Bookmark className="w-4 h-4 text-[#E50935]" />
+                      <span>My Watchlist ({watchlist.length})</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => { setCurrentTab('home'); setProfileDropdownOpen(false); }}
+                      className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors text-left min-h-[42px] ${
+                        isLight ? 'text-slate-700 hover:bg-black/5' : 'text-[#B8B4BC] hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      <Clock className="w-4 h-4 text-[#F04478]" />
+                      <span>Continue Watching</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => { openAuthModal(); setProfileDropdownOpen(false); }}
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold bg-[#E50935] hover:bg-[#C8102E] text-white transition-colors text-left min-h-[42px]"
+                  >
+                    <LogIn className="w-4 h-4" />
+                    <span>Sign In / Create Account</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => { setCurrentTab('subscription'); setProfileDropdownOpen(false); }}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors text-left min-h-[42px] ${
+                    isLight ? 'text-slate-700 hover:bg-black/5' : 'text-[#B8B4BC] hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <Crown className="w-4 h-4 text-[#E50935]" />
+                  <span>Subscription Plans</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => { setCountryModalOpen(true); setProfileDropdownOpen(false); }}
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-colors text-left min-h-[42px] ${
+                    isLight ? 'text-slate-700 hover:bg-black/5' : 'text-[#B8B4BC] hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <Globe className="w-4 h-4 text-[#E50935]" />
+                    <span>Region / Country</span>
+                  </span>
+                  <span className="text-[11px] font-bold flex items-center gap-1.5">
+                    {selectedCountry ? (
+                      <>
+                        <CountryFlag code={selectedCountry.code} name={selectedCountry.name} className="w-4 h-3 rounded-[2px] overflow-hidden" />
+                        <span>{selectedCountry.code}</span>
+                      </>
+                    ) : (
+                      <span>Global</span>
+                    )}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-colors text-left min-h-[42px] ${
+                    isLight ? 'text-slate-700 hover:bg-black/5' : 'text-[#B8B4BC] hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    {isLight ? <Moon className="w-4 h-4 text-[#E50935]" /> : <Sun className="w-4 h-4 text-[#E50935]" />}
+                    <span>Appearance</span>
+                  </span>
+                  <span className="text-[11px] opacity-75">{isLight ? 'Light' : 'Dark'}</span>
+                </button>
+
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => { setCurrentTab('admin'); setProfileDropdownOpen(false); }}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold border transition-colors text-left min-h-[42px] ${
+                      isLight
+                        ? 'text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200'
+                        : 'text-amber-300 bg-[#19151B] hover:bg-[#E50935]/20 border-[#E50935]/35'
+                    }`}
+                  >
+                    <ShieldCheck className="w-4 h-4 text-amber-500" />
+                    <span>Admin CMS Dashboard</span>
+                  </button>
+                )}
+
+                {user && (
+                  <>
+                    <div className={`h-px my-1 ${isLight ? 'bg-black/10' : 'bg-white/10'}`} />
+                    <button
+                      type="button"
+                      onClick={() => { signOut(); setProfileDropdownOpen(false); }}
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-[#E50935] hover:bg-[#E50935]/10 transition-colors text-left min-h-[42px]"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Sign Out</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Mobile / Tablet Menu Toggle (< lg) */}
           <button
@@ -617,12 +923,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => {
               setMobileMenuOpen(!mobileMenuOpen);
               setMobileSearchOpen(false);
+              setNotificationsOpen(false);
             }}
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className={`lg:hidden rounded-xl transition-colors min-h-[42px] min-w-[42px] flex items-center justify-center ${
+            className={`lg:hidden rounded-xl transition-all min-h-[40px] min-w-[40px] flex items-center justify-center ${
               isLight
-                ? 'text-slate-800 hover:bg-black/5'
-                : 'text-white hover:bg-white/10'
+                ? 'bg-white/60 text-slate-800 hover:bg-white/90 border border-black/10'
+                : 'cv-liquid-control text-white'
             }`}
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -639,7 +946,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           }`}
         >
           <div
-            className={`relative flex items-center rounded-xl border ${
+            className={`relative flex items-center rounded-full border ${
               isLight
                 ? 'bg-slate-100 border-black/15 focus-within:border-[#E50935]'
                 : 'bg-white/5 border-white/20 focus-within:border-[#E50935]'
@@ -652,8 +959,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Search movies, genres, year..."
-              className={`w-full bg-transparent text-base px-3 py-2.5 focus:outline-none ${
+              placeholder="Search movies, TV shows..."
+              className={`w-full bg-transparent text-base px-3 py-2 focus:outline-none ${
                 isLight ? 'text-slate-900 placeholder-slate-500' : 'text-white placeholder-white/50'
               }`}
             />
@@ -662,7 +969,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 onClick={() => handleClearSearch(true)}
                 aria-label="Clear mobile search"
-                className={`p-2.5 mr-1 min-h-[44px] min-w-[44px] flex items-center justify-center ${
+                className={`p-2 mr-1 min-h-[42px] min-w-[42px] flex items-center justify-center ${
                   isLight ? 'text-slate-500 hover:text-slate-900' : 'text-white/70 hover:text-white'
                 }`}
               >
@@ -673,7 +980,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 onClick={handleSubmitSearch}
                 aria-label="Open full search"
-                className="px-3 py-2 mr-1 text-xs font-semibold text-[#E50935] min-h-[44px] flex items-center shrink-0"
+                className="px-3.5 py-2 mr-1 text-xs font-semibold text-[#E50935] min-h-[42px] flex items-center shrink-0"
               >
                 Filters
               </button>
@@ -691,7 +998,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           className={`lg:hidden absolute top-full left-0 right-0 backdrop-blur-2xl border-b px-4 sm:px-6 py-4 flex flex-col gap-1.5 shadow-2xl max-h-[82vh] overflow-y-auto ${
             isLight
               ? 'bg-white/95 border-black/10 text-slate-900'
-              : 'bg-[#09090D]/95 border-white/10 text-white'
+              : 'bg-[#050509]/95 border-white/10 text-white'
           }`}
         >
           {NAV_ITEMS.map(nav => {
@@ -710,24 +1017,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
                 className={`text-left py-3 px-4 rounded-xl text-sm font-semibold transition-colors min-h-[48px] flex items-center justify-between ${
                   active
-                    ? isLight
-                      ? 'bg-black/5 text-slate-950 border border-black/10'
-                      : 'bg-white/10 text-white border border-white/15'
+                    ? 'bg-gradient-to-r from-[#9E0E2A] to-[#6A0C20] border border-[#E50935]/50 text-white'
                     : isLight
                       ? 'text-slate-600 hover:bg-black/5 hover:text-slate-950'
-                      : 'text-white/75 hover:bg-white/5 hover:text-white'
+                      : 'text-white/80 hover:bg-white/5 hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-3">
-                  <Icon className={`w-4 h-4 ${active ? 'text-[#E50935]' : ''}`} />
+                  <Icon className="w-4 h-4" />
                   <span>{nav.label}</span>
                 </span>
                 {nav.id === 'watchlist' && (
-                  <span
-                    className={`text-xs px-2.5 py-0.5 rounded-full tabular-nums ${
-                      isLight ? 'bg-black/10 text-slate-800' : 'bg-white/15 text-white'
-                    }`}
-                  >
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-white/15 tabular-nums">
                     {watchlist.length}
                   </span>
                 )}
@@ -735,32 +1036,28 @@ export const Navbar: React.FC<NavbarProps> = ({
             );
           })}
 
-          <a
-            href="/search"
-            onClick={(e) => {
-              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-                e.preventDefault();
-                onSearchClick();
-                setMobileMenuOpen(false);
-              }
-            }}
-            className={`text-left py-3 px-4 rounded-xl text-sm font-semibold transition-colors min-h-[48px] flex items-center gap-3 ${
-              currentTab === 'search'
-                ? isLight
-                  ? 'bg-black/5 text-slate-950 border border-black/10'
-                  : 'bg-white/10 text-white border border-white/15'
-                : isLight
-                  ? 'text-slate-600 hover:bg-black/5 hover:text-slate-950'
-                  : 'text-white/75 hover:bg-white/5 hover:text-white'
-            }`}
-          >
-            <Search className={`w-4 h-4 ${currentTab === 'search' ? 'text-[#E50935]' : ''}`} />
-            <span>Search &amp; Filters</span>
-          </a>
-
           <div className={`h-px my-1 ${isLight ? 'bg-black/10' : 'bg-white/10'}`} />
 
-          {/* Mobile Theme Switch Row */}
+          <button
+            type="button"
+            onClick={() => { setCountryModalOpen(true); setMobileMenuOpen(false); }}
+            className={`text-left py-3 px-4 rounded-xl text-sm font-semibold transition-colors min-h-[48px] flex items-center justify-between ${
+              isLight ? 'text-slate-700 hover:bg-black/5' : 'text-white/80 hover:bg-white/5'
+            }`}
+          >
+            <span className="flex items-center gap-3">
+              {selectedCountry ? (
+                <CountryFlag code={selectedCountry.code} name={selectedCountry.name} className="w-5 h-3.5 rounded-[2px] overflow-hidden" />
+              ) : (
+                <Globe className="w-4 h-4 text-[#E50935]" />
+              )}
+              <span>Country &amp; Cinema</span>
+            </span>
+            <span className={`text-xs font-bold px-2 py-0.5 rounded ${isLight ? 'bg-black/5 text-slate-800' : 'bg-white/10 text-white'}`}>
+              {selectedCountry ? selectedCountry.name : 'Worldwide'}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={toggleTheme}
@@ -772,12 +1069,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               {isLight ? <Moon className="w-4 h-4 text-[#E50935]" /> : <Sun className="w-4 h-4 text-[#E50935]" />}
               <span>Appearance</span>
             </span>
-            <span className={`text-xs font-mono ${isLight ? 'text-slate-500' : 'text-[#B8B4BC]'}`}>
+            <span className="text-xs font-mono opacity-75">
               {isLight ? 'Light Mode' : 'Dark Mode'}
             </span>
           </button>
 
-          {/* Mobile Account / Profile Row */}
           {user ? (
             <button
               type="button"
@@ -790,7 +1086,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <UserIcon className="w-4 h-4 text-[#E50935] shrink-0" />
                 <span className="truncate">{user.name}</span>
               </span>
-              <span className={`text-xs ${isLight ? 'text-slate-500' : 'text-[#B8B4BC]'}`}>Profile</span>
+              <span className="text-xs opacity-70">Profile</span>
             </button>
           ) : (
             <button
@@ -809,11 +1105,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => { setCurrentTab('admin'); setMobileMenuOpen(false); }}
-              className={`text-left py-3 px-4 rounded-xl text-sm font-bold border flex items-center gap-3 mt-1 min-h-[48px] ${
-                isLight
-                  ? 'text-amber-700 bg-amber-50 border-amber-200'
-                  : 'text-amber-300 bg-[#19151B] border-[#E50935]/35'
-              }`}
+              className="text-left py-3 px-4 rounded-xl text-sm font-bold border text-amber-300 bg-[#19151B] border-[#E50935]/35 flex items-center gap-3 mt-1 min-h-[48px]"
             >
               <ShieldCheck className="w-4 h-4" />
               <span>Admin Dashboard</span>
@@ -832,6 +1124,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
         </nav>
       )}
+
+      {/* Worldwide Country Selector Modal */}
+      <CountrySelectorModal
+        isOpen={countryModalOpen}
+        onClose={() => setCountryModalOpen(false)}
+        onNavigateToCountry={onNavigateToCountry}
+      />
+      </div>
     </header>
   );
 };

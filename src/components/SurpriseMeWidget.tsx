@@ -44,14 +44,14 @@ export const SurpriseMeWidget: React.FC<SurpriseMeWidgetProps> = ({ movies, onDe
   return (
     <>
       {/* Floating Surprise Me Button */}
-      <div className="fixed bottom-6 right-6 z-40 group">
+      <div className="fixed bottom-[74px] right-4 lg:bottom-6 lg:right-6 z-40 group">
         <button
           type="button"
           onClick={handleOpen}
           aria-label="Surprise Me"
-          className="relative flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-r from-[#E50935] to-[#F04478] text-white shadow-[0_4px_24px_rgba(229,9,53,0.65)] hover:shadow-[0_6px_32px_rgba(229,9,53,0.85)] hover:scale-110 active:scale-95 transition-all duration-300 border border-white/25 group-hover:rotate-12"
+          className="relative flex items-center justify-center w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-gradient-to-r from-[#E50935] to-[#F04478] text-white shadow-[0_4px_24px_rgba(229,9,53,0.65)] hover:shadow-[0_6px_32px_rgba(229,9,53,0.85)] hover:scale-110 active:scale-95 transition-all duration-300 border border-white/25 group-hover:rotate-12"
         >
-          <span className="text-2xl select-none">🎲</span>
+          <span className="text-xl lg:text-2xl select-none">🎲</span>
         </button>
 
         {/* Tooltip */}

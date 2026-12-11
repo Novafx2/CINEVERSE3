@@ -1,12 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Tv, Plus, Edit3, Trash2, Layers, Check, X, 
-  AlertCircle, Video, Eye 
+  AlertCircle, Video, Eye, Sparkles, Link2 
 } from 'lucide-react';
 import { MovieItem, Season, Episode } from '../../types/movie';
 import { languagesList } from '../../data/mockMovies';
 import { ImageUploadField, ImageUploadState } from './ImageUploadField';
+import { MetadataFetcherModal, FetcherPostAction } from './MetadataFetcherModal';
+import type { ExternalMetadataResult } from '../../services/serverMetadataService';
 import { classifyPlaybackLink } from '../../services/streamingService';
+import { triggerAutoPublishNotificationIfEnabled } from '../../services/pushNotificationService';
 
 interface AdminSeriesProps {
   movies: MovieItem[];
@@ -39,6 +42,62 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [posterUploadState, setPosterUploadState] = useState<ImageUploadState>({ uploading: false, error: null });
   const [backdropUploadState, setBackdropUploadState] = useState<ImageUploadState>({ uploading: false, error: null });
+  const [isMetadataFetcherOpen, setIsMetadataFetcherOpen] = useState(false);
+  const seriesDetailsRef = useRef<HTMLDivElement | null>(null);
+  const seriesPosterRef = useRef<HTMLDivElement | null>(null);
+  const seriesWatchLinkRef = useRef<HTMLInputElement | null>(null);
+
+  const handleSelectSeriesMetadataResult = (result: ExternalMetadataResult, postAction?: FetcherPostAction) => {
+    if (!editingSeries) return;
+    setEditingSeries({
+      ...editingSeries,
+      title: result.title,
+      originalTitle: result.originalTitle || editingSeries.originalTitle,
+      synopsis: result.synopsis || editingSeries.synopsis,
+      releaseDate: result.releaseDate || editingSeries.releaseDate,
+      releaseYear: result.releaseYear || editingSeries.releaseYear,
+      genres: result.genres && result.genres.length > 0 ? result.genres : editingSeries.genres,
+      language: result.language || editingSeries.language,
+      originalLanguage: result.language || editingSeries.originalLanguage,
+      countryOfOrigin: result.countryOfOrigin || editingSeries.countryOfOrigin,
+      director: result.director || editingSeries.director,
+      imdbRating: typeof result.rating === 'number' ? result.rating : editingSeries.imdbRating,
+      duration: result.seasonsCount
+        ? `${result.seasonsCount} Season${result.seasonsCount > 1 ? 's' : ''}`
+        : editingSeries.duration,
+      // Only set provider poster/backdrop when genuinely returned; never overwrite an existing custom poster with empty string
+      posterUrl: result.posterUrl ? result.posterUrl : editingSeries.posterUrl,
+      backdropUrl: result.backdropUrl
+        ? result.backdropUrl
+        : result.posterUrl
+          ? result.posterUrl
+          : editingSeries.backdropUrl,
+      cast:
+        result.cast && result.cast.length > 0
+          ? result.cast.map(c => ({ name: c.name, role: c.role || 'Cast', avatar: c.avatar || '' }))
+          : editingSeries.cast,
+      dataSource: {
+        provider: result.provider,
+        sourceId: result.sourceId,
+        license: result.license,
+        attribution: result.attribution,
+        permalink: result.permalink
+      }
+    });
+
+    if (postAction === 'edit') {
+      setTimeout(() => seriesDetailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+    } else if (postAction === 'poster') {
+      setTimeout(() => seriesPosterRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+    } else if (postAction === 'watch_link') {
+      setTimeout(() => {
+        seriesWatchLinkRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        seriesWatchLinkRef.current?.focus();
+      }, 120);
+    }
+
+    showToast(`Loaded metadata for "${result.title}" (${result.releaseYear || 'N/A'}). Existing episode watch links preserved.`);
+  };
 
   const tvSeries = movies.filter(m => m.type === 'tv');
   const availableLanguages = Array.from(new Set([...languagesList.filter(l => l !== 'All'), 'English', 'Japanese', 'Spanish', 'French', 'Korean', 'German']));
@@ -133,7 +192,14 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
         updatedAt: new Date().toISOString()
       };
 
+      const existingSeries = movies.find((m) => m.id === updatedSeries.id);
+      const wasAlreadyPublished =
+        Boolean(existingSeries) && existingSeries?.status !== 'draft';
+
       await onSaveMovie(updatedSeries);
+      if (statusToSave === 'published' && !wasAlreadyPublished) {
+        void triggerAutoPublishNotificationIfEnabled(updatedSeries, 'tv');
+      }
       setErrorMessage(null);
       if (selectedSeries?.id === updatedSeries.id) {
         setSelectedSeries(updatedSeries);
@@ -213,6 +279,9 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
     };
 
     await onSaveMovie(updatedSeries);
+    if (episodeIdx === null && updatedSeries.status !== 'draft') {
+      void triggerAutoPublishNotificationIfEnabled(updatedSeries, 'episode');
+    }
     setSelectedSeries(updatedSeries);
     setEditingEpisode(null);
     showToast('Episode saved successfully!');
@@ -505,18 +574,95 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
       {editingSeries && (
         <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
           <div className="relative w-full max-w-2xl bg-[#0d0408] rounded-3xl border border-red-500/25 p-6 sm:p-8 shadow-2xl my-auto flex flex-col gap-6">
-            <div className="flex items-center justify-between pb-4 border-b border-red-500/15">
-              <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                <Tv className="w-5 h-5 text-pink-400" />
-                <span>{editingSeries.title ? `Edit Series: ${editingSeries.title}` : 'New TV Series'}</span>
-              </h3>
+            <div className="flex items-center justify-between pb-4 border-b border-red-500/15 flex-wrap gap-3">
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Tv className="w-5 h-5 text-pink-400" />
+                  <h3 className="text-xl font-bold text-white">
+                    {editingSeries.title ? `Edit Series: ${editingSeries.title}` : 'New TV Series'}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsMetadataFetcherOpen(true)}
+                  className="px-3 py-1.5 rounded-xl bg-red-600/20 hover:bg-red-600/30 border border-red-500/30 text-red-300 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-red-400" />
+                  <span>Auto-Fetch Metadata</span>
+                </button>
+              </div>
               <button onClick={() => setEditingSeries(null)} className="p-2 rounded-full bg-white/5 text-slate-300 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={(e) => handleSaveSeries(e)} className="flex flex-col gap-4 max-h-[75vh] overflow-y-auto pr-1">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Live Metadata & Poster Card Preview Strip */}
+              {(editingSeries.title || editingSeries.posterUrl || editingSeries.dataSource?.sourceId) && (
+                <div className="p-3.5 rounded-2xl bg-[#16070d] border border-red-500/20 flex items-start gap-3.5">
+                  <div className="w-16 h-24 rounded-xl overflow-hidden bg-neutral-950 border border-white/10 shrink-0 flex items-center justify-center">
+                    {editingSeries.posterUrl ? (
+                      <img
+                        src={editingSeries.posterUrl}
+                        alt={editingSeries.title || 'Series poster preview'}
+                        className="w-full h-full object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="text-center p-1 text-[9px] text-neutral-500">No Poster</div>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-xs font-extrabold text-white truncate">
+                        {editingSeries.title || 'Untitled Series'}
+                      </span>
+                      {editingSeries.dataSource?.provider && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                          {editingSeries.dataSource.provider.toUpperCase()} · {editingSeries.dataSource.sourceId}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-neutral-400">
+                      {[
+                        editingSeries.releaseDate || editingSeries.releaseYear || 'Year N/A',
+                        editingSeries.language || 'Language N/A',
+                        editingSeries.countryOfOrigin
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                    <div className="flex items-center gap-2 pt-1 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => seriesPosterRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                        className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-white"
+                      >
+                        Replace Poster
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => seriesDetailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                        className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-white"
+                      >
+                        Edit Details
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          seriesWatchLinkRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          seriesWatchLinkRef.current?.focus();
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-200 border border-emerald-500/30 text-[11px] font-semibold"
+                      >
+                        Add Watch Link
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div ref={seriesDetailsRef} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-bold text-slate-300 uppercase">Title</label>
                   <input
@@ -527,13 +673,23 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                     className="bg-[#16070d] border border-red-500/20 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#e11d48]"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <div className="flex flex-col gap-1.5">
                     <label className="text-xs font-bold text-slate-300 uppercase">Release Year</label>
                     <input
                       type="number"
                       value={editingSeries.releaseYear || 2026}
                       onChange={(e) => setEditingSeries({ ...editingSeries, releaseYear: Number(e.target.value) })}
+                      className="bg-[#16070d] border border-red-500/20 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#e11d48]"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-bold text-slate-300 uppercase">Release Date</label>
+                    <input
+                      type="text"
+                      value={editingSeries.releaseDate || ''}
+                      placeholder="YYYY-MM-DD"
+                      onChange={(e) => setEditingSeries({ ...editingSeries, releaseDate: e.target.value })}
                       className="bg-[#16070d] border border-red-500/20 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#e11d48]"
                     />
                   </div>
@@ -559,6 +715,29 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                 />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-bold text-slate-300 uppercase">Original Title</label>
+                  <input
+                    type="text"
+                    value={editingSeries.originalTitle || ''}
+                    placeholder="Original / local-language title"
+                    onChange={(e) => setEditingSeries({ ...editingSeries, originalTitle: e.target.value })}
+                    className="bg-[#16070d] border border-red-500/20 rounded-xl px-4 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-bold text-slate-300 uppercase">Country of Origin</label>
+                  <input
+                    type="text"
+                    value={editingSeries.countryOfOrigin || ''}
+                    placeholder="e.g. South Korea, Turkey, Japan, United States"
+                    onChange={(e) => setEditingSeries({ ...editingSeries, countryOfOrigin: e.target.value })}
+                    className="bg-[#16070d] border border-red-500/20 rounded-xl px-4 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
+                  />
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-bold text-slate-300 uppercase">Creator / Showrunner</label>
@@ -571,15 +750,23 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-bold text-slate-300 uppercase">Language</label>
-                  <select
+                  <input
+                    type="text"
                     value={editingSeries.language || 'English'}
                     onChange={(e) => setEditingSeries({ ...editingSeries, language: e.target.value })}
+                    list="admin-series-language-suggestions"
                     className="bg-[#16070d] border border-red-500/20 rounded-xl px-4 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
-                  >
+                  />
+                  <datalist id="admin-series-language-suggestions">
                     {availableLanguages.map(lang => (
-                      <option key={lang} value={lang}>{lang}</option>
+                      <option key={lang} value={lang} />
                     ))}
-                  </select>
+                    <option value="Turkish" />
+                    <option value="Urdu" />
+                    <option value="Hindi" />
+                    <option value="Arabic" />
+                    <option value="Chinese" />
+                  </datalist>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-bold text-slate-300 uppercase">Genres (comma separated)</label>
@@ -595,7 +782,7 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div ref={seriesPosterRef} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <ImageUploadField
                   label="Series Poster (3:4)"
                   folder="posters"
@@ -614,6 +801,25 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                   onUploadStateChange={setBackdropUploadState}
                   aspect="backdrop"
                 />
+              </div>
+
+              {/* Manual Watch Link (Series / Primary Stream — never overwritten by Metadata Fetcher) */}
+              <div className="flex flex-col gap-1.5 p-3.5 rounded-2xl bg-[#16070d] border border-red-500/20">
+                <label className="text-xs font-bold text-slate-200 uppercase flex items-center gap-1.5">
+                  <Link2 className="w-3.5 h-3.5 text-pink-400" />
+                  <span>Watch Link (Manual Authorized URL)</span>
+                </label>
+                <input
+                  ref={seriesWatchLinkRef}
+                  type="url"
+                  value={editingSeries.streamUrl || ''}
+                  onChange={(e) => setEditingSeries({ ...editingSeries, streamUrl: e.target.value })}
+                  className="bg-[#090205] border border-red-500/20 rounded-xl px-4 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-[#e11d48]"
+                  placeholder="https://.../stream.m3u8, YouTube/Vimeo/Drive, or TeraBox link (optional; or set per episode)"
+                />
+                <span className="text-[10px] text-slate-400">
+                  Metadata fetcher never modifies or deletes your Watch Links. Per-episode links can also be edited in the Seasons &amp; Episodes panel.
+                </span>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -841,6 +1047,15 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
           </div>
         </div>
       )}
+      {/* Metadata Fetcher Modal */}
+      <MetadataFetcherModal
+        isOpen={isMetadataFetcherOpen}
+        onClose={() => setIsMetadataFetcherOpen(false)}
+        onSelectResult={handleSelectSeriesMetadataResult}
+        defaultTypeFilter="tv"
+        existingMovies={movies}
+        onOpenExisting={(existing) => setEditingSeries(JSON.parse(JSON.stringify(existing)))}
+      />
     </div>
   );
 };

@@ -1,5 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Play, Info, Star, Bookmark, Check, ChevronLeft, ChevronRight, Film } from 'lucide-react';
+import {
+  Play,
+  Info,
+  ChevronLeft,
+  ChevronRight,
+  Bookmark,
+  Check,
+  Film,
+  Calendar,
+  Clock,
+  Star
+} from 'lucide-react';
 import { MovieItem } from '../types/movie';
 import { useAuth } from '../context/AuthContext';
 import { getDescriptivePosterAlt, getOptimizedImageUrl } from '../utils/seoImage';
@@ -21,7 +32,11 @@ function getTimestampValue(value?: string): number {
 }
 
 function hasValidPoster(item?: MovieItem | null): item is MovieItem {
-  return Boolean(item && typeof item.posterUrl === 'string' && item.posterUrl.trim().length > 0);
+  return Boolean(
+    item &&
+      ((typeof item.backdropUrl === 'string' && item.backdropUrl.trim().length > 0) ||
+        (typeof item.posterUrl === 'string' && item.posterUrl.trim().length > 0))
+  );
 }
 
 function isPublishedItem(item: MovieItem): boolean {
@@ -31,6 +46,23 @@ function isPublishedItem(item: MovieItem): boolean {
     item.publishingStatus !== 'draft' &&
     item.publishingStatus !== 'archived'
   );
+}
+
+function splitDramaticTitle(rawTitle: string): { main: string; accent: string; suffix: string } {
+  const trimmed = rawTitle.trim();
+  const suffixMatch = trimmed.match(/^(.*?)(\s*\([^)]+\))$/);
+  const core = (suffixMatch ? suffixMatch[1] : trimmed).trim();
+  const suffix = suffixMatch ? suffixMatch[2] : '';
+
+  const words = core.split(/\s+/).filter(Boolean);
+  if (words.length <= 1) {
+    return { main: core, accent: '', suffix };
+  }
+  return {
+    main: words.slice(0, -1).join(' '),
+    accent: words[words.length - 1],
+    suffix
+  };
 }
 
 export const HeroBanner: React.FC<HeroBannerProps> = ({
@@ -43,7 +75,8 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-  const [failedPosters, setFailedPosters] = useState<Record<string, boolean>>({});
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [portraitAspectByUrl, setPortraitAspectByUrl] = useState<Record<string, boolean>>({});
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -72,11 +105,12 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
     }
 
     const getTier = (item: MovieItem): number => {
-      const url = item.posterUrl.trim();
+      const url = (item.backdropUrl || item.posterUrl || '').trim();
       const isCloudinary = url.includes('res.cloudinary.com');
       const isLocalPoster = url.startsWith('/src/') || url.startsWith('/');
       let tier = 0;
       if (item.heroFeatured) tier += 4000;
+      if (item.backdropUrl) tier += 1200;
       if (isCloudinary) tier += 3000;
       else if (isLocalPoster) tier += 2000;
       if (item.type === 'movie') tier += 500;
@@ -122,19 +156,47 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   }, [heroPool.length, isPaused, prefersReducedMotion]);
 
   const activeMovie = heroPool[activeIndex] || movie;
-  const total = heroPool.length;
-  const leftMovie = total >= 3 ? heroPool[(activeIndex - 1 + total) % total] : total === 2 ? heroPool[(activeIndex + 1) % 2] : null;
-  const rightMovie = total >= 3 ? heroPool[(activeIndex + 1) % total] : null;
+  const titleParts = useMemo(() => splitDramaticTitle(activeMovie.title), [activeMovie.title]);
 
+  const total = heroPool.length;
   const saved = isInWatchlist(activeMovie.id);
   const hasStream = Boolean(
     activeMovie.hasStreamingSource ||
-    activeMovie.streamUrl ||
-    (activeMovie.videoSources && activeMovie.videoSources.length > 0)
+      activeMovie.streamUrl ||
+      (activeMovie.videoSources && activeMovie.videoSources.length > 0)
   );
 
-  const handlePosterError = (id: string) => {
-    setFailedPosters(prev => (prev[id] ? prev : { ...prev, [id]: true }));
+  const heroImageUrl = useMemo(() => {
+    if (!failedImages[`bd_${activeMovie.id}`] && activeMovie.backdropUrl) {
+      return getOptimizedImageUrl(activeMovie.backdropUrl, 1600);
+    }
+    if (!failedImages[`ps_${activeMovie.id}`] && activeMovie.posterUrl) {
+      return getOptimizedImageUrl(activeMovie.posterUrl, 1200);
+    }
+    return '';
+  }, [activeMovie, failedImages]);
+
+  const isPortraitArtwork =
+    !activeMovie.backdropUrl ||
+    Boolean(failedImages[`bd_${activeMovie.id}`]) ||
+    Boolean(heroImageUrl && portraitAspectByUrl[heroImageUrl]);
+
+  const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (!heroImageUrl || img.naturalWidth <= 0 || img.naturalHeight <= 0) return;
+    const isPortraitOrSquare = img.naturalHeight > img.naturalWidth * 0.92;
+    setPortraitAspectByUrl(prev => {
+      if (prev[heroImageUrl] === isPortraitOrSquare) return prev;
+      return { ...prev, [heroImageUrl]: isPortraitOrSquare };
+    });
+  };
+
+  const handleImageError = () => {
+    if (activeMovie.backdropUrl && !failedImages[`bd_${activeMovie.id}`]) {
+      setFailedImages(prev => ({ ...prev, [`bd_${activeMovie.id}`]: true }));
+    } else if (activeMovie.posterUrl && !failedImages[`ps_${activeMovie.id}`]) {
+      setFailedImages(prev => ({ ...prev, [`ps_${activeMovie.id}`]: true }));
+    }
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
@@ -162,35 +224,13 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
     }
   };
 
-  const renderPosterArtwork = (item: MovieItem, width: number, eager = false) => {
-    const isBroken = failedPosters[item.id] || !item.posterUrl;
-    if (isBroken) {
-      return (
-        <div className="w-full h-full bg-gradient-to-br from-[#19151B] via-[#141017] to-[#09090D] flex flex-col items-center justify-center p-4 text-center gap-3">
-          <Film className="w-10 h-10 text-[#E50935]" />
-          <span className="font-cinema text-xl sm:text-2xl uppercase tracking-wide text-white line-clamp-2">
-            {item.title}
-          </span>
-          <span className="text-xs text-[#B8B4BC]">{item.releaseYear}</span>
-        </div>
-      );
-    }
+  const leadTalent =
+    activeMovie.cast?.[0]?.name ||
+    activeMovie.director ||
+    (activeMovie.type === 'tv' ? 'Featured Series' : 'Featured Premiere');
 
-    return (
-      <img
-        src={getOptimizedImageUrl(item.posterUrl, width)}
-        alt={getDescriptivePosterAlt(item)}
-        width={width}
-        height={Math.round(width * 1.5)}
-        loading={eager ? 'eager' : 'lazy'}
-        fetchPriority={eager ? 'high' : 'auto'}
-        decoding="async"
-        referrerPolicy="no-referrer"
-        onError={() => handlePosterError(item.id)}
-        className="w-full h-full object-cover object-center select-none pointer-events-none"
-      />
-    );
-  };
+  const topGenres = (activeMovie.genres || []).slice(0, 3);
+  const runtimeDisplay = (activeMovie.runtime || activeMovie.duration || '').trim();
 
   return (
     <section
@@ -203,231 +243,220 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       onBlurCapture={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="relative w-full overflow-hidden bg-[#09090D] pt-5 pb-9 sm:pt-10 sm:pb-14 lg:pt-12 lg:pb-16 focus:outline-none"
-      style={{
-        backgroundImage: "url('/assets/aistudio/CINEVERSE_HEADER_25fa0266.png')",
-        backgroundSize: 'cover',
-        backgroundPosition: 'center center',
-        backgroundRepeat: 'no-repeat'
-      }}
+      className="relative w-full overflow-hidden bg-[#050509] min-h-[475px] sm:min-h-[520px] lg:min-h-[565px] flex items-end sm:items-center focus:outline-none"
     >
-      {/* Subtle Dark Black Overlay with Balanced Crimson Side Glows for Poster Visibility */}
-      <div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
-        <div className="absolute inset-0 bg-[#09090D]/40" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#E50935]/25 via-[#09090D]/50 to-[#E50935]/25" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#09090D]/90 via-[#09090D]/30 to-[#09090D]/40" />
+      {/* Locked Cinematic Black + Red + Electric Blue + Purple Stage */}
+      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
+        {/* Ambient Electric Blue & Crimson/Purple Atmospheric Halos Behind Stage (never covering artwork face) */}
+        <div
+          className="absolute -top-24 left-[18%] w-[460px] h-[460px] rounded-full blur-[130px] opacity-35"
+          style={{ backgroundColor: 'rgba(229, 9, 53, 0.45)' }}
+        />
+        <div
+          className="absolute top-6 right-[28%] w-[440px] h-[440px] rounded-full blur-[135px] opacity-35"
+          style={{ backgroundColor: 'rgba(59, 130, 246, 0.4)' }}
+        />
+        <div
+          className="absolute -bottom-16 right-[4%] w-[420px] h-[420px] rounded-full blur-[130px] opacity-30"
+          style={{ backgroundColor: 'rgba(139, 92, 246, 0.42)' }}
+        />
+
+        {heroImageUrl ? (
+          <img
+            key={heroImageUrl}
+            src={heroImageUrl}
+            alt={getDescriptivePosterAlt(activeMovie)}
+            fetchPriority="high"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onLoad={handleImageLoad}
+            onError={handleImageError}
+            className={`absolute inset-y-0 right-0 h-full transition-opacity duration-500 ${
+              isPortraitArtwork
+                ? 'w-full sm:w-[62%] lg:w-[50%] xl:w-[46%] object-cover object-[center_14%] sm:object-[center_16%] lg:[mask-image:linear-gradient(to_left,black_64%,rgba(0,0,0,0.48)_84%,transparent_100%)]'
+                : 'w-full lg:w-[82%] xl:w-[78%] object-cover object-[center_14%] sm:object-[62%_18%] lg:[mask-image:linear-gradient(to_left,black_68%,rgba(0,0,0,0.52)_85%,transparent_100%)]'
+            }`}
+          />
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-[#1A0810] via-[#0C0B16] to-[#050509] flex items-center justify-end pr-20 opacity-40">
+            <Film className="w-40 h-40 text-[#E50935]/30" />
+          </div>
+        )}
+
+        {/* Smooth Multi-Stop Dark Left Scrim for Crisp Text Contrast Without Altering Artwork Colors */}
+        <div className="hidden sm:block absolute inset-0 bg-gradient-to-r from-[#050509] via-[#050509]/72 lg:via-[#050509]/42 to-transparent" />
+        <div className="hidden lg:block absolute inset-y-0 left-0 w-[52%] bg-gradient-to-r from-[#050509] via-[#050509]/80 to-transparent" />
+        <div className="sm:hidden absolute inset-0 bg-gradient-to-t from-[#050509] via-[#050509]/70 to-[#050509]/25" />
+
+        {/* Top & Bottom Seamless Vignettes */}
+        <div className="absolute inset-x-0 bottom-0 h-36 sm:h-32 bg-gradient-to-t from-[#050509] via-[#050509]/85 sm:via-[#050509]/80 to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#050509]/75 to-transparent" />
       </div>
 
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col-reverse lg:grid lg:grid-cols-12 lg:items-center gap-7 lg:gap-10">
-          {/* Left Column: High-Contrast Pure White Typography & Actions */}
-          <div className="lg:col-span-6 flex flex-col items-start">
-            <div key={activeMovie.id} className="hero-text-fade w-full flex flex-col items-start gap-3 sm:gap-4 p-5 sm:p-7 rounded-3xl bg-[#09090D]/50 backdrop-blur-md border border-white/10 shadow-[0_16px_40px_rgba(0,0,0,0.8)]">
-              <div className="flex items-center gap-2.5 text-[11px] sm:text-xs font-bold tracking-[0.2em] uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
-                <span className="text-[#F04478]">Featured Premiere</span>
-                <span className="text-[#B8B4BC]/50" aria-hidden="true">·</span>
-                <span className="text-[#B8B4BC]">
-                  {activeMovie.type === 'tv' ? 'Series' : 'Cinema'}
+      {/* Left-Side Movie Information */}
+      <div className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-16 lg:px-20 pt-24 sm:pt-24 pb-16 sm:pb-20">
+        <div key={activeMovie.id} className="hero-text-fade max-w-xl flex flex-col items-start gap-2 sm:gap-2.5">
+          {leadTalent && (
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.34em] text-white/90 drop-shadow">
+              {leadTalent}
+            </span>
+          )}
+
+          {/* Condensed Cinematic Title (White Primary + Crimson Final Accent) */}
+          <h1
+            className="cv-hero-title uppercase text-white text-[clamp(2.25rem,9vw,3rem)] sm:text-[clamp(2.85rem,6.3vw,5.15rem)] leading-[0.9] sm:leading-[0.88] max-w-xl"
+            style={{ textShadow: '0 10px 30px rgba(0, 0, 0, 0.94), 0 2px 10px rgba(0, 0, 0, 0.85)' }}
+          >
+            <span>{titleParts.main}</span>
+            {titleParts.accent && (
+              <>
+                {' '}
+                <span className="text-[#E50935]">
+                  {titleParts.accent}
                 </span>
-              </div>
+              </>
+            )}
+            {titleParts.suffix && (
+              <span className="text-[0.54em] tracking-[0.08em] text-white/85 align-middle ml-2">
+                {titleParts.suffix}
+              </span>
+            )}
+          </h1>
 
-              <h2 className="font-cinema uppercase text-white text-[clamp(2.35rem,6vw,5.25rem)] leading-[0.94] drop-shadow-[0_4px_28px_rgba(0,0,0,0.98)] max-w-2xl">
-                {activeMovie.title}
-              </h2>
+          {/* Tagline */}
+          {activeMovie.tagline?.trim() && (
+            <p className="text-[11px] sm:text-sm font-semibold italic uppercase tracking-[0.22em] sm:tracking-[0.26em] text-white/90 drop-shadow">
+              {activeMovie.tagline.trim()}
+            </p>
+          )}
 
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-medium text-[#B8B4BC] drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
-                <span className="inline-flex items-center gap-1 text-amber-400 font-semibold">
-                  <Star className="w-3.5 h-3.5 fill-amber-400" />
-                  <span>{activeMovie.imdbRating} IMDb</span>
-                </span>
-                <span className="text-white/25" aria-hidden="true">·</span>
-                <span className="text-white">{activeMovie.releaseYear}</span>
-                {activeMovie.rating && (
-                  <>
-                    <span className="text-white/25" aria-hidden="true">·</span>
-                    <span className="px-1.5 py-0.5 rounded border border-white/20 bg-[#141017] text-[11px] font-semibold tracking-wider text-white">
-                      {activeMovie.rating}
-                    </span>
-                  </>
-                )}
-                {activeMovie.duration && (
-                  <>
-                    <span className="text-white/25" aria-hidden="true">·</span>
-                    <span>{activeMovie.duration}</span>
-                  </>
-                )}
-                {activeMovie.genres?.length > 0 && (
-                  <>
-                    <span className="text-white/25" aria-hidden="true">·</span>
-                    <span className="text-[#F04478] font-semibold">
-                      {activeMovie.genres.slice(0, 3).join(' · ')}
-                    </span>
-                  </>
-                )}
-              </div>
-
-              <p className="text-sm sm:text-base text-[#B8B4BC] max-w-xl line-clamp-3 leading-relaxed drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
-                {activeMovie.synopsis}
-              </p>
-
-              {/* Touch-Friendly Primary Actions */}
-              <div className="flex flex-wrap items-center gap-3 sm:gap-3.5 pt-2 w-full sm:w-auto">
-                <button
-                  type="button"
-                  onClick={() => (hasStream ? onPlay(activeMovie) : onDetails(activeMovie))}
-                  className="cine-btn-primary px-6 sm:px-8 py-3.5 rounded-xl font-bold uppercase tracking-wider text-xs sm:text-sm flex items-center justify-center gap-2.5 min-h-[48px] flex-1 sm:flex-none shadow-[0_4px_24px_rgba(229,9,53,0.55)] hover:shadow-[0_6px_32px_rgba(229,9,53,0.75)] hover:scale-[1.02] active:scale-[0.98]"
-                >
-                  <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-white" />
-                  <span>Watch Now</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onDetails(activeMovie)}
-                  className="cine-btn-secondary px-5 sm:px-6 py-3.5 rounded-xl text-white font-semibold uppercase tracking-wider text-xs sm:text-sm flex items-center justify-center gap-2 min-h-[48px] flex-1 sm:flex-none bg-[#141017]/85 backdrop-blur-md border border-white/20 shadow-[0_4px_20px_rgba(0,0,0,0.7)] hover:scale-[1.02] active:scale-[0.98]"
-                >
-                  <Info className="w-4 h-4 sm:w-5 sm:h-5" />
-                  <span>More Info</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => toggleWatchlist(activeMovie.id)}
-                  aria-label={saved ? `Remove ${activeMovie.title} from watchlist` : `Add ${activeMovie.title} to watchlist`}
-                  title={saved ? 'In Watchlist' : 'Add to Watchlist'}
-                  className="min-w-[48px] min-h-[48px] p-3 rounded-xl bg-[#141017]/85 backdrop-blur-md hover:bg-[#19151B] text-white border border-white/20 hover:border-[#E50935]/60 shadow-[0_4px_20px_rgba(0,0,0,0.7)] transition-all flex items-center justify-center"
-                >
-                  {saved ? <Check className="w-5 h-5 text-emerald-400" /> : <Bookmark className="w-5 h-5" />}
-                </button>
-              </div>
-            </div>
+          {/* Metadata Strip + Rating + Rounded Genre Chips */}
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11.5px] sm:text-xs font-semibold text-white/88 pt-0.5">
+            {typeof activeMovie.imdbRating === 'number' && activeMovie.imdbRating > 0 && (
+              <span className="inline-flex items-center gap-1 text-amber-400 font-bold tabular-nums">
+                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                <span>{activeMovie.imdbRating.toFixed(1)}</span>
+              </span>
+            )}
+            {activeMovie.releaseYear > 0 && (
+              <span className="inline-flex items-center gap-1 tabular-nums">
+                <Calendar className="w-3.5 h-3.5 text-white/75" />
+                <span>{activeMovie.releaseYear}</span>
+              </span>
+            )}
+            {activeMovie.rating && (
+              <span className="px-1.5 py-0.5 rounded border border-white/30 bg-white/[0.06] text-[10px] font-bold uppercase leading-none">
+                {activeMovie.rating}
+              </span>
+            )}
+            {runtimeDisplay && (
+              <span className="hidden xs:inline-flex items-center gap-1 text-white/85">
+                <Clock className="w-3.5 h-3.5 text-white/75" />
+                <span>{runtimeDisplay}</span>
+              </span>
+            )}
+            {topGenres.map((genre, idx) => (
+              <span
+                key={genre}
+                className={`${idx >= 2 ? 'hidden sm:inline-flex' : 'inline-flex'} px-2 sm:px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-[#3B82F6]/30 text-[10.5px] sm:text-[11px] font-medium text-white/90 backdrop-blur-md`}
+              >
+                {genre}
+              </span>
+            ))}
           </div>
 
-          {/* Right Column: 3-Poster 3D Cinematic Showcase */}
-          <div className="lg:col-span-6 flex flex-col items-center">
-            <div
-              className="relative w-full h-[270px] sm:h-[370px] lg:h-[435px] flex items-center justify-center"
-              style={{ perspective: '1400px' }}
+          {activeMovie.synopsis && (
+            <p className="text-xs sm:text-[14px] text-white/82 max-w-lg line-clamp-2 sm:line-clamp-3 leading-relaxed drop-shadow mt-0.5">
+              {activeMovie.synopsis}
+            </p>
+          )}
+
+          {/* Primary Actions Matching Approved Screenshot */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 pt-1.5 sm:pt-2">
+            <button
+              type="button"
+              onClick={() => (hasStream ? onPlay(activeMovie) : onDetails(activeMovie))}
+              className="px-5 sm:px-6 py-2.5 rounded-full font-bold text-xs sm:text-sm text-white flex items-center justify-center gap-2 min-h-[42px] bg-gradient-to-r from-[#FF1744] via-[#E50935] to-[#C8102E] border border-[#FF7A98]/45 shadow-[0_0_24px_rgba(229,9,53,0.58),inset_0_1px_0_rgba(255,255,255,0.35)] transition-all duration-200 hover:brightness-110 hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
             >
-              {/* Subtle Stage Floor Spotlight */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 w-[74%] h-7 rounded-full blur-2xl bg-gradient-to-r from-transparent via-[#E50935]/40 to-transparent"
-              />
+              <Play className="w-4 h-4 fill-white" />
+              <span>Watch Now</span>
+            </button>
 
-              {/* LEFT ANGLED POSTER */}
-              {leftMovie && (
-                <button
-                  key={`left-${leftMovie.id}`}
-                  type="button"
-                  onClick={() => onDetails(leftMovie)}
-                  aria-label={`Open ${leftMovie.title} movie page`}
-                  className="hero-poster-left group absolute z-10 w-[112px] sm:w-[162px] lg:w-[192px] aspect-[2/3] rounded-2xl overflow-hidden border border-white/15 hover:border-[#E50935]/70 shadow-[0_24px_50px_-14px_rgba(0,0,0,0.92)] transition-all duration-500 ease-out focus-visible:outline-2 focus-visible:outline-[#E50935]"
-                >
-                  {renderPosterArtwork(leftMovie, 360)}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/25 group-hover:from-black/45 group-hover:via-transparent transition-colors duration-300" />
-                  <div className="absolute inset-x-0 bottom-0 p-2.5 text-left opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                    <span className="font-cinema text-sm sm:text-base uppercase tracking-wide text-white line-clamp-1">
-                      {leftMovie.title}
-                    </span>
-                  </div>
-                </button>
-              )}
+            <button
+              type="button"
+              onClick={() => onDetails(activeMovie)}
+              className="cv-liquid-control px-4 sm:px-5 py-2.5 rounded-full text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 min-h-[42px] hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
+            >
+              <Info className="w-4 h-4" />
+              <span>More Info</span>
+            </button>
 
-              {/* RIGHT ANGLED POSTER */}
-              {rightMovie && (
-                <button
-                  key={`right-${rightMovie.id}`}
-                  type="button"
-                  onClick={() => onDetails(rightMovie)}
-                  aria-label={`Open ${rightMovie.title} movie page`}
-                  className="hero-poster-right group absolute z-10 w-[112px] sm:w-[162px] lg:w-[192px] aspect-[2/3] rounded-2xl overflow-hidden border border-white/15 hover:border-[#E50935]/70 shadow-[0_24px_50px_-14px_rgba(0,0,0,0.92)] transition-all duration-500 ease-out focus-visible:outline-2 focus-visible:outline-[#E50935]"
-                >
-                  {renderPosterArtwork(rightMovie, 360)}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/25 group-hover:from-black/45 group-hover:via-transparent transition-colors duration-300" />
-                  <div className="absolute inset-x-0 bottom-0 p-2.5 text-left opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                    <span className="font-cinema text-sm sm:text-base uppercase tracking-wide text-white line-clamp-1">
-                      {rightMovie.title}
-                    </span>
-                  </div>
-                </button>
-              )}
-
-              {/* CENTER DOMINANT POSTER */}
-              <button
-                key={`center-${activeMovie.id}`}
-                type="button"
-                onClick={() => onDetails(activeMovie)}
-                aria-label={`Open ${activeMovie.title} movie page`}
-                className="hero-poster-center group relative z-20 w-[166px] sm:w-[228px] lg:w-[264px] aspect-[2/3] rounded-2xl overflow-hidden border border-[#E50935]/55 hover:border-[#E50935] shadow-[0_28px_68px_-14px_rgba(0,0,0,0.96),0_0_38px_-12px_rgba(229,9,53,0.45)] transition-all duration-500 ease-out hover:scale-[1.025] focus-visible:outline-2 focus-visible:outline-[#E50935]"
-              >
-                {renderPosterArtwork(activeMovie, 520, true)}
-                <div className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/10 rounded-2xl" />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/85 via-black/25 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-between p-3.5">
-                  <span className="font-cinema text-base uppercase tracking-wider text-white">
-                    View Details
-                  </span>
-                  <span className="text-xs font-semibold text-amber-400">
-                    ★ {activeMovie.imdbRating}
-                  </span>
-                </div>
-              </button>
-            </div>
-
-            {/* Manual Carousel Controls */}
-            {total > 1 && (
-              <div className="mt-4 sm:mt-5 flex items-center justify-center gap-3 sm:gap-4">
-                <button
-                  type="button"
-                  onClick={handlePrev}
-                  aria-label="Previous featured movie"
-                  className="min-w-[44px] min-h-[44px] rounded-full bg-[#141017] hover:bg-[#E50935]/20 border border-white/15 hover:border-[#E50935]/70 text-white flex items-center justify-center transition-all hover:scale-105 active:scale-95"
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-
-                <div className="flex items-center gap-2" role="tablist" aria-label="Featured movie slides">
-                  {heroPool.map((item, idx) => {
-                    const isActive = idx === activeIndex;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={isActive}
-                        aria-label={`Show ${item.title}`}
-                        onClick={() => setActiveIndex(idx)}
-                        className="py-3 px-0.5 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#E50935] rounded"
-                      >
-                        <span
-                          className={`block h-1.5 rounded-full transition-all duration-300 ${
-                            isActive
-                              ? 'w-7 bg-[#E50935] shadow-[0_0_10px_rgba(229,9,53,0.75)]'
-                              : 'w-2 bg-white/25 hover:bg-white/55'
-                          }`}
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <span className="text-xs font-semibold tracking-widest text-[#B8B4BC] tabular-nums select-none hidden sm:inline">
-                  {String(activeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-                </span>
-
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  aria-label="Next featured movie"
-                  className="min-w-[44px] min-h-[44px] rounded-full bg-[#141017] hover:bg-[#E50935]/20 border border-white/15 hover:border-[#E50935]/70 text-white flex items-center justify-center transition-all hover:scale-105 active:scale-95"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => toggleWatchlist(activeMovie.id)}
+              aria-label={saved ? `Remove ${activeMovie.title} from watchlist` : `Add ${activeMovie.title} to watchlist`}
+              title={saved ? 'In Watchlist' : 'Add to Watchlist'}
+              className="cv-liquid-control w-[42px] h-[42px] rounded-xl text-white flex items-center justify-center shrink-0"
+            >
+              {saved ? <Check className="w-4 h-4 text-emerald-400" /> : <Bookmark className="w-4 h-4" />}
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Previous & Next Slider Arrows */}
+      {total > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={handlePrev}
+            aria-label="Previous featured movie"
+            className="cv-liquid-control absolute left-2.5 sm:left-4 top-[34%] sm:top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-full text-white flex items-center justify-center hover:scale-105 active:scale-95"
+          >
+            <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleNext}
+            aria-label="Next featured movie"
+            className="cv-liquid-control absolute right-2.5 sm:right-4 top-[34%] sm:top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-full text-white flex items-center justify-center hover:scale-105 active:scale-95"
+          >
+            <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
+
+          {/* Bottom-Right Slider Pagination Indicators */}
+          <div
+            className="absolute bottom-9 sm:bottom-10 right-4 sm:right-8 z-20 flex items-center gap-1.5"
+            role="tablist"
+            aria-label="Featured movie slides"
+          >
+            {heroPool.map((item, idx) => {
+              const isActive = idx === activeIndex;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={`Show ${item.title}`}
+                  onClick={() => setActiveIndex(idx)}
+                  className="p-1 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#E50935] rounded"
+                >
+                  <span
+                    className={`block h-2 rounded-full transition-all duration-300 ${
+                      isActive
+                        ? 'w-7 bg-[#E50935] shadow-[0_0_12px_rgba(229,9,53,0.9)]'
+                        : 'w-2 bg-white/40 hover:bg-white/75'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
     </section>
   );
 };
+

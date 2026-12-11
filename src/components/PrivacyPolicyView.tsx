@@ -198,12 +198,12 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
             </ul>
           </section>
 
-          {/* 03. Sessions, Local Storage & Cookies */}
+          {/* 03. Sessions, Local Storage, Push Notifications & Cookies */}
           <section id="cookies" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
               <Cookie className="w-5 h-5 text-[#F04478] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">
-                03. Browser Storage, Sessions &amp; Cookies
+                03. Browser Storage, Push Notifications &amp; Cookies
               </h2>
             </div>
             <p>
@@ -211,13 +211,16 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
             </p>
             <ul className="list-disc pl-5 space-y-1.5 text-[#B8B4BC]">
               <li>
-                <strong className="text-white">No First-Party Advertising Cookies:</strong> CINEVERSE application code does not create tracking, analytics, or advertising cookies.
+                <strong className="text-white">No First-Party Advertising Cookies:</strong> CINEVERSE application code does not create tracking, analytics, or advertising cookies. Cookie preferences allow you to accept or reject optional local viewing/notification preference flags independently.
+              </li>
+              <li>
+                <strong className="text-white">Optional Web Push Notifications (FCM):</strong> CINEVERSE only requests browser notification permission when you explicitly click &quot;Enable Notifications&quot; or subscribe from the Notification Bell menu. If subscribed, a random install identifier, selected content categories, and your browser&apos;s Firebase Cloud Messaging (FCM) token are saved so release alerts can be delivered. You can unsubscribe anytime in one click via the Notification Bell menu, Profile preferences, or browser site settings.
               </li>
               <li>
                 <strong className="text-white">Firebase Authentication Session Persistence:</strong> The Firebase Auth SDK stores authentication tokens in browser storage (such as IndexedDB or <code className="text-[#F04478] font-mono text-xs">localStorage</code>) so you remain signed in across reloads until you click Sign Out or clear site data.
               </li>
               <li>
-                <strong className="text-white">Welcome Notice Preference:</strong> When you close the CINEVERSE Welcome / TeraBox notice, a single preference flag (<code className="text-[#F04478] font-mono text-xs">cineverse_welcome_notice_dismissed_v1</code>) is saved in your browser&apos;s <code className="text-[#F04478] font-mono text-xs">localStorage</code> so the notice does not reappear automatically on every visit.
+                <strong className="text-white">Welcome Notice &amp; Consent Preferences:</strong> Preference flags (such as <code className="text-[#F04478] font-mono text-xs">cineverse_welcome_notice_dismissed_v1</code> and <code className="text-[#F04478] font-mono text-xs">cineverse_cookie_consent_v1</code>) are saved locally so dismissed dialogs do not repeat unexpectedly.
               </li>
               <li>
                 <strong className="text-white">Third-Party Authentication Cookies:</strong> During Google Sign-In popups, Google sets and reads cookies necessary to authenticate your Google account under Google&apos;s own Privacy Policy.

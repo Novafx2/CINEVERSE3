@@ -10,6 +10,7 @@ import {
   trimDescriptionAtWordBoundary
 } from '../data/seoKeywords';
 import { parseYoutubeEmbedUrl } from './streamingService';
+import { getCountryBySlug } from '../data/worldwideCountries';
 
 export interface SeoHeadConfig {
   title: string;
@@ -30,6 +31,7 @@ export type SeoRouteInput =
   | { kind: 'categories' }
   | { kind: 'genre'; slug: string }
   | { kind: 'collection'; slug: string }
+  | { kind: 'country'; slug: string }
   | { kind: 'movie'; slugOrId: string }
   | { kind: 'search'; q?: string }
   | { kind: 'watchlist' }
@@ -438,6 +440,46 @@ export function computeRouteSeoMeta(
             ],
             origin
           )
+        ]
+      };
+    }
+  }
+
+  if (route.kind === 'country') {
+    const country = getCountryBySlug(route.slug);
+    if (country) {
+      const countryTitles = publishedMovies.filter(
+        m => m.countryOfOrigin?.toUpperCase() === country.code.toUpperCase()
+      );
+      return {
+        title: `${country.name} Cinema, Movies & Dramas (${country.nativeName}) | CINEVERSE`,
+        description: `Explore authentic ${country.name} cinema, ${country.filmIndustry}, prominent directors, and top ${country.primaryLanguage} movies & television serials on CINEVERSE.`,
+        canonicalPath: `/country/${country.slug}`,
+        robots: 'index, follow',
+        keywords: `${country.name} movies, ${country.primaryLanguage} cinema, ${country.filmIndustry}, watch ${country.name} films online, ${country.nativeName} entertainment`,
+        structuredData: [
+          buildBreadcrumbSchema(
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Worldwide Cinema', path: '/#worldwide' },
+              { name: `${country.name} Cinema`, path: `/country/${country.slug}` }
+            ],
+            origin
+          ),
+          {
+            '@context': 'https://schema.org',
+            '@type': 'CollectionPage',
+            name: `${country.name} Cinema & Entertainment`,
+            description: country.description,
+            url: resolveAbsoluteUrl(`/country/${country.slug}`, origin),
+            inLanguage: country.primaryLanguageCode,
+            about: {
+              '@type': 'Country',
+              name: country.name,
+              alternateName: country.nativeName,
+            },
+            numberOfItems: countryTitles.length,
+          }
         ]
       };
     }

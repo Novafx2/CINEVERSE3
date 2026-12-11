@@ -118,6 +118,52 @@
         "updatedBy": { "type": "string", "maxLength": 200 }
       },
       "required": ["id", "movieId", "contentType", "enabled"]
+    },
+    "PushSubscription": {
+      "title": "PushSubscription",
+      "description": "Visitor or member Web Push / FCM subscription preferences without PII",
+      "type": "object",
+      "properties": {
+        "subscriptionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "installId": { "type": "string", "maxLength": 128 },
+        "token": { "type": "string", "maxLength": 512 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "enabled": { "type": "boolean" },
+        "topics": { "type": "array" },
+        "platform": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["subscriptionId", "installId", "enabled"]
+    },
+    "NotificationSettings": {
+      "title": "NotificationSettings",
+      "description": "Global Admin notification behavior configuration",
+      "type": "object",
+      "properties": {
+        "autoNotifyOnPublish": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["autoNotifyOnPublish"]
+    },
+    "NotificationLog": {
+      "title": "NotificationLog",
+      "description": "Admin push notification broadcast history",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 500 },
+        "contentType": { "type": "string", "maxLength": 30 },
+        "movieId": { "type": "string", "maxLength": 128 },
+        "url": { "type": "string", "maxLength": 300 },
+        "posterUrl": { "type": "string", "maxLength": 500 },
+        "sentCount": { "type": "integer" },
+        "failedCount": { "type": "integer" },
+        "status": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "title", "message", "createdAt"]
     }
   },
   "firestore": {
@@ -164,6 +210,18 @@
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/Watchlist" },
       "description": "Admin registry collection"
+    },
+    "/pushSubscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/PushSubscription" },
+      "description": "FCM Web Push subscriptions scoped to installId / authenticated user"
+    },
+    "/notificationSettings/{docId}": {
+      "schema": { "$ref": "#/entities/NotificationSettings" },
+      "description": "Global notification automation settings"
+    },
+    "/notificationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/NotificationLog" },
+      "description": "Admin push notification dispatch logs"
     }
   }
 }

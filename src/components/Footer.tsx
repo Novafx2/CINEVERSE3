@@ -1,6 +1,7 @@
 import React from 'react';
 import { ShieldCheck, Cpu, Lock, Globe } from 'lucide-react';
 import { useRegionPreference } from '../utils/regionPreference';
+import { openCookiePreferencesModal } from '../services/cookieConsentService';
 
 interface FooterProps {
   onOpenAdmin?: () => void;
@@ -36,7 +37,7 @@ export const Footer: React.FC<FooterProps> = ({
   };
 
   return (
-    <footer className="bg-[#09090D] border-t border-white/10 mt-16 pt-12 sm:pt-14 pb-10 px-4 sm:px-6">
+    <footer className="bg-[#09090D] border-t border-white/10 mt-12 sm:mt-16 pt-12 sm:pt-14 pb-24 lg:pb-10 px-4 sm:px-6">
       <div className="max-w-7xl mx-auto flex flex-col gap-10">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8">
           <div className="flex flex-col gap-4 md:col-span-1">
@@ -122,6 +123,13 @@ export const Footer: React.FC<FooterProps> = ({
             >
               Terms of Service
             </a>
+            <button
+              type="button"
+              onClick={openCookiePreferencesModal}
+              className="text-xs text-[#B8B4BC] hover:text-white transition-colors text-left underline underline-offset-4 decoration-[#3B82F6]/60 py-0.5"
+            >
+              Cookie Preferences
+            </button>
           </div>
         </div>
 
@@ -159,6 +167,13 @@ export const Footer: React.FC<FooterProps> = ({
             >
               Terms of Service
             </a>
+            <button
+              type="button"
+              onClick={openCookiePreferencesModal}
+              className="text-xs text-[#B8B4BC] hover:text-white transition-colors py-1"
+            >
+              Cookie Preferences
+            </button>
             <label className="inline-flex items-center gap-1.5 text-xs text-[#B8B4BC]">
               <Globe className="w-3.5 h-3.5 text-[#E50935]" />
               <select

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { 
   LayoutDashboard, Film, Tv, Compass, Users, HardDrive, 
   Settings, ArrowLeft, LogOut, ShieldCheck, AlertOctagon, 
-  Menu, X, Video, CheckCircle2 
+  Menu, X, Video, CheckCircle2, Globe, LayoutGrid, Bell
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useFirestoreData } from '../../hooks/useFirestoreData';
@@ -10,11 +10,14 @@ import { MovieItem } from '../../types/movie';
 import { AdminOverview } from './AdminOverview';
 import { AdminMovies } from './AdminMovies';
 import { AdminSeries } from './AdminSeries';
+import { AdminCardManagement } from './AdminCardManagement';
 import { AdminCategories } from './AdminCategories';
 import { AdminUsers } from './AdminUsers';
 import { AdminMedia } from './AdminMedia';
 import { AdminSettings } from './AdminSettings';
 import { AdminStreaming } from './AdminStreaming';
+import { AdminWorldwideCatalogue } from './AdminWorldwideCatalogue';
+import { AdminPushManager } from './AdminPushManager';
 import { MovieDetailsModal } from '../MovieDetailsModal';
 import { VideoPlayerModal } from '../VideoPlayerModal';
 
@@ -24,9 +27,12 @@ interface AdminDashboardProps {
 
 type AdminTabId =
   | 'overview'
+  | 'cards'
   | 'movies'
   | 'series'
   | 'streaming'
+  | 'worldwide'
+  | 'notifications'
   | 'categories'
   | 'users'
   | 'media'
@@ -110,9 +116,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
 
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'cards', label: 'Movie Card Management', icon: LayoutGrid },
     { id: 'movies', label: 'Movies & Add Movie', icon: Film },
     { id: 'series', label: 'TV Series & Episodes', icon: Tv },
     { id: 'streaming', label: 'TeraBox & Streaming', icon: Video },
+    { id: 'worldwide', label: 'Worldwide Cinema', icon: Globe },
+    { id: 'notifications', label: 'Push Notification Manager', icon: Bell },
     { id: 'categories', label: 'Categories & Sections', icon: Compass },
     { id: 'users', label: 'Members & Roles', icon: Users },
     { id: 'media', label: 'Media Library', icon: HardDrive },
@@ -353,6 +362,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
             />
           )}
 
+          {activeTab === 'cards' && (
+            <AdminCardManagement
+              movies={movies}
+              onRemoveMovie={removeMovie}
+              onRefreshMovies={reloadMovies}
+              onPreviewCard={(m) => setPreviewMovie(m)}
+              onEditCard={(m) => {
+                setEditTargetId(m.id);
+                setActiveTab(m.type === 'tv' ? 'series' : 'movies');
+              }}
+            />
+          )}
+
           {activeTab === 'movies' && (
             <AdminMovies
               movies={movies}
@@ -385,6 +407,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
               onSaveMovie={saveMovie}
               onRefreshMovies={reloadMovies}
             />
+          )}
+
+          {activeTab === 'worldwide' && (
+            <AdminWorldwideCatalogue
+              movies={movies}
+              onSaveMovie={saveMovie}
+              onRefreshMovies={reloadMovies}
+            />
+          )}
+
+          {activeTab === 'notifications' && (
+            <AdminPushManager movies={movies} />
           )}
 
           {activeTab === 'categories' && (
@@ -468,7 +502,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
         <button
           onClick={() => setSidebarOpen(prev => !prev)}
           className={`flex flex-col items-center justify-center gap-1 min-w-[56px] min-h-[44px] px-2 py-1 rounded-xl transition-colors ${
-            sidebarOpen || ['categories', 'users', 'media', 'settings'].includes(activeTab)
+            sidebarOpen || ['cards', 'worldwide', 'notifications', 'categories', 'users', 'media', 'settings'].includes(activeTab)
               ? 'text-[#F04478]'
               : 'text-[#B8B4BC] hover:text-white'
           }`}

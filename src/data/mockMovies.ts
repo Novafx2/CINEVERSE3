@@ -1,4 +1,5 @@
 import { MovieItem } from '../types/movie';
+import { WORLDWIDE_SEED_TITLES } from './worldwideSeedCatalog';
 
 export const mockMovies: MovieItem[] = [
   {
@@ -12,6 +13,8 @@ export const mockMovies: MovieItem[] = [
     matchScore: 98,
     popularity: 9800,
     language: 'English',
+    countryOfOrigin: 'US',
+    filmIndustry: 'Hollywood & American Independent Cinema',
     duration: '2h 18m',
     synopsis: 'In a rain-drenched megacity dominated by sentient neural networks, an elite code-breaker uncovers a syndicate manipulating human memories through encrypted quantum streams.',
     posterUrl: '/src/assets/images/poster_cyber_thriller_1796158794894.jpg',
@@ -300,7 +303,14 @@ export const genresList = [
   'Animation',
   'Mystery',
   'Documentary',
-  'Fantasy'
+  'Fantasy',
+  'Crime',
+  'Romance',
+  'Historical',
+  'Comedy',
+  'Adventure',
+  'Horror',
+  'Family'
 ];
 
 export const languagesList = [
@@ -308,10 +318,25 @@ export const languagesList = [
   'Hindi',
   'Urdu',
   'English',
-  'Hindi Dubbed',
-  'Punjabi',
+  'French',
   'Korean',
   'Japanese',
   'Spanish',
-  'French'
+  'German',
+  'Italian',
+  'Turkish',
+  'Chinese',
+  'Portuguese',
+  'Arabic',
+  'Thai',
+  'Indonesian',
+  'Punjabi',
+  'Hindi Dubbed'
+];
+
+// Combine base mock movies and worldwide seed catalogue without duplicates
+const baseMovieIds = new Set(mockMovies.map((m) => m.id));
+export const initialWorldwideMovies: MovieItem[] = [
+  ...mockMovies,
+  ...WORLDWIDE_SEED_TITLES.filter((m) => !baseMovieIds.has(m.id)),
 ];

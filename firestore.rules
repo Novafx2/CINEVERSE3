@@ -71,6 +71,34 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    function isValidId(id) {
+      return id is string && id.matches('^[a-zA-Z0-9_\\-]{8,128}$');
+    }
+
+    function isValidPushSubscription(data, subscriptionId) {
+      return data.keys().hasOnly([
+        'subscriptionId',
+        'installId',
+        'token',
+        'userId',
+        'enabled',
+        'topics',
+        'platform',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(subscriptionId)
+      && data.subscriptionId == subscriptionId
+      && data.installId is string && data.installId.size() >= 8 && data.installId.size() <= 128
+      && data.enabled is bool
+      && (!('token' in data) || (data.token is string && data.token.size() <= 512))
+      && (!('userId' in data) || data.userId == null || (isSignedIn() && data.userId == request.auth.uid))
+      && (!('topics' in data) || (data.topics is list && data.topics.size() <= 10))
+      && (!('platform' in data) || (data.platform is string && data.platform.size() <= 60))
+      && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 60))
+      && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 60));
+    }
+
     // Secure user collection & subcollections
     match /users/{userId} {
       allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
@@ -83,6 +111,30 @@ service cloud.firestore {
       match /watchProgress/{contentId} {
         allow read, write: if isSignedIn() && request.auth.uid == userId;
       }
+    }
+
+    // Push Subscriptions: no public listing; owner/installId-scoped writes with strict schema validation
+    match /pushSubscriptions/{subscriptionId} {
+      allow list: if isAdmin();
+      allow get: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidPushSubscription(request.resource.data, subscriptionId);
+      allow update: if isValidPushSubscription(request.resource.data, subscriptionId)
+        && request.resource.data.installId == resource.data.installId
+        && (isAdmin() || !('userId' in resource.data) || resource.data.userId == null || (isSignedIn() && resource.data.userId == request.auth.uid));
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // Global push notification settings (non-PII toggle readable, admin-only write)
+    match /notificationSettings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(['autoNotifyOnPublish', 'updatedAt'])
+        && request.resource.data.autoNotifyOnPublish is bool;
+    }
+
+    // Admin push notification broadcast history
+    match /notificationLogs/{logId} {
+      allow read, write: if isAdmin();
     }
   }
 }

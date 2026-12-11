@@ -21,6 +21,16 @@ import { MovieItem } from './src/types/movie';
 import { initializeApp as initFirebaseAdminApp, getApps as getFirebaseAdminApps } from 'firebase-admin/app';
 import { getAuth as getFirebaseAdminAuth } from 'firebase-admin/auth';
 import { inspectVideoLinkSafely } from './src/services/linkInspector';
+import {
+  searchExternalMetadata,
+  fetchExternalMetadataDetails,
+  getMetadataProviderStatuses
+} from './src/services/serverMetadataService';
+import {
+  dispatchPushNotificationBroadcast,
+  registerServerPushSubscription,
+  unregisterServerPushSubscription
+} from './src/services/serverPushService';
 
 const PRIMARY_OWNER_ADMIN_EMAIL = 'novafx22007@gmail.com';
 
@@ -103,6 +113,10 @@ function parseServerRoute(rawPath: string, query: Record<string, any>): SeoRoute
       return { kind: 'collection', slug };
     }
     return { kind: 'not-found', path: pathname };
+  }
+  if (pathname.startsWith('/country/')) {
+    const slug = decodeURIComponent(pathname.slice('/country/'.length)).toLowerCase().trim();
+    if (slug) return { kind: 'country', slug };
   }
   if (pathname.startsWith('/movie/')) {
     const slugOrId = decodeURIComponent(pathname.slice('/movie/'.length));
@@ -320,6 +334,206 @@ async function startServer() {
         message: err?.message || 'Unable to inspect link.'
       });
     }
+  });
+
+  app.get('/api/metadata/providers', (_req, res) => {
+    res.status(200).json({ providers: getMetadataProviderStatuses() });
+  });
+
+  app.get('/api/metadata/search', async (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q : '';
+    const pageRaw = typeof req.query.page === 'string' ? parseInt(req.query.page, 10) : 1;
+    const page = Number.isNaN(pageRaw) || pageRaw < 1 ? 1 : pageRaw;
+    const rawType = typeof req.query.type === 'string' ? req.query.type : 'all';
+    const typeFilter: 'all' | 'movie' | 'tv' =
+      rawType === 'movie' ? 'movie' : rawType === 'tv' ? 'tv' : 'all';
+
+    if (!q.trim()) {
+      res.status(400).json({ error: 'MISSING_QUERY', message: 'Provide query parameter ?q=...' });
+      return;
+    }
+    try {
+      const data = await searchExternalMetadata(q, page, typeFilter);
+      res.status(200).json(data);
+    } catch (err: any) {
+      res.status(500).json({ error: 'SEARCH_FAILED', message: err?.message || 'Failed to search metadata' });
+    }
+  });
+
+  app.get('/api/metadata/details', async (req, res) => {
+    const id = typeof req.query.id === 'string' ? req.query.id : '';
+    if (!id.trim()) {
+      res.status(400).json({ error: 'MISSING_ID', message: 'Provide id parameter ?id=...' });
+      return;
+    }
+    try {
+      const details = await fetchExternalMetadataDetails(id);
+      if (!details) {
+        res.status(404).json({ error: 'NOT_FOUND', message: 'Metadata details not found' });
+        return;
+      }
+      res.status(200).json(details);
+    } catch (err: any) {
+      res.status(500).json({ error: 'DETAILS_FAILED', message: err?.message || 'Failed to fetch details' });
+    }
+  });
+
+  app.get('/api/notifications/config', (_req, res) => {
+    const fbConfig = getFirebaseConfig();
+    const vapidKey = (process.env.VITE_FIREBASE_VAPID_KEY || '').trim();
+    res.status(200).json({
+      projectId: fbConfig.projectId,
+      messagingSenderId: (fbConfig as any).messagingSenderId || '',
+      hasVapidKey: Boolean(vapidKey),
+      vapidKey
+    });
+  });
+
+  app.post('/api/notifications/subscribe', async (req, res) => {
+    const subscriptionId =
+      typeof req.body?.subscriptionId === 'string' ? req.body.subscriptionId.trim() : '';
+    const installId =
+      typeof req.body?.installId === 'string' ? req.body.installId.trim() : '';
+    if (!subscriptionId || !installId || !/^[a-zA-Z0-9_-]{8,128}$/.test(subscriptionId)) {
+      res.status(400).json({
+        error: 'INVALID_INPUT',
+        message: 'Valid subscriptionId and installId are required.'
+      });
+      return;
+    }
+
+    let userId: string | null = null;
+    const authHeader = req.headers.authorization || '';
+    const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+    if (tokenMatch?.[1]) {
+      try {
+        const fbConfig = getFirebaseConfig();
+        if (fbConfig.projectId && getFirebaseAdminApps().length === 0) {
+          initFirebaseAdminApp({ projectId: fbConfig.projectId });
+        }
+        const decoded = await getFirebaseAdminAuth().verifyIdToken(tokenMatch[1]);
+        userId = decoded.uid;
+      } catch {
+        // Optional auth header ignored if expired
+      }
+    }
+
+    const stored = registerServerPushSubscription({
+      subscriptionId,
+      installId,
+      token: typeof req.body?.token === 'string' ? req.body.token : '',
+      userId,
+      topics: Array.isArray(req.body?.topics) ? req.body.topics : undefined
+    });
+
+    res.status(200).json({ ok: true, subscriptionId: stored.subscriptionId, enabled: stored.enabled });
+  });
+
+  app.post('/api/notifications/unsubscribe', (req, res) => {
+    const subscriptionId =
+      typeof req.body?.subscriptionId === 'string' ? req.body.subscriptionId.trim() : '';
+    if (!subscriptionId) {
+      res.status(400).json({ error: 'INVALID_INPUT', message: 'subscriptionId is required.' });
+      return;
+    }
+    unregisterServerPushSubscription(subscriptionId);
+    res.status(200).json({ ok: true, subscriptionId, enabled: false });
+  });
+
+  app.post('/api/notifications/send', async (req, res) => {
+    const authHeader = req.headers.authorization || '';
+    const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+    if (!tokenMatch?.[1]) {
+      res.status(401).json({
+        error: 'UNAUTHORIZED',
+        message: 'Admin sign-in is required to send push notifications.'
+      });
+      return;
+    }
+
+    const fbConfig = getFirebaseConfig();
+    if (!fbConfig.projectId) {
+      res.status(503).json({
+        error: 'CONFIG_UNAVAILABLE',
+        message: 'Firebase project configuration is unavailable.'
+      });
+      return;
+    }
+
+    let adminUid = '';
+    try {
+      if (getFirebaseAdminApps().length === 0) {
+        initFirebaseAdminApp({ projectId: fbConfig.projectId });
+      }
+      const decoded = await getFirebaseAdminAuth().verifyIdToken(tokenMatch[1]);
+      adminUid = decoded.uid;
+      let isAuthorizedAdmin =
+        decoded.email?.toLowerCase() === PRIMARY_OWNER_ADMIN_EMAIL && decoded.email_verified === true;
+
+      if (!isAuthorizedAdmin) {
+        const dbId = fbConfig.firestoreDatabaseId || '(default)';
+        const adminDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+          fbConfig.projectId
+        )}/databases/${encodeURIComponent(dbId)}/documents/admins/${encodeURIComponent(decoded.uid)}`;
+        const adminResp = await fetch(adminDocUrl, {
+          headers: { Authorization: `Bearer ${tokenMatch[1]}` }
+        });
+        isAuthorizedAdmin = adminResp.ok;
+      }
+
+      if (!isAuthorizedAdmin) {
+        res.status(403).json({
+          error: 'FORBIDDEN',
+          message: 'Administrator privileges are required to broadcast push notifications.'
+        });
+        return;
+      }
+    } catch {
+      res.status(401).json({
+        error: 'INVALID_TOKEN',
+        message: 'Invalid or expired authentication session.'
+      });
+      return;
+    }
+
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '/';
+    const contentType =
+      req.body?.contentType === 'tv' || req.body?.contentType === 'episode'
+        ? req.body.contentType
+        : 'movie';
+
+    if (!title || !message) {
+      res.status(400).json({
+        error: 'INVALID_INPUT',
+        message: 'Notification title and message are required.'
+      });
+      return;
+    }
+
+    const safeUrl = rawUrl.startsWith('/') ? rawUrl : '/';
+
+    const result = await dispatchPushNotificationBroadcast(
+      {
+        title,
+        message,
+        contentType,
+        movieId: typeof req.body?.movieId === 'string' ? req.body.movieId : '',
+        url: safeUrl,
+        posterUrl: typeof req.body?.posterUrl === 'string' ? req.body.posterUrl : '',
+        isTest: Boolean(req.body?.isTest),
+        dedupKey: typeof req.body?.dedupKey === 'string' ? req.body.dedupKey : undefined
+      },
+      {
+        projectId: fbConfig.projectId,
+        databaseId: fbConfig.firestoreDatabaseId || '(default)',
+        adminBearerToken: tokenMatch[1],
+        adminUid
+      }
+    );
+
+    res.status(200).json(result);
   });
 
   // Streaming configurations are stored separately in Firestore `streamingConfigs/{contentId}`
