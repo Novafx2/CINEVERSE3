@@ -363,7 +363,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header className="fixed top-0 inset-x-0 z-40 px-2.5 sm:px-5 pt-2 sm:pt-2.5 pointer-events-none">
       <div
-        className={`pointer-events-auto max-w-[1380px] mx-auto rounded-2xl transition-all duration-300 relative ${
+        className={`pointer-events-auto max-w-[1380px] lg:max-w-[1640px] xl:max-w-[1780px] mx-auto rounded-2xl transition-all duration-300 relative ${
           isLight
             ? isScrolled
               ? 'bg-white/86 backdrop-blur-2xl backdrop-saturate-150 border border-black/10 shadow-[0_12px_34px_rgba(15,15,25,0.14)]'

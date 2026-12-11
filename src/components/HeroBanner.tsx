@@ -294,7 +294,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       </div>
 
       {/* Left-Side Movie Information */}
-      <div className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-16 lg:px-20 pt-24 sm:pt-24 pb-16 sm:pb-20">
+      <div className="relative z-10 max-w-7xl lg:max-w-[1600px] xl:max-w-[1760px] mx-auto w-full px-5 sm:px-16 lg:px-20 xl:px-28 pt-24 sm:pt-24 pb-16 sm:pb-20">
         <div key={activeMovie.id} className="hero-text-fade max-w-xl flex flex-col items-start gap-2 sm:gap-2.5">
           {leadTalent && (
             <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.34em] text-white/90 drop-shadow">

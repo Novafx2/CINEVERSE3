@@ -40,7 +40,7 @@ export const MovieRow: React.FC<MovieRowProps> = ({
   if (!movies || movies.length === 0) return null;
 
   return (
-    <section aria-label={title} className="w-full py-2.5 sm:py-4 px-3.5 sm:px-6 max-w-[1380px] mx-auto">
+    <section aria-label={title} className="w-full py-2.5 sm:py-4 px-3.5 sm:px-6 md:px-10 lg:px-16 max-w-[1380px] md:max-w-[1580px] lg:max-w-[1720px] xl:max-w-[1840px] mx-auto">
       <div className="flex items-center justify-between gap-3 mb-2.5 sm:mb-3.5">
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
           {icon ? (
