@@ -418,16 +418,16 @@ html.light main .cine-btn-secondary:not(section[aria-label="Featured movies show
   border-color: rgba(229, 9, 53, 0.5);
 }
 
-html.light main .text-white:not(section[aria-label="Featured movies showcase"] *):not(section[aria-label="Explore Worldwide Cinema by Country"] *):not(section[aria-label="Continue Watching"] article *):not(.cine-btn-primary):not(.cine-btn-primary *):not(article .aspect-\[2\/3\] *):not(article.aspect-\[2\/3\] *):not(.bg-\[\#E50935\]):not(.bg-\[\#E50935\] *) {
+html.light main .text-white:not(section[aria-label="Featured movies showcase"] *):not(section[aria-label="Explore Worldwide Cinema by Country"] *):not(section[aria-label="Country TV Channels Directory"] *):not(.cv-tv-glass-surface *):not(section[aria-label="Continue Watching"] article *):not(.cine-btn-primary):not(.cine-btn-primary *):not(article .aspect-\[2\/3\] *):not(article.aspect-\[2\/3\] *):not(.bg-\[\#E50935\]):not(.bg-\[\#E50935\] *) {
   color: #111116;
 }
 
-html.light main .text-\[\#B8B4BC\]:not(section[aria-label="Featured movies showcase"] *):not(article .aspect-\[2\/3\] *):not(article.aspect-\[2\/3\] *) {
+html.light main .text-\[\#B8B4BC\]:not(section[aria-label="Featured movies showcase"] *):not(section[aria-label="Country TV Channels Directory"] *):not(.cv-tv-glass-surface *):not(article .aspect-\[2\/3\] *):not(article.aspect-\[2\/3\] *) {
   color: #52525E;
 }
 
-html.light main .bg-\[\#141017\]:not(section[aria-label="Featured movies showcase"] *):not(article .aspect-\[2\/3\] *):not(article.aspect-\[2\/3\] *),
-html.light main .bg-\[\#19151B\]:not(section[aria-label="Featured movies showcase"] *):not(article .aspect-\[2\/3\] *):not(article.aspect-\[2\/3\] *) {
+html.light main .bg-\[\#141017\]:not(section[aria-label="Featured movies showcase"] *):not(section[aria-label="Country TV Channels Directory"] *):not(.cv-tv-glass-surface *):not(article .aspect-\[2\/3\] *):not(article.aspect-\[2\/3\] *),
+html.light main .bg-\[\#19151B\]:not(section[aria-label="Featured movies showcase"] *):not(section[aria-label="Country TV Channels Directory"] *):not(.cv-tv-glass-surface *):not(article .aspect-\[2\/3\] *):not(article.aspect-\[2\/3\] *) {
   background-color: #FFFFFF;
   border-color: rgba(17, 17, 22, 0.1);
 }
@@ -450,3 +450,64 @@ html.light footer .hover\:text-white:hover {
   color: #09090D;
 }
 
+/* World Cinema Country TV Channels — Liquid Glass Design System */
+.cv-tv-glass-hero {
+  background:
+    linear-gradient(125deg, rgba(6, 20, 48, 0.92) 0%, rgba(4, 12, 30, 0.95) 52%, rgba(7, 24, 58, 0.92) 100%) padding-box,
+    linear-gradient(105deg, rgba(56, 189, 248, 0.55) 0%, rgba(37, 99, 235, 0.35) 50%, rgba(56, 189, 248, 0.55) 100%) border-box;
+  border: 1px solid transparent;
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+  box-shadow:
+    0 24px 60px -18px rgba(0, 0, 0, 0.95),
+    0 0 42px -16px rgba(56, 189, 248, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.cv-tv-glass-container {
+  background:
+    linear-gradient(135deg, rgba(8, 22, 50, 0.78) 0%, rgba(5, 13, 32, 0.84) 55%, rgba(9, 25, 56, 0.78) 100%) padding-box,
+    linear-gradient(105deg, rgba(56, 189, 248, 0.38) 0%, rgba(37, 99, 235, 0.22) 52%, rgba(125, 211, 252, 0.34) 100%) border-box;
+  border: 1px solid transparent;
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
+  backdrop-filter: blur(20px) saturate(155%);
+  box-shadow:
+    0 20px 48px -18px rgba(0, 0, 0, 0.9),
+    0 0 32px -16px rgba(56, 189, 248, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.cv-tv-glass-card {
+  background: linear-gradient(160deg, rgba(13, 32, 68, 0.72) 0%, rgba(6, 15, 36, 0.86) 100%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  backdrop-filter: blur(18px) saturate(155%);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  box-shadow:
+    0 14px 32px -16px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.cv-tv-glass-card:hover {
+  border-color: rgba(56, 189, 248, 0.68);
+  box-shadow:
+    0 18px 40px -14px rgba(2, 132, 199, 0.42),
+    0 0 24px -8px rgba(56, 189, 248, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.cv-tv-watch-btn {
+  background: linear-gradient(180deg, #2563EB 0%, #1D4ED8 100%);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  box-shadow:
+    0 8px 20px -6px rgba(37, 99, 235, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transition: filter 180ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease;
+}
+
+.cv-tv-watch-btn:hover {
+  filter: brightness(1.1);
+  box-shadow:
+    0 10px 24px -6px rgba(56, 189, 248, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}

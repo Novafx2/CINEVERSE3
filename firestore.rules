@@ -215,5 +215,79 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidAdminActivity(request.resource.data, activityId);
       allow delete: if isAdmin() && isValidId(activityId);
     }
+
+    function isValidTvDocId(id) {
+      return id is string && id.matches('^[a-zA-Z0-9_\\-]{2,128}$');
+    }
+
+    function isValidTvCountry(data, countryId) {
+      return isValidTvDocId(countryId)
+        && data.keys().hasAll(['id', 'name', 'slug', 'order', 'enabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'name', 'slug', 'countryCode', 'subtitle',
+          'flagUrl', 'flagPublicId', 'order', 'enabled', 'createdAt', 'updatedAt'
+        ])
+        && data.id == countryId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 100
+        && data.order is number
+        && data.enabled is bool
+        && data.createdAt is string && data.createdAt.size() <= 60
+        && data.updatedAt is string && data.updatedAt.size() <= 60
+        && (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() <= 4))
+        && (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 200))
+        && (!('flagUrl' in data) || (data.flagUrl is string && data.flagUrl.size() <= 1000))
+        && (!('flagPublicId' in data) || (data.flagPublicId is string && data.flagPublicId.size() <= 300));
+    }
+
+    function isValidTvChannel(data, channelId) {
+      return isValidTvDocId(channelId)
+        && data.keys().hasAll([
+          'id', 'countryId', 'name', 'description',
+          'youtubeChannelUrl', 'liveVerified', 'order', 'enabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'countryId', 'name', 'description', 'category',
+          'logoUrl', 'logoPublicId', 'youtubeChannelUrl', 'youtubeLiveUrl',
+          'liveVerified', 'liveCheckNote', 'lastVerifiedAt', 'order', 'enabled',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == channelId
+        && isValidTvDocId(data.countryId)
+        && exists(/databases/$(database)/documents/tvCountries/$(data.countryId))
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.description is string && data.description.size() <= 500
+        && data.youtubeChannelUrl is string && data.youtubeChannelUrl.size() >= 8 && data.youtubeChannelUrl.size() <= 1000
+        && data.liveVerified is bool
+        && data.order is number
+        && data.enabled is bool
+        && data.createdAt is string && data.createdAt.size() <= 60
+        && data.updatedAt is string && data.updatedAt.size() <= 60
+        && (!('category' in data) || (data.category is string && data.category.size() <= 80))
+        && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 1000))
+        && (!('logoPublicId' in data) || (data.logoPublicId is string && data.logoPublicId.size() <= 300))
+        && (!('youtubeLiveUrl' in data) || (data.youtubeLiveUrl is string && data.youtubeLiveUrl.size() <= 1000))
+        && (!('liveCheckNote' in data) || (data.liveCheckNote is string && data.liveCheckNote.size() <= 300))
+        && (!('lastVerifiedAt' in data) || (data.lastVerifiedAt is string && data.lastVerifiedAt.size() <= 60));
+    }
+
+    // World Cinema Country TV Directory: enabled countries/channels readable publicly; admin-only writes
+    match /tvCountries/{countryId} {
+      allow read: if isAdmin() || resource.data.enabled == true;
+      allow create: if isAdmin() && isValidTvCountry(request.resource.data, countryId);
+      allow update: if isAdmin()
+        && isValidTvCountry(request.resource.data, countryId)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin() && isValidTvDocId(countryId);
+    }
+
+    match /tvChannels/{channelId} {
+      allow read: if isAdmin() || resource.data.enabled == true;
+      allow create: if isAdmin() && isValidTvChannel(request.resource.data, channelId);
+      allow update: if isAdmin()
+        && isValidTvChannel(request.resource.data, channelId)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin() && isValidTvDocId(channelId);
+    }
   }
 }

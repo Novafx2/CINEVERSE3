@@ -17,7 +17,7 @@ import { MoviesView } from './components/MoviesView';
 import { TvSeriesView } from './components/TvSeriesView';
 import { DiscoverySections } from './components/DiscoverySections';
 import { Footer } from './components/Footer';
-import { AdminDashboard } from './components/admin/AdminDashboard';
+import { AdminDashboard, AdminSectionId, ContentSubTabId } from './components/admin/AdminDashboard';
 import { MovieCard } from './components/MovieCard';
 import { isPublishedContent } from './services/searchService';
 import {
@@ -30,6 +30,7 @@ import { TermsOfServiceView } from './components/TermsOfServiceView';
 import { GenreCollectionView } from './components/GenreCollectionView';
 import { MovieDetailPage } from './components/MovieDetailPage';
 import { CountryLandingPage } from './components/CountryLandingPage';
+import { WorldCinemaTvDirectoryPage } from './components/world/WorldCinemaTvDirectoryPage';
 import { AboutView } from './components/AboutView';
 import { ContactView } from './components/ContactView';
 import { SurpriseMeWidget } from './components/SurpriseMeWidget';
@@ -63,6 +64,7 @@ type RouteState =
   | { kind: 'categories' }
   | { kind: 'genre'; slug: string }
   | { kind: 'collection'; slug: string }
+  | { kind: 'world-cinema' }
   | { kind: 'country'; slug: string }
   | { kind: 'movie'; slugOrId: string }
   | { kind: 'search'; q?: string; lang?: string; genre?: string }
@@ -126,6 +128,10 @@ function parseRouteFromLocation(): RouteState {
     return { kind: 'not-found', path: pathname };
   }
 
+  if (pathname === '/world-cinema' || pathname === '/world-cinema/tv-channels') {
+    return { kind: 'world-cinema' };
+  }
+
   if (pathname.startsWith('/country/')) {
     const slug = decodeURIComponent(pathname.slice('/country/'.length)).toLowerCase().trim();
     if (slug) return { kind: 'country', slug };
@@ -157,6 +163,9 @@ function routeToNavTab(route: RouteState): string {
     case 'genre':
     case 'collection':
       return 'categories';
+    case 'world-cinema':
+    case 'country':
+      return 'worldwide';
     default:
       return '';
   }
@@ -172,6 +181,8 @@ function tabToPath(tab: string): string {
       return '/tv-series';
     case 'web-series':
       return '/tv-series?view=web-series';
+    case 'world-cinema':
+      return '/world-cinema';
     case 'trending':
       return '/trending';
     case 'categories':
@@ -197,6 +208,10 @@ function tabToPath(tab: string): string {
 
 function MainAppContent() {
   const [route, setRoute] = useState<RouteState>(() => parseRouteFromLocation());
+  const [adminEntryTarget, setAdminEntryTarget] = useState<{
+    tab?: AdminSectionId;
+    contentSubTab?: ContentSubTabId;
+  } | null>(null);
   const [modalMovie, setModalMovie] = useState<MovieItem | null>(null);
   const [playingState, setPlayingState] = useState<{
     movie: MovieItem;
@@ -379,8 +394,23 @@ function MainAppContent() {
     setPlayingState({ movie, seasonIdx, episodeIdx });
   };
 
+  const openAdminCountryTv = () => {
+    setAdminEntryTarget({ tab: 'content', contentSubTab: 'country-tv' });
+    navigateToPath('/admin');
+  };
+
   if (route.kind === 'admin') {
-    return <AdminDashboard onExitAdmin={() => navigateToPath('/')} />;
+    return (
+      <AdminDashboard
+        initialTab={adminEntryTarget?.tab}
+        initialContentSubTab={adminEntryTarget?.contentSubTab}
+        onExitAdmin={() => {
+          setAdminEntryTarget(null);
+          navigateToPath('/');
+        }}
+        onOpenWorldCinema={() => navigateToPath('/world-cinema')}
+      />
+    );
   }
 
   const heroMovie =
@@ -411,6 +441,7 @@ function MainAppContent() {
         movies={movies}
         onSelectMovie={handleOpenMoviePage}
         onNavigateToCountry={(slug) => navigateToPath(`/country/${slug}`)}
+        onNavigateToWorldCinema={() => navigateToPath('/world-cinema')}
         onSearchSubmit={(q) => {
           setSearchQuery(q);
           setSearchGenre('All');
@@ -445,6 +476,7 @@ function MainAppContent() {
               }}
               onNavigatePath={(path) => navigateToPath(path)}
               onNavigateToCountry={(slug) => navigateToPath(`/country/${slug}`)}
+              onNavigateToWorldCinema={() => navigateToPath('/world-cinema')}
             />
           </div>
         )}
@@ -533,6 +565,13 @@ function MainAppContent() {
           />
         )}
 
+        {route.kind === 'world-cinema' && (
+          <WorldCinemaTvDirectoryPage
+            onNavigateHome={() => navigateToPath('/')}
+            onOpenAdminCountryTv={openAdminCountryTv}
+          />
+        )}
+
         {route.kind === 'country' && (
           <CountryLandingPage
             countrySlug={route.slug}
@@ -540,6 +579,8 @@ function MainAppContent() {
             onSelectMovie={handleOpenMoviePage}
             onNavigateHome={() => navigateToPath('/')}
             onNavigateToCountry={(slug) => navigateToPath(`/country/${slug}`)}
+            onNavigateToWorldCinema={() => navigateToPath('/world-cinema')}
+            onOpenAdminCountryTv={openAdminCountryTv}
           />
         )}
 

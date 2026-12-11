@@ -204,6 +204,60 @@
         "createdAt": { "type": "string", "maxLength": 60 }
       },
       "required": ["id", "action", "category", "summary", "actorUid", "createdAt"]
+    },
+    "TvCountry": {
+      "title": "TvCountry",
+      "description": "Admin-managed country container for the World Cinema Country TV Channels directory",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "slug": { "type": "string", "maxLength": 100 },
+        "countryCode": { "type": "string", "maxLength": 4 },
+        "subtitle": { "type": "string", "maxLength": 200 },
+        "flagUrl": { "type": "string", "maxLength": 1000 },
+        "flagPublicId": { "type": "string", "maxLength": 300 },
+        "order": { "type": "number" },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "name", "slug", "order", "enabled", "createdAt", "updatedAt"]
+    },
+    "TvChannel": {
+      "title": "TvChannel",
+      "description": "Admin-managed TV channel card within a country container for World Cinema",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "countryId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "maxLength": 80 },
+        "logoUrl": { "type": "string", "maxLength": 1000 },
+        "logoPublicId": { "type": "string", "maxLength": 300 },
+        "youtubeChannelUrl": { "type": "string", "maxLength": 1000 },
+        "youtubeLiveUrl": { "type": "string", "maxLength": 1000 },
+        "liveVerified": { "type": "boolean" },
+        "liveCheckNote": { "type": "string", "maxLength": 300 },
+        "lastVerifiedAt": { "type": "string", "maxLength": 60 },
+        "order": { "type": "number" },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": [
+        "id",
+        "countryId",
+        "name",
+        "description",
+        "youtubeChannelUrl",
+        "liveVerified",
+        "order",
+        "enabled",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -270,6 +324,14 @@
     "/adminActivity/{activityId}": {
       "schema": { "$ref": "#/entities/AdminActivity" },
       "description": "Admin-only website activity and change log"
+    },
+    "/tvCountries/{countryId}": {
+      "schema": { "$ref": "#/entities/TvCountry" },
+      "description": "Enabled TV countries for World Cinema directory (admin-managed)"
+    },
+    "/tvChannels/{channelId}": {
+      "schema": { "$ref": "#/entities/TvChannel" },
+      "description": "Country TV channels for World Cinema directory (admin-managed)"
     }
   }
 }

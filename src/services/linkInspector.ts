@@ -70,7 +70,7 @@ function isPrivateOrReservedIp(ip: string): boolean {
   return true;
 }
 
-async function assertSafeOutboundUrl(rawUrl: string): Promise<URL> {
+export async function assertSafeOutboundUrl(rawUrl: string): Promise<URL> {
   const parsed = new URL(rawUrl);
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw new Error('Only HTTP and HTTPS protocols are allowed.');

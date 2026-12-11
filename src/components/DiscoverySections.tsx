@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Compass, Globe, ArrowRight, Film, Play, Flame } from 'lucide-react';
+import { Compass, Globe, ArrowRight, Film, Play, Flame, Radio } from 'lucide-react';
 import { MovieItem } from '../types/movie';
 import { MovieRow } from './MovieRow';
 import { genresList, languagesList } from '../data/mockMovies';
@@ -21,6 +21,7 @@ interface DiscoverySectionsProps {
   onFilterByLanguage: (language: string) => void;
   onNavigatePath?: (path: string) => void;
   onNavigateToCountry?: (slug: string) => void;
+  onNavigateToWorldCinema?: () => void;
 }
 
 function matchesGenreKeywords(item: MovieItem, keywords: string[]): boolean {
@@ -36,7 +37,8 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
   onFilterByGenre,
   onFilterByLanguage,
   onNavigatePath,
-  onNavigateToCountry
+  onNavigateToCountry,
+  onNavigateToWorldCinema
 }) => {
   const { selectedCountry } = useCountryPreference();
   const { getProgress } = useAuth();
@@ -253,14 +255,26 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
               </h2>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setCountryModalOpen(true)}
-              className="cv-see-all-pill inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold text-white shrink-0"
-            >
-              <span>View All</span>
-              <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  onNavigateToWorldCinema ? onNavigateToWorldCinema() : navigateTo('/world-cinema')
+                }
+                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold text-sky-100 bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 transition-colors shrink-0"
+              >
+                <Radio className="w-3.5 h-3.5 text-sky-300" />
+                <span>Country TV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCountryModalOpen(true)}
+                className="cv-see-all-pill inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold text-white shrink-0"
+              >
+                <span>View All</span>
+                <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+              </button>
+            </div>
           </div>
 
           <div className="flex items-stretch gap-2 overflow-x-auto scrollbar-none pb-0.5 relative z-10 snap-x snap-mandatory">
@@ -763,6 +777,9 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
         isOpen={countryModalOpen}
         onClose={() => setCountryModalOpen(false)}
         onNavigateToCountry={onNavigateToCountry}
+        onNavigateToWorldCinema={
+          onNavigateToWorldCinema ? onNavigateToWorldCinema : () => navigateTo('/world-cinema')
+        }
       />
     </div>
   );

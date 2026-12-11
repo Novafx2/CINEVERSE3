@@ -41,6 +41,7 @@ import {
   generateAndUploadPosterWithCloudflare,
   getCloudflarePosterStatus
 } from './src/services/serverCloudflarePoster';
+import { verifyTvLiveStreamSafely } from './src/services/tvLiveVerifier';
 
 const PRIMARY_OWNER_ADMIN_EMAIL = 'novafx22007@gmail.com';
 
@@ -196,6 +197,9 @@ function parseServerRoute(rawPath: string, query: Record<string, any>): SeoRoute
       return { kind: 'collection', slug };
     }
     return { kind: 'not-found', path: pathname };
+  }
+  if (pathname === '/world-cinema' || pathname === '/world-cinema/tv-channels') {
+    return { kind: 'world-cinema' };
   }
   if (pathname.startsWith('/country/')) {
     const slug = decodeURIComponent(pathname.slice('/country/'.length)).toLowerCase().trim();
@@ -762,6 +766,46 @@ async function startServer() {
       pendingCount,
       message: `Processed ${sources.length} sources for ${rawCountry}. Ingested ${ingestedItems.length} items (${publishedCount} published, ${pendingCount} pending review).`
     });
+  });
+
+  // World Cinema Country TV: Admin-authenticated Live Stream Verification
+  app.post('/api/tv/verify-live', async (req, res) => {
+    const verified = await verifyAdminRequest(req, res, 'verify live TV stream status');
+    if (!verified) return;
+
+    const youtubeLiveUrl =
+      typeof req.body?.youtubeLiveUrl === 'string' ? req.body.youtubeLiveUrl.trim() : '';
+    const youtubeChannelUrl =
+      typeof req.body?.youtubeChannelUrl === 'string' ? req.body.youtubeChannelUrl.trim() : '';
+
+    if (!youtubeLiveUrl && !youtubeChannelUrl) {
+      res.status(400).json({
+        error: 'INVALID_INPUT',
+        message: 'Provide a YouTube Live URL or YouTube Channel URL to verify.'
+      });
+      return;
+    }
+
+    if (youtubeLiveUrl.length > 2048 || youtubeChannelUrl.length > 2048) {
+      res.status(400).json({
+        error: 'INVALID_INPUT',
+        message: 'URL must be 2048 characters or fewer.'
+      });
+      return;
+    }
+
+    try {
+      const result = await verifyTvLiveStreamSafely({
+        youtubeLiveUrl: youtubeLiveUrl || undefined,
+        youtubeChannelUrl: youtubeChannelUrl || undefined
+      });
+      res.status(200).json(result);
+    } catch (err: any) {
+      res.status(500).json({
+        error: 'LIVE_VERIFICATION_FAILED',
+        message: err?.message || 'Unable to verify live stream status.'
+      });
+    }
   });
 
   // Return clean JSON 404 for any unmatched /api/* route instead of HTML SPA fallback

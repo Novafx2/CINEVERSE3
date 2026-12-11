@@ -1,10 +1,9 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import {
-  ArrowLeft, Film, Tv, Play, ExternalLink, Globe, Star, Sparkles,
-  Filter, ChevronRight, Info, Plus, Edit2, Trash2, Rss, Hash,
-  RefreshCw, CheckCircle2, Clock, Flame, Radio, Music, Eye
+  ArrowLeft, Tv, Play, Globe, Star,
+  ChevronRight, Plus, Edit2, Trash2, Hash,
+  RefreshCw, CheckCircle2, Clock, Flame, Radio
 } from 'lucide-react';
-import { CountryDefinition } from '../types/country';
 import { MovieItem } from '../types/movie';
 import { getAllCountries, getCountryBySlug } from '../data/worldwideCountries';
 import { useCountryPreference } from '../utils/countryPreference';
@@ -14,8 +13,7 @@ import { useAuth } from '../context/AuthContext';
 import {
   CountryContentItem,
   CountryTopicItem,
-  CountryFeedSource,
-  CountryCategory
+  CountryFeedSource
 } from '../types/countryContent';
 import {
   getCountryContentItems,
@@ -32,6 +30,7 @@ import {
   deleteCountrySource,
   triggerCountrySourceSync
 } from '../services/countryContentService';
+import { fetchTvChannels, fetchTvCountries } from '../services/tvChannelService';
 import { CountryAdminBar } from './country/CountryAdminBar';
 import {
   AddEditItemModal,
@@ -40,31 +39,33 @@ import {
   ManageTopicsModal,
   PlayCountryVideoModal
 } from './country/CountryContentModals';
+import { CountryTvChannelsSection } from './world/CountryTvChannelsSection';
 
 interface CountryLandingPageProps {
   countrySlug: string;
   movies: MovieItem[];
-  onSelectMovie: (movie: MovieItem) => void;
+  onSelectMovie?: (movie: MovieItem) => void;
   onNavigateHome: () => void;
   onNavigateToCountry: (slug: string) => void;
+  onNavigateToWorldCinema?: () => void;
+  onOpenAdminCountryTv?: () => void;
 }
 
 type CountrySectionTab =
   | 'overview'
   | 'dramas'
-  | 'news'
+  | 'channels'
   | 'topics'
-  | 'movies'
-  | 'playlists'
-  | 'episodes'
   | 'review';
 
 export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
   countrySlug,
-  movies,
-  onSelectMovie,
+  movies: _movies,
+  onSelectMovie: _onSelectMovie,
   onNavigateHome,
-  onNavigateToCountry
+  onNavigateToCountry,
+  onNavigateToWorldCinema,
+  onOpenAdminCountryTv
 }) => {
   const country = useMemo(() => getCountryBySlug(countrySlug), [countrySlug]);
   const { updateCountry } = useCountryPreference();
@@ -78,7 +79,8 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
   const [pendingItems, setPendingItems] = useState<CountryContentItem[]>([]);
   const [topics, setTopics] = useState<CountryTopicItem[]>([]);
   const [sources, setSources] = useState<CountryFeedSource[]>([]);
-  const [loadingContent, setLoadingContent] = useState(true);
+  const [countryTvChannelsCount, setCountryTvChannelsCount] = useState<number>(0);
+  const [, setLoadingContent] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
@@ -92,26 +94,38 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
   // Video playback modal state
   const [playingVideo, setPlayingVideo] = useState<{ title: string; url?: string } | null>(null);
 
-  // Movie catalog filtering
-  const [activeMovieTypeFilter, setActiveMovieTypeFilter] = useState<'all' | 'movie' | 'tv' | 'public_domain'>('all');
-  const [selectedGenre, setSelectedGenre] = useState<string>('All');
-
   // Strict country isolation data loader
   const loadCountryData = useCallback(async () => {
     if (!country) return;
     setLoadingContent(true);
     const code = country.code.toUpperCase();
     try {
-      const [items, pendings, topList, srcList] = await Promise.all([
+      const [items, pendings, topList, srcList, tvCountriesList, tvChannelsList] = await Promise.all([
         getCountryContentItems(code, undefined, false),
         isAdmin ? getCountryPendingItems(code) : Promise.resolve([]),
         getCountryTopics(code),
-        isAdmin ? getCountrySources(code) : Promise.resolve([])
+        isAdmin ? getCountrySources(code) : Promise.resolve([]),
+        fetchTvCountries(false).catch(() => []),
+        fetchTvChannels(false).catch(() => [])
       ]);
       setContentItems(items);
       setPendingItems(pendings);
       setTopics(topList);
       setSources(srcList);
+
+      const matchedCountry = tvCountriesList.find(
+        (c) =>
+          c.slug.toLowerCase() === country.slug.toLowerCase() ||
+          c.countryCode?.toUpperCase() === code ||
+          c.name.toLowerCase() === country.name.toLowerCase()
+      );
+      if (matchedCountry) {
+        setCountryTvChannelsCount(
+          tvChannelsList.filter((ch) => ch.countryId === matchedCountry.id).length
+        );
+      } else {
+        setCountryTvChannelsCount(0);
+      }
     } catch (e) {
       console.error('Error loading country entertainment data:', e);
     } finally {
@@ -123,65 +137,13 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
     void loadCountryData();
   }, [loadCountryData]);
 
-  // Filtered titles belonging to this country from main movies catalog
-  const countryMovies = useMemo(() => {
-    if (!country) return [];
-    const code = country.code.toUpperCase();
-    const nameLower = country.name.toLowerCase();
-
-    return movies.filter((m) => {
-      if (m.countryOfOrigin && m.countryOfOrigin.toUpperCase() === code) return true;
-      if (m.productionCountries && m.productionCountries.some((c) => c.toLowerCase().includes(nameLower))) return true;
-      if (m.filmIndustry && country.industryAliases.some((alias) => m.filmIndustry?.toLowerCase().includes(alias.toLowerCase()))) {
-        return true;
-      }
-      if (
-        ['KR', 'JP', 'TR', 'FR', 'IT', 'DE', 'TH', 'ID'].includes(code) &&
-        m.language?.toLowerCase() === country.primaryLanguage.toLowerCase()
-      ) {
-        return true;
-      }
-      return false;
-    });
-  }, [country, movies]);
-
-  const availableGenres = useMemo(() => {
-    const set = new Set<string>();
-    countryMovies.forEach((m) => {
-      m.genres.forEach((g) => set.add(g));
-    });
-    return ['All', ...Array.from(set)];
-  }, [countryMovies]);
-
-  const filteredMovies = useMemo(() => {
-    return countryMovies.filter((m) => {
-      if (activeMovieTypeFilter === 'movie' && m.type !== 'movie') return false;
-      if (activeMovieTypeFilter === 'tv' && m.type !== 'tv') return false;
-      if (activeMovieTypeFilter === 'public_domain' && !m.isPublicDomain) return false;
-      if (selectedGenre !== 'All' && !m.genres.includes(selectedGenre)) return false;
-      return true;
-    });
-  }, [countryMovies, activeMovieTypeFilter, selectedGenre]);
-
   // Derived content by categories
   const trendingDramas = useMemo(
     () => contentItems.filter((i) => i.category === 'drama'),
     [contentItems]
   );
-  const entertainmentNews = useMemo(
-    () => contentItems.filter((i) => i.category === 'news'),
-    [contentItems]
-  );
   const liveNewsUpdates = useMemo(
     () => contentItems.filter((i) => i.category === 'live_news'),
-    [contentItems]
-  );
-  const dramaPlaylists = useMemo(
-    () => contentItems.filter((i) => i.category === 'playlist'),
-    [contentItems]
-  );
-  const latestEpisodes = useMemo(
-    () => contentItems.filter((i) => i.category === 'episode'),
     [contentItems]
   );
 
@@ -352,16 +314,16 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
 
               <div className="grid grid-cols-3 gap-2 bg-[#141017]/80 border border-white/10 p-3 rounded-xl text-center">
                 <div>
-                  <div className="text-base font-bold text-white">{trendingDramas.length}</div>
+                  <div className="text-base font-bold text-white tabular-nums">{trendingDramas.length}</div>
                   <div className="text-[10px] text-[#B8B4BC]">Dramas</div>
                 </div>
                 <div>
-                  <div className="text-base font-bold text-white">{entertainmentNews.length}</div>
-                  <div className="text-[10px] text-[#B8B4BC]">News Articles</div>
+                  <div className="text-base font-bold text-sky-400 tabular-nums">{countryTvChannelsCount}</div>
+                  <div className="text-[10px] text-[#B8B4BC]">TV Channels</div>
                 </div>
                 <div>
-                  <div className="text-base font-bold text-white">{countryMovies.length}</div>
-                  <div className="text-[10px] text-[#B8B4BC]">Cinema Films</div>
+                  <div className="text-base font-bold text-white tabular-nums">{topics.length}</div>
+                  <div className="text-[10px] text-[#B8B4BC]">Topics</div>
                 </div>
               </div>
             </div>
@@ -407,11 +369,8 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
           {[
             { id: 'overview', label: 'Overview', icon: Globe },
             { id: 'dramas', label: `Trending Dramas (${trendingDramas.length})`, icon: Tv },
-            { id: 'news', label: `News & Live Updates (${entertainmentNews.length + liveNewsUpdates.length})`, icon: Radio },
+            { id: 'channels', label: `Country TV Channels (${countryTvChannelsCount})`, icon: Radio },
             { id: 'topics', label: `Trending Topics (${topics.length})`, icon: Hash },
-            { id: 'movies', label: `Movies (${countryMovies.length})`, icon: Film },
-            { id: 'playlists', label: `Playlists (${dramaPlaylists.length})`, icon: Music },
-            { id: 'episodes', label: `Episodes (${latestEpisodes.length})`, icon: Play },
             ...(isAdmin && pendingItems.length > 0
               ? [{ id: 'review', label: `Review Queue (${pendingItems.length})`, icon: Clock }]
               : [])
@@ -566,90 +525,21 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
               </div>
             </div>
 
-            {/* Trending Topics & News Columns */}
+            {/* Country TV Channels & Trending Topics */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Left: Latest Entertainment News */}
-              <div className="lg:col-span-8 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Radio className="w-4 h-4 text-[#3B82F6]" />
-                    <h2 className="text-base sm:text-lg font-bold text-white">Latest Entertainment News</h2>
-                  </div>
-                  <button
-                    onClick={() => setActiveTab('news')}
-                    className="text-xs text-[#3B82F6] hover:underline font-semibold"
-                  >
-                    View All ({entertainmentNews.length}) →
-                  </button>
-                </div>
-
-                <div className="space-y-3">
-                  {entertainmentNews.slice(0, 3).map((news) => (
-                    <div
-                      key={news.id}
-                      className="p-3.5 rounded-2xl bg-[#141017] border border-white/10 hover:border-[#3B82F6]/50 transition-all flex flex-col sm:flex-row gap-3.5"
-                    >
-                      <img
-                        src={news.thumbnailUrl}
-                        alt={news.title}
-                        className="w-full sm:w-36 aspect-video sm:aspect-square object-cover rounded-xl shrink-0"
-                      />
-                      <div className="flex-1 flex flex-col justify-between">
-                        <div>
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#3B82F6]/20 text-[#3B82F6]">
-                              {news.sourceName || 'News Wire'}
-                            </span>
-                            <span className="text-[10px] text-[#B8B4BC]">
-                              {new Date(news.publishedAt).toLocaleDateString()}
-                            </span>
-                          </div>
-                          <h3 className="text-sm font-bold text-white hover:text-[#3B82F6] transition-colors leading-snug">
-                            {news.title}
-                          </h3>
-                          <p className="text-xs text-[#B8B4BC] line-clamp-2 mt-1 leading-relaxed">
-                            {news.description}
-                          </p>
-                        </div>
-
-                        <div className="mt-2 flex items-center justify-between pt-2 border-t border-white/5 text-[11px]">
-                          {news.sourceUrl && (
-                            <a
-                              href={news.sourceUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[#3B82F6] hover:underline flex items-center gap-1 font-semibold"
-                            >
-                              <span>Read Full Story</span>
-                              <ExternalLink className="w-3 h-3" />
-                            </a>
-                          )}
-                          {isAdmin && (
-                            <div className="flex items-center gap-2 ml-auto">
-                              <button
-                                onClick={() => {
-                                  setEditingItem(news);
-                                  setIsAddEditModalOpen(true);
-                                }}
-                                className="p-1 rounded hover:bg-white/10 text-white/70"
-                                title="Edit"
-                              >
-                                <Edit2 className="w-3 h-3" />
-                              </button>
-                              <button
-                                onClick={() => setDeleteModalItem(news)}
-                                className="p-1 rounded hover:bg-white/10 text-red-400"
-                                title="Delete"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              {/* Left: Country TV Channels Showcase */}
+              <div className="lg:col-span-8">
+                <CountryTvChannelsSection
+                  mode="country"
+                  compactPreview
+                  countrySlug={country.slug}
+                  countryCode={country.code}
+                  countryName={country.name}
+                  onViewAllCountryChannels={() => setActiveTab('channels')}
+                  onNavigateToWorldCinema={onNavigateToWorldCinema}
+                  onOpenAdminCountryTv={onOpenAdminCountryTv}
+                  onLoadedChannelCount={setCountryTvChannelsCount}
+                />
               </div>
 
               {/* Right: Trending Topics Sidebar */}
@@ -682,128 +572,6 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/5 text-emerald-400">
                         {topic.trendDirection === 'up' ? '▲ Trending' : '— Active'}
                       </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Drama Playlists & Latest Episodes Preview */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Drama Playlists */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Music className="w-4 h-4 text-[#E50935]" />
-                    <span>Curated Drama Playlists</span>
-                  </h3>
-                  <button onClick={() => setActiveTab('playlists')} className="text-xs text-[#E50935] hover:underline">
-                    All Playlists →
-                  </button>
-                </div>
-
-                <div className="space-y-2.5">
-                  {dramaPlaylists.slice(0, 2).map((playlist) => (
-                    <div
-                      key={playlist.id}
-                      onClick={() => handlePlayMedia(playlist.title, playlist.streamUrl)}
-                      className="p-3 rounded-2xl bg-[#141017] border border-white/10 hover:border-[#E50935]/50 cursor-pointer flex items-center gap-3 transition-colors group"
-                    >
-                      <div className="relative w-20 aspect-video rounded-xl overflow-hidden shrink-0 bg-black">
-                        <img src={playlist.thumbnailUrl} alt={playlist.title} className="w-full h-full object-cover" />
-                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                          <Play className="w-4 h-4 fill-white" />
-                        </div>
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h4 className="text-xs font-bold text-white truncate group-hover:text-[#E50935]">
-                          {playlist.title}
-                        </h4>
-                        <p className="text-[11px] text-[#B8B4BC] line-clamp-1">{playlist.description}</p>
-                        <span className="text-[10px] text-white/50 mt-1 block">
-                          {playlist.playlistVideoCount || 24} Videos • {playlist.sourceName}
-                        </span>
-                      </div>
-                      {isAdmin && (
-                        <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            onClick={() => {
-                              setEditingItem(playlist);
-                              setIsAddEditModalOpen(true);
-                            }}
-                            className="p-1 rounded text-white/60 hover:text-white"
-                          >
-                            <Edit2 className="w-3 h-3" />
-                          </button>
-                          <button
-                            onClick={() => setDeleteModalItem(playlist)}
-                            className="p-1 rounded text-red-400"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Latest Released Episodes */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Play className="w-4 h-4 text-[#3B82F6]" />
-                    <span>Latest Released Episodes</span>
-                  </h3>
-                  <button onClick={() => setActiveTab('episodes')} className="text-xs text-[#3B82F6] hover:underline">
-                    All Episodes →
-                  </button>
-                </div>
-
-                <div className="space-y-2.5">
-                  {latestEpisodes.slice(0, 2).map((ep) => (
-                    <div
-                      key={ep.id}
-                      onClick={() => handlePlayMedia(ep.title, ep.streamUrl)}
-                      className="p-3 rounded-2xl bg-[#141017] border border-white/10 hover:border-[#3B82F6]/50 cursor-pointer flex items-center gap-3 transition-colors group"
-                    >
-                      <div className="relative w-20 aspect-video rounded-xl overflow-hidden shrink-0 bg-black">
-                        <img src={ep.thumbnailUrl} alt={ep.title} className="w-full h-full object-cover" />
-                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                          <Play className="w-4 h-4 fill-white" />
-                        </div>
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-400">
-                            Ep {ep.episodeNumber || 1}
-                          </span>
-                          <span className="text-[10px] text-white/60">{ep.duration}</span>
-                        </div>
-                        <h4 className="text-xs font-bold text-white truncate group-hover:text-[#3B82F6] mt-0.5">
-                          {ep.title}
-                        </h4>
-                        <p className="text-[11px] text-[#B8B4BC] line-clamp-1">{ep.description}</p>
-                      </div>
-                      {isAdmin && (
-                        <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            onClick={() => {
-                              setEditingItem(ep);
-                              setIsAddEditModalOpen(true);
-                            }}
-                            className="p-1 rounded text-white/60 hover:text-white"
-                          >
-                            <Edit2 className="w-3 h-3" />
-                          </button>
-                          <button
-                            onClick={() => setDeleteModalItem(ep)}
-                            className="p-1 rounded text-red-400"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                      )}
                     </div>
                   ))}
                 </div>
@@ -904,95 +672,17 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
           </div>
         )}
 
-        {/* TAB 3: ENTERTAINMENT NEWS & LIVE UPDATES */}
-        {activeTab === 'news' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-bold text-white">Entertainment News &amp; Live Updates — {country.name}</h2>
-                <p className="text-xs text-[#B8B4BC]">Coverage from verified publications and live feeds</p>
-              </div>
-              {isAdmin && (
-                <button
-                  onClick={() => {
-                    setEditingItem(null);
-                    setIsAddEditModalOpen(true);
-                  }}
-                  className="px-3.5 py-1.5 rounded-xl cine-btn-primary text-white text-xs font-bold flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Article</span>
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {[...liveNewsUpdates, ...entertainmentNews].map((item) => (
-                <div
-                  key={item.id}
-                  className="p-4 rounded-2xl bg-[#141017] border border-white/10 hover:border-[#3B82F6]/50 transition-all flex flex-col sm:flex-row gap-4"
-                >
-                  <img
-                    src={item.thumbnailUrl}
-                    alt={item.title}
-                    className="w-full sm:w-40 aspect-video object-cover rounded-xl shrink-0"
-                  />
-                  <div className="flex-1 flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#3B82F6]/20 text-[#3B82F6]">
-                          {item.sourceName}
-                        </span>
-                        <span className="text-[10px] text-[#B8B4BC]">
-                          {new Date(item.publishedAt).toLocaleDateString()}
-                        </span>
-                      </div>
-                      <h3 className="text-sm font-bold text-white hover:text-[#3B82F6] transition-colors leading-snug">
-                        {item.title}
-                      </h3>
-                      <p className="text-xs text-[#B8B4BC] line-clamp-2 mt-1 leading-relaxed">
-                        {item.description}
-                      </p>
-                    </div>
-
-                    <div className="mt-3 flex items-center justify-between pt-2 border-t border-white/5 text-[11px]">
-                      {item.sourceUrl ? (
-                        <a
-                          href={item.sourceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[#3B82F6] hover:underline flex items-center gap-1 font-semibold"
-                        >
-                          <span>Read Source</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                      ) : <span />}
-
-                      {isAdmin && (
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => {
-                              setEditingItem(item);
-                              setIsAddEditModalOpen(true);
-                            }}
-                            className="p-1 rounded text-white/70 hover:text-white"
-                          >
-                            <Edit2 className="w-3 h-3" />
-                          </button>
-                          <button
-                            onClick={() => setDeleteModalItem(item)}
-                            className="p-1 rounded text-red-400"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+        {/* TAB 3: COUNTRY TV CHANNELS */}
+        {activeTab === 'channels' && (
+          <CountryTvChannelsSection
+            mode="country"
+            countrySlug={country.slug}
+            countryCode={country.code}
+            countryName={country.name}
+            onNavigateToWorldCinema={onNavigateToWorldCinema}
+            onOpenAdminCountryTv={onOpenAdminCountryTv}
+            onLoadedChannelCount={setCountryTvChannelsCount}
+          />
         )}
 
         {/* TAB 4: TRENDING TOPICS */}
@@ -1034,275 +724,7 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
           </div>
         )}
 
-        {/* TAB 5: MOVIES & CINEMA CATALOG (Strictly Preserved Existing Catalog View) */}
-        {activeTab === 'movies' && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setActiveMovieTypeFilter('all')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-                    activeMovieTypeFilter === 'all'
-                      ? 'cine-btn-primary text-white shadow'
-                      : 'bg-white/5 text-[#B8B4BC] hover:text-white hover:bg-white/10'
-                  }`}
-                >
-                  All Films ({countryMovies.length})
-                </button>
-                <button
-                  onClick={() => setActiveMovieTypeFilter('movie')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                    activeMovieTypeFilter === 'movie'
-                      ? 'cine-btn-primary text-white shadow'
-                      : 'bg-white/5 text-[#B8B4BC] hover:text-white hover:bg-white/10'
-                  }`}
-                >
-                  <Film className="w-3.5 h-3.5" />
-                  <span>Feature Films</span>
-                </button>
-                <button
-                  onClick={() => setActiveMovieTypeFilter('tv')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                    activeMovieTypeFilter === 'tv'
-                      ? 'cine-btn-primary text-white shadow'
-                      : 'bg-white/5 text-[#B8B4BC] hover:text-white hover:bg-white/10'
-                  }`}
-                >
-                  <Tv className="w-3.5 h-3.5" />
-                  <span>TV &amp; Web Series</span>
-                </button>
-              </div>
 
-              {/* Genre Filter Chips */}
-              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none max-w-full">
-                <span className="text-xs text-white/50 mr-1 flex items-center gap-1">
-                  <Filter className="w-3 h-3" />
-                  <span>Genre:</span>
-                </span>
-                {availableGenres.slice(0, 8).map((g) => (
-                  <button
-                    key={g}
-                    onClick={() => setSelectedGenre(g)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                      selectedGenre === g
-                        ? 'bg-white text-black font-bold'
-                        : 'bg-white/5 text-[#B8B4BC] hover:text-white hover:bg-white/10'
-                    }`}
-                  >
-                    {g}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {filteredMovies.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-4">
-                {filteredMovies.map((item) => (
-                  <div
-                    key={item.id}
-                    onClick={() => onSelectMovie(item)}
-                    className="group relative cursor-pointer flex flex-col rounded-2xl overflow-hidden bg-[#141017] border border-white/5 hover:border-[#E50935]/50 transition-all duration-300"
-                  >
-                    <div className="relative aspect-[2/3] w-full overflow-hidden bg-neutral-800">
-                      <img
-                        src={getOptimizedImageUrl(item.posterUrl, 500)}
-                        alt={`${item.title} poster`}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        loading="lazy"
-                      />
-                      <div className="absolute top-2 right-2">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-black/70 backdrop-blur-md text-amber-400 border border-white/10 flex items-center gap-1">
-                          <Star className="w-2.5 h-2.5 fill-current" />
-                          <span>{item.imdbRating?.toFixed(1) || '8.5'}</span>
-                        </span>
-                      </div>
-                      <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <div className="w-12 h-12 rounded-full bg-[#E50935] text-white flex items-center justify-center transform group-hover:scale-110 transition-transform">
-                          <Play className="w-5 h-5 fill-current ml-0.5" />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="p-3 flex-1 flex flex-col justify-between">
-                      <div>
-                        <h3 className="text-sm font-bold text-white group-hover:text-[#E50935] transition-colors truncate">
-                          {item.title}
-                        </h3>
-                        {item.originalTitle && item.originalTitle !== item.title && (
-                          <p className="text-xs text-[#B8B4BC] truncate">{item.originalTitle}</p>
-                        )}
-                        <div className="flex items-center gap-2 text-[11px] text-[#B8B4BC] mt-1">
-                          <span>{item.releaseYear}</span>
-                          <span>•</span>
-                          <span>{item.duration}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="py-16 text-center text-[#B8B4BC] bg-[#141017]/50 rounded-3xl border border-white/5 p-8">
-                <span className="text-4xl mb-3 block">🎞️</span>
-                <p className="text-base font-semibold text-white">No cinema titles match filters</p>
-                <button
-                  onClick={() => {
-                    setActiveMovieTypeFilter('all');
-                    setSelectedGenre('All');
-                  }}
-                  className="mt-4 px-4 py-2 rounded-xl bg-white/10 text-white text-xs font-semibold"
-                >
-                  Reset Filters
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB 6: DRAMA PLAYLISTS */}
-        {activeTab === 'playlists' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-bold text-white">Curated Drama Playlists — {country.name}</h2>
-                <p className="text-xs text-[#B8B4BC]">Complete serial playlists, official soundtracks, and special editions</p>
-              </div>
-              {isAdmin && (
-                <button
-                  onClick={() => {
-                    setEditingItem(null);
-                    setIsAddEditModalOpen(true);
-                  }}
-                  className="px-3.5 py-1.5 rounded-xl cine-btn-primary text-white text-xs font-bold flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Playlist</span>
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {dramaPlaylists.map((pl) => (
-                <div
-                  key={pl.id}
-                  onClick={() => handlePlayMedia(pl.title, pl.streamUrl)}
-                  className="group rounded-2xl overflow-hidden bg-[#141017] border border-white/10 hover:border-[#E50935]/60 cursor-pointer flex flex-col transition-all"
-                >
-                  <div className="relative aspect-video w-full overflow-hidden bg-neutral-900">
-                    <img src={pl.thumbnailUrl} alt={pl.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <div className="w-12 h-12 rounded-full bg-[#E50935] text-white flex items-center justify-center">
-                        <Play className="w-5 h-5 fill-white ml-0.5" />
-                      </div>
-                    </div>
-                    <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 text-[10px] text-white font-mono">
-                      {pl.playlistVideoCount || 30} Videos
-                    </div>
-                  </div>
-                  <div className="p-3.5 flex-1 flex flex-col justify-between">
-                    <div>
-                      <h3 className="text-xs font-bold text-white group-hover:text-[#E50935] truncate">{pl.title}</h3>
-                      <p className="text-[11px] text-[#B8B4BC] line-clamp-2 mt-1">{pl.description}</p>
-                    </div>
-                    <div className="mt-2 pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-white/50">
-                      <span>{pl.sourceName}</span>
-                      {isAdmin && (
-                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            onClick={() => {
-                              setEditingItem(pl);
-                              setIsAddEditModalOpen(true);
-                            }}
-                            className="p-1 rounded text-white/70 hover:text-white"
-                          >
-                            <Edit2 className="w-3 h-3" />
-                          </button>
-                          <button onClick={() => setDeleteModalItem(pl)} className="p-1 rounded text-red-400">
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 7: LATEST EPISODES */}
-        {activeTab === 'episodes' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-bold text-white">Latest Released Episodes — {country.name}</h2>
-                <p className="text-xs text-[#B8B4BC]">Newly broadcast drama episodes and streaming updates</p>
-              </div>
-              {isAdmin && (
-                <button
-                  onClick={() => {
-                    setEditingItem(null);
-                    setIsAddEditModalOpen(true);
-                  }}
-                  className="px-3.5 py-1.5 rounded-xl cine-btn-primary text-white text-xs font-bold flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Episode</span>
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {latestEpisodes.map((ep) => (
-                <div
-                  key={ep.id}
-                  onClick={() => handlePlayMedia(ep.title, ep.streamUrl)}
-                  className="group rounded-2xl overflow-hidden bg-[#141017] border border-white/10 hover:border-[#3B82F6]/60 cursor-pointer flex flex-col transition-all"
-                >
-                  <div className="relative aspect-video w-full overflow-hidden bg-neutral-900">
-                    <img src={ep.thumbnailUrl} alt={ep.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <div className="w-12 h-12 rounded-full bg-[#3B82F6] text-white flex items-center justify-center">
-                        <Play className="w-5 h-5 fill-white ml-0.5" />
-                      </div>
-                    </div>
-                    <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-[#3B82F6] text-[10px] text-white font-bold">
-                      Ep {ep.episodeNumber || 1}
-                    </div>
-                    <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 text-[10px] text-white font-mono">
-                      {ep.duration}
-                    </div>
-                  </div>
-                  <div className="p-3.5 flex-1 flex flex-col justify-between">
-                    <div>
-                      <h3 className="text-xs font-bold text-white group-hover:text-[#3B82F6] truncate">{ep.title}</h3>
-                      <p className="text-[11px] text-[#B8B4BC] line-clamp-2 mt-1">{ep.description}</p>
-                    </div>
-                    <div className="mt-2 pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-white/50">
-                      <span>{ep.sourceName}</span>
-                      {isAdmin && (
-                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            onClick={() => {
-                              setEditingItem(ep);
-                              setIsAddEditModalOpen(true);
-                            }}
-                            className="p-1 rounded text-white/70 hover:text-white"
-                          >
-                            <Edit2 className="w-3 h-3" />
-                          </button>
-                          <button onClick={() => setDeleteModalItem(ep)} className="p-1 rounded text-red-400">
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
 
         {/* TAB 8: REVIEW QUEUE (Admin-Only Automated Ingestion Approvals) */}
         {isAdmin && activeTab === 'review' && (

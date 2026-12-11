@@ -31,6 +31,7 @@ export type SeoRouteInput =
   | { kind: 'categories' }
   | { kind: 'genre'; slug: string }
   | { kind: 'collection'; slug: string }
+  | { kind: 'world-cinema' }
   | { kind: 'country'; slug: string }
   | { kind: 'movie'; slugOrId: string }
   | { kind: 'search'; q?: string }
@@ -443,6 +444,27 @@ export function computeRouteSeoMeta(
         ]
       };
     }
+  }
+
+  if (route.kind === 'world-cinema') {
+    return {
+      title: 'World Cinema — Country TV Channels Directory | CINEVERSE',
+      description:
+        'Explore official country-wise TV channels, live television broadcasts, and international networks across Pakistan, India, USA, UK, Turkey, Korea, Japan, and more on CINEVERSE.',
+      canonicalPath: '/world-cinema',
+      robots: 'index, follow',
+      keywords:
+        'Country TV Channels, World Cinema TV, Watch TV Channels Online, Live TV Streams, International TV Directory, CINEVERSE',
+      structuredData: [
+        buildBreadcrumbSchema(
+          [
+            { name: 'Home', path: '/' },
+            { name: 'World Cinema', path: '/world-cinema' }
+          ],
+          origin
+        )
+      ]
+    };
   }
 
   if (route.kind === 'country') {

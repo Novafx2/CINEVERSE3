@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   LayoutDashboard,
   Film,
@@ -20,7 +20,8 @@ import {
   LayoutGrid,
   Video,
   Globe,
-  Compass
+  Compass,
+  Radio
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useFirestoreData } from '../../hooks/useFirestoreData';
@@ -35,17 +36,14 @@ import { AdminMedia } from './AdminMedia';
 import { AdminSettings } from './AdminSettings';
 import { AdminStreaming } from './AdminStreaming';
 import { AdminWorldwideCatalogue } from './AdminWorldwideCatalogue';
+import { AdminCountryTvChannels } from './AdminCountryTvChannels';
 import { AdminAiAssistant, AiAssistantSubTab } from './AdminAiAssistant';
 import { AdminSeoGrowth } from './AdminSeoGrowth';
 import { AssistantFormDraft, logAdminActivity } from '../../services/aiAssistantClient';
 import { MovieDetailsModal } from '../MovieDetailsModal';
 import { VideoPlayerModal } from '../VideoPlayerModal';
 
-interface AdminDashboardProps {
-  onExitAdmin: () => void;
-}
-
-type AdminSectionId =
+export type AdminSectionId =
   | 'dashboard'
   | 'content'
   | 'ai-assistant'
@@ -54,7 +52,7 @@ type AdminSectionId =
   | 'users'
   | 'settings';
 
-type ContentSubTabId =
+export type ContentSubTabId =
   | 'movies'
   | 'tv'
   | 'web'
@@ -62,15 +60,37 @@ type ContentSubTabId =
   | 'cards'
   | 'categories'
   | 'streaming'
-  | 'worldwide';
+  | 'worldwide'
+  | 'country-tv';
 
-export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) => {
+interface AdminDashboardProps {
+  onExitAdmin: () => void;
+  initialTab?: AdminSectionId;
+  initialContentSubTab?: ContentSubTabId;
+  onOpenWorldCinema?: () => void;
+}
+
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({
+  onExitAdmin,
+  initialTab,
+  initialContentSubTab,
+  onOpenWorldCinema
+}) => {
   const { user, isAdmin, openAuthModal, signOut } = useAuth();
   const { movies, saveMovie, removeMovie, seedInitialData, reloadMovies } = useFirestoreData();
 
-  const [activeTab, setActiveTab] = useState<AdminSectionId>('dashboard');
-  const [contentSubTab, setContentSubTab] = useState<ContentSubTabId>('movies');
+  const [activeTab, setActiveTab] = useState<AdminSectionId>(initialTab || 'dashboard');
+  const [contentSubTab, setContentSubTab] = useState<ContentSubTabId>(initialContentSubTab || 'movies');
   const [aiSubTab, setAiSubTab] = useState<AiAssistantSubTab>('details');
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+    if (initialContentSubTab) {
+      setContentSubTab(initialContentSubTab);
+    }
+  }, [initialTab, initialContentSubTab]);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isSeeding, setIsSeeding] = useState(false);
@@ -237,7 +257,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
     { id: 'cards', label: 'Card Manager', icon: LayoutGrid },
     { id: 'categories', label: 'Categories', icon: Compass },
     { id: 'streaming', label: 'Streaming & TeraBox', icon: Video },
-    { id: 'worldwide', label: 'Worldwide Cinema', icon: Globe }
+    { id: 'worldwide', label: 'Worldwide Cinema', icon: Globe },
+    { id: 'country-tv', label: 'Country TV Channels', icon: Radio }
   ];
 
   return (
@@ -651,6 +672,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
                   onSaveMovie={saveMovie}
                   onRefreshMovies={reloadMovies}
                 />
+              )}
+
+              {contentSubTab === 'country-tv' && (
+                <AdminCountryTvChannels onOpenWorldCinema={onOpenWorldCinema} />
               )}
             </div>
           )}

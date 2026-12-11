@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Radio, ArrowRight } from 'lucide-react';
 import { getAllCountries } from '../data/worldwideCountries';
 import { CountryDefinition, WorldwideRegion } from '../types/country';
 import { useCountryPreference } from '../utils/countryPreference';
@@ -8,12 +9,14 @@ interface CountrySelectorModalProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigateToCountry?: (slug: string) => void;
+  onNavigateToWorldCinema?: () => void;
 }
 
 export const CountrySelectorModal: React.FC<CountrySelectorModalProps> = ({
   isOpen,
   onClose,
   onNavigateToCountry,
+  onNavigateToWorldCinema,
 }) => {
   const { countryCode, updateCountry } = useCountryPreference();
   const [search, setSearch] = useState('');
@@ -120,8 +123,36 @@ export const CountrySelectorModal: React.FC<CountrySelectorModalProps> = ({
           </div>
         </div>
 
-        {/* Global Reset Option */}
-        <div className="px-5 pt-3">
+        {/* Global Reset & World Cinema Country TV Directory */}
+        <div className="px-5 pt-3 flex flex-col gap-2">
+          {onNavigateToWorldCinema && (
+            <button
+              type="button"
+              onClick={() => {
+                onNavigateToWorldCinema();
+                onClose();
+              }}
+              className="w-full flex items-center justify-between gap-3 p-3 rounded-xl border border-sky-400/40 bg-gradient-to-r from-sky-500/20 via-blue-600/15 to-cyan-500/15 hover:from-sky-500/30 hover:to-blue-600/25 text-left transition-all shadow-[0_6px_22px_-8px_rgba(14,165,233,0.5)]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-sky-500/25 border border-sky-300/40 flex items-center justify-center shrink-0">
+                  <Radio className="w-4 h-4 text-sky-300" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-white truncate">
+                    World Cinema — Country TV Channels Directory
+                  </div>
+                  <div className="text-xs text-sky-200/80 truncate">
+                    Browse international live &amp; official TV channels organized by country
+                  </div>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-500 text-white text-xs font-bold shrink-0">
+                <span>Open</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </button>
+          )}
           <button
             onClick={() => handleSelectCountry('GLOBAL')}
             className={`w-full flex items-center justify-between p-3 rounded-xl border transition-all text-left ${

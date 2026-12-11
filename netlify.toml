@@ -68,6 +68,12 @@
   status = 200
   force = true
 
+[[redirects]]
+  from = "/api/tv/verify-live"
+  to = "/.netlify/functions/tv-verify-live"
+  status = 200
+  force = true
+
 # SPA fallback: static files in dist/ (sitemap.xml, robots.txt, google*.html, assets/*)
 # are served directly before non-forced 200 fallback rules.
 [[redirects]]

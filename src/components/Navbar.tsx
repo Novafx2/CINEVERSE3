@@ -34,6 +34,7 @@ interface NavbarProps {
   onSelectMovie?: (movie: MovieItem) => void;
   onSearchSubmit?: (query: string) => void;
   onNavigateToCountry?: (slug: string) => void;
+  onNavigateToWorldCinema?: () => void;
 }
 
 const NAV_ITEMS = [
@@ -53,7 +54,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   movies = [],
   onSelectMovie,
   onSearchSubmit,
-  onNavigateToCountry
+  onNavigateToCountry,
+  onNavigateToWorldCinema
 }) => {
   const { user, watchlist, openAuthModal, signOut, isAdmin } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -1139,6 +1141,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         isOpen={countryModalOpen}
         onClose={() => setCountryModalOpen(false)}
         onNavigateToCountry={onNavigateToCountry}
+        onNavigateToWorldCinema={onNavigateToWorldCinema}
       />
       </div>
     </header>
