@@ -22,6 +22,7 @@ import { AdminAiCommandCenter } from './AdminAiCommandCenter';
 import { MovieDetailsModal } from '../MovieDetailsModal';
 import { VideoPlayerModal } from '../VideoPlayerModal';
 import { Sparkles } from 'lucide-react';
+import { GroqFloatingAssistant } from '../GroqFloatingAssistant';
 
 interface AdminDashboardProps {
   onExitAdmin: () => void;
@@ -119,7 +120,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
 
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'ai-command', label: 'AI Command Center', icon: Sparkles },
+    { id: 'ai-command', label: 'GROQ V.5 ENGINE', icon: Sparkles },
     { id: 'cards', label: 'Movie Card Management', icon: LayoutGrid },
     { id: 'movies', label: 'Movies & Add Movie', icon: Film },
     { id: 'series', label: 'TV Series & Episodes', icon: Tv },
@@ -543,6 +544,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
           onClose={() => setPlayingMovieState(null)}
         />
       )}
+
+      <GroqFloatingAssistant
+        onSaveMovie={(m) => saveMovie(m)}
+        onRefreshMovies={() => reloadMovies()}
+      />
     </div>
   );
 };

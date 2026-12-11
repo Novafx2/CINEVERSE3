@@ -31,6 +31,8 @@ import {
   registerServerPushSubscription,
   unregisterServerPushSubscription
 } from './src/services/serverPushService';
+import { GROQ_TOOL_DEFINITIONS } from './src/services/groqEngineService';
+import { executeGroqTool, generateAiArtwork } from './src/services/serverToolExecutor';
 
 const PRIMARY_OWNER_ADMIN_EMAIL = 'novafx22007@gmail.com';
 
@@ -772,6 +774,451 @@ The CINEVERSE streaming platform is fully operational with high-speed video rout
       content: fallbackText,
       hasGroqKey: Boolean(groqApiKey),
       note: groqApiKey ? 'Fallback used due to Groq timeout' : 'Configure GROQ_API_KEY in server environment for live Llama 3 models'
+    });
+  });
+
+  // ==========================================
+  // GROQ V.5 ENGINE — CONFIGURATION & STATUS (ADMIN ONLY)
+  // ==========================================
+  app.get('/api/groq/config', async (req, res) => {
+    if (!(await verifyAdminRequest(req, res))) return;
+
+    const groqKey = (process.env.GROQ_API_KEY || '').trim();
+    const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+    const tmdbKey = (process.env.TMDB_API_KEY || '').trim();
+
+    res.status(200).json({
+      ok: true,
+      engine: 'GROQ V.5 ENGINE',
+      hasGroqKey: Boolean(groqKey),
+      configuredModel: 'llama-3.3-70b-versatile',
+      availableModels: [
+        'llama-3.3-70b-versatile',
+        'llama-3.1-8b-instant',
+        'mixtral-8x7b-32768'
+      ],
+      imageStudio: {
+        activeProvider: geminiKey ? 'Gemini Imagen 3' : 'Pollinations AI (Active)',
+        hasGeminiKey: Boolean(geminiKey),
+        aspectRatios: ['16:9', '2:3', '1:1', '9:16'],
+        styles: ['cinematic', 'retro-poster', 'drama-thumbnail', 'news-graphic', 'category-banner']
+      },
+      metadataProviders: {
+        hasTmdbKey: Boolean(tmdbKey),
+        openProviders: ['Wikidata (CC0)', 'TVmaze (CC BY-SA 4.0)', 'Internet Archive (Public Domain)', 'Wikipedia REST']
+      }
+    });
+  });
+
+  // Helper for verifying admin authentication on Groq endpoints
+  async function verifyAdminRequest(req: express.Request, res: express.Response): Promise<boolean> {
+    const authHeader = req.headers.authorization || '';
+    const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+    if (!tokenMatch?.[1]) {
+      res.status(401).json({ error: 'UNAUTHORIZED', message: 'Admin sign-in is required to access GROQ V.5 ENGINE.' });
+      return false;
+    }
+
+    const fbConfig = getFirebaseConfig();
+    if (!fbConfig.projectId) {
+      res.status(503).json({ error: 'CONFIG_UNAVAILABLE', message: 'Firebase configuration unavailable.' });
+      return false;
+    }
+
+    try {
+      if (getFirebaseAdminApps().length === 0) {
+        initFirebaseAdminApp({ projectId: fbConfig.projectId });
+      }
+      const decoded = await getFirebaseAdminAuth().verifyIdToken(tokenMatch[1]);
+      let isAuthorizedAdmin =
+        decoded.email?.toLowerCase() === PRIMARY_OWNER_ADMIN_EMAIL && decoded.email_verified === true;
+
+      if (!isAuthorizedAdmin) {
+        const dbId = fbConfig.firestoreDatabaseId || '(default)';
+        const adminDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+          fbConfig.projectId
+        )}/databases/${encodeURIComponent(dbId)}/documents/admins/${encodeURIComponent(decoded.uid)}`;
+        const adminResp = await fetch(adminDocUrl, {
+          headers: { Authorization: `Bearer ${tokenMatch[1]}` }
+        });
+        isAuthorizedAdmin = adminResp.ok;
+      }
+
+      if (!isAuthorizedAdmin) {
+        res.status(403).json({ error: 'FORBIDDEN', message: 'Administrator privileges required.' });
+        return false;
+      }
+      return true;
+    } catch {
+      res.status(401).json({ error: 'INVALID_TOKEN', message: 'Invalid or expired auth session.' });
+      return false;
+    }
+  }
+
+  // ==========================================
+  // GROQ V.5 ENGINE — AI IMAGE STUDIO GENERATOR (ADMIN ONLY)
+  // ==========================================
+  app.post('/api/ai/generate-image', async (req, res) => {
+    if (!(await verifyAdminRequest(req, res))) return;
+
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    const style = typeof req.body?.style === 'string' ? req.body.style.trim() : 'cinematic';
+    const aspectRatio = typeof req.body?.aspectRatio === 'string' ? req.body.aspectRatio.trim() : '16:9';
+
+    if (!prompt) {
+      res.status(400).json({ error: 'MISSING_PROMPT', message: 'Prompt is required.' });
+      return;
+    }
+
+    try {
+      const result = await generateAiArtwork(prompt, style, aspectRatio);
+      res.status(200).json({
+        ok: true,
+        provider: 'Pollinations AI / High-Resolution Engine',
+        imageUrl: result.imageUrl,
+        prompt: result.prompt,
+        style: result.style,
+        dimensions: result.dimensions,
+        aspectRatio,
+        copyrightNotice: 'Original synthetic promotional artwork. Tagged as AI-generated media.'
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: 'GENERATION_FAILED', message: err?.message || 'Failed to generate image' });
+    }
+  });
+
+  // ==========================================
+  // GROQ V.5 ENGINE — TOOL EXECUTION ENGINE (ADMIN ONLY)
+  // ==========================================
+  app.post('/api/groq/tools/execute', async (req, res) => {
+    if (!(await verifyAdminRequest(req, res))) return;
+
+    const toolName = typeof req.body?.toolName === 'string' ? req.body.toolName.trim() : '';
+    const parameters = req.body?.parameters || {};
+
+    if (!toolName) {
+      res.status(400).json({ error: 'MISSING_TOOL', message: 'toolName parameter is required.' });
+      return;
+    }
+
+    try {
+      const catalog = await getCachedPublishedCatalog().catch(() => []);
+      const fbConfig = getFirebaseConfig();
+      const executionResult = await executeGroqTool(toolName, parameters, {
+        projectId: fbConfig.projectId,
+        databaseId: fbConfig.firestoreDatabaseId || '(default)',
+        catalog
+      });
+
+      res.status(200).json({
+        ok: true,
+        toolName,
+        status: executionResult.status,
+        data: executionResult.data,
+        message: executionResult.message
+      });
+    } catch (err: any) {
+      res.status(500).json({
+        ok: false,
+        toolName,
+        status: 'error',
+        message: err?.message || 'Tool execution encountered an internal error.'
+      });
+    }
+  });
+
+  // ==========================================
+  // GROQ V.5 ENGINE — CONVERSATIONAL AGENT WITH TOOL CALLING (ADMIN ONLY)
+  // ==========================================
+  app.post('/api/groq/chat', async (req, res) => {
+    if (!(await verifyAdminRequest(req, res))) return;
+
+    const messages = Array.isArray(req.body?.messages) ? req.body.messages : [];
+    const model = typeof req.body?.model === 'string' ? req.body.model.trim() : 'llama-3.3-70b-versatile';
+
+    if (messages.length === 0) {
+      res.status(400).json({ error: 'EMPTY_MESSAGES', message: 'Chat messages array is required.' });
+      return;
+    }
+
+    const latestUserMsg = [...messages].reverse().find(m => m.role === 'user')?.content || '';
+    const groqApiKey = (process.env.GROQ_API_KEY || '').trim();
+    const catalog = await getCachedPublishedCatalog().catch(() => []);
+    const fbConfig = getFirebaseConfig();
+
+    const systemPrompt = `You are GROQ V.5 ENGINE, the primary autonomous AI Command Center inside the CINEVERSE Admin Panel.
+You possess real function calling tools to inspect, research, create, edit, audit, and generate content for the CINEVERSE streaming platform.
+Capabilities:
+- search_movies: Inspect catalog titles.
+- find_missing_posters: Find titles with broken/missing artwork in any country section (e.g. Indian, Pakistani, Korean).
+- find_duplicate_entries: Identify duplicate titles.
+- research_metadata: Verify real international metadata from TVmaze, Wikidata, and Wikipedia.
+- generate_image: Create promotional artwork or poster concepts with AI Image Studio.
+- search_entertainment_news: Retrieve country-specific entertainment news and live updates.
+- get_website_analytics: Retrieve live catalog counts.
+
+Rules:
+1. ALWAYS call tools when the user requests actions or facts.
+2. NEVER claim an action succeeded without calling the appropriate tool.
+3. NEVER invent missing cast, release dates, or fake posters.
+4. Keep replies clear, structured, and professional.`;
+
+    if (groqApiKey) {
+      try {
+        const groqMessages = [
+          { role: 'system', content: systemPrompt },
+          ...messages.map((m: any) => ({
+            role: m.role,
+            content: m.content || '',
+            ...(m.tool_call_id ? { tool_call_id: m.tool_call_id } : {}),
+            ...(m.tool_calls ? { tool_calls: m.tool_calls } : {})
+          }))
+        ];
+
+        const initialResp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${groqApiKey}`
+          },
+          body: JSON.stringify({
+            model,
+            messages: groqMessages,
+            tools: GROQ_TOOL_DEFINITIONS,
+            tool_choice: 'auto',
+            temperature: 0.4,
+            max_tokens: 1500
+          })
+        });
+
+        if (initialResp.ok) {
+          const completion = await initialResp.json();
+          const choice = completion.choices?.[0]?.message;
+
+          // If Groq called one or more tools, execute them and generate follow-up response
+          if (choice?.tool_calls && choice.tool_calls.length > 0) {
+            const toolExecutions: any[] = [];
+            const followUpMessages = [...groqMessages, choice];
+
+            for (const call of choice.tool_calls) {
+              const name = call.function?.name;
+              let parsedArgs = {};
+              try {
+                parsedArgs = JSON.parse(call.function?.arguments || '{}');
+              } catch {
+                parsedArgs = {};
+              }
+
+              const execResult = await executeGroqTool(name, parsedArgs, {
+                projectId: fbConfig.projectId,
+                databaseId: fbConfig.firestoreDatabaseId || '(default)',
+                catalog
+              });
+
+              toolExecutions.push({
+                toolCallId: call.id,
+                toolName: name,
+                arguments: parsedArgs,
+                result: execResult
+              });
+
+              followUpMessages.push({
+                role: 'tool',
+                tool_call_id: call.id,
+                content: JSON.stringify(execResult)
+              });
+            }
+
+            // Request final synthesis from Groq
+            const secondResp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${groqApiKey}`
+              },
+              body: JSON.stringify({
+                model,
+                messages: followUpMessages,
+                temperature: 0.4,
+                max_tokens: 1200
+              })
+            });
+
+            if (secondResp.ok) {
+              const secondData = await secondResp.json();
+              const finalContent = secondData.choices?.[0]?.message?.content || 'Completed.';
+              res.status(200).json({
+                ok: true,
+                provider: 'groq',
+                model,
+                hasGroqKey: true,
+                message: {
+                  role: 'assistant',
+                  content: finalContent
+                },
+                toolExecutions
+              });
+              return;
+            }
+          } else {
+            // No tool call needed, return standard reply
+            res.status(200).json({
+              ok: true,
+              provider: 'groq',
+              model,
+              hasGroqKey: true,
+              message: {
+                role: 'assistant',
+                content: choice?.content || ''
+              },
+              toolExecutions: []
+            });
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Groq API call error, falling back to local Groq V.5 Engine execution:', err);
+      }
+    }
+
+    // =========================================================================
+    // BUILT-IN GROQ V.5 HEURISTIC NLP ROUTER (Executes Real Tools Seamlessly)
+    // =========================================================================
+    const lower = latestUserMsg.toLowerCase();
+    const toolExecutions: any[] = [];
+    let assistantReply = '';
+
+    // Intent 1: Missing posters detection
+    if (lower.includes('missing poster') || lower.includes('no poster') || lower.includes('without poster')) {
+      let country = '';
+      if (lower.includes('indian') || lower.includes('india') || lower.includes('in')) country = 'IN';
+      if (lower.includes('pakistani') || lower.includes('pakistan') || lower.includes('pk')) country = 'PK';
+      if (lower.includes('korean') || lower.includes('korea') || lower.includes('kr')) country = 'KR';
+      if (lower.includes('turkish') || lower.includes('turkey') || lower.includes('tr')) country = 'TR';
+
+      const exec = await executeGroqTool('find_missing_posters', { country }, { catalog });
+      toolExecutions.push({
+        toolCallId: `call_missing_${Date.now()}`,
+        toolName: 'find_missing_posters',
+        arguments: { country },
+        result: exec
+      });
+
+      const count = exec.data?.totalMissing || 0;
+      assistantReply = count > 0
+        ? `### 🔍 Missing Poster Audit Complete\n\nI scanned the catalog and identified **${count} titles** missing valid poster artwork${country ? ` in the **${country}** section` : ''}.\n\n` +
+          exec.data.items.slice(0, 5).map((i: any) => `• **${i.title}** (${i.releaseYear || 'N/A'}) — Country: \`${i.countryOfOrigin}\`\n  *Recommendation:* ${i.recommendation}`).join('\n\n') +
+          `\n\nWould you like me to research official posters or generate original artwork via AI Image Studio?`
+        : `### ✅ Poster Audit: All Good!\n\nAll titles${country ? ` in the **${country}** section` : ''} have valid, high-resolution poster artwork assigned. Zero missing posters detected.`;
+    }
+    // Intent 2: Duplicate entries detection
+    else if (lower.includes('duplicate') || lower.includes('duplicates') || lower.includes('copies') || lower.includes('repeated')) {
+      const exec = await executeGroqTool('find_duplicate_entries', {}, { catalog });
+      toolExecutions.push({
+        toolCallId: `call_dup_${Date.now()}`,
+        toolName: 'find_duplicate_entries',
+        arguments: {},
+        result: exec
+      });
+
+      const clusters = exec.data?.duplicates || [];
+      assistantReply = clusters.length > 0
+        ? `### ⚠️ Duplicate Title Audit Complete\n\nDetected **${clusters.length} potential duplicate groups** in the database:\n\n` +
+          clusters.map((c: any) => `• **${c.title}** (${c.entriesCount} copies detected):\n` + c.records.map((r: any) => `   - ID: \`${r.id}\` | Year: ${r.releaseYear || 'N/A'}`).join('\n')).join('\n\n') +
+          `\n\nWould you like to review these records for merging or deletion?`
+        : `### ✅ Duplicate Audit: Clean Database\n\nScanned all ${catalog.length} records. Zero duplicate entries found across the CINEVERSE library.`;
+    }
+    // Intent 3: Entertainment news / live wire
+    else if (lower.includes('news') || lower.includes('headlines') || lower.includes('trending in') || lower.includes('updates')) {
+      let countryCode = 'PK';
+      if (lower.includes('india') || lower.includes('indian')) countryCode = 'IN';
+      if (lower.includes('korea') || lower.includes('korean')) countryCode = 'KR';
+      if (lower.includes('turkey') || lower.includes('turkish')) countryCode = 'TR';
+
+      const exec = await executeGroqTool('search_entertainment_news', { countryCode }, { catalog });
+      toolExecutions.push({
+        toolCallId: `call_news_${Date.now()}`,
+        toolName: 'search_entertainment_news',
+        arguments: { countryCode },
+        result: exec
+      });
+
+      const articles = exec.data?.articles || [];
+      assistantReply = `### 📰 Latest Entertainment News for ${exec.data?.country || countryCode}\n\n` +
+        articles.map((a: any) => `• **${a.title}**\n  ${a.description}\n  *Source: ${a.sourceName} • ${new Date(a.publishedAt).toLocaleDateString()}*`).join('\n\n');
+    }
+    // Intent 4: AI Image Generation
+    else if (lower.includes('generate') || lower.includes('artwork') || lower.includes('poster for') || lower.includes('create poster')) {
+      const promptClean = latestUserMsg.replace(/generate|create|poster|artwork|for|me/gi, '').trim() || 'Cinematic streaming blockbuster hero poster';
+      const exec = await executeGroqTool('generate_image', { prompt: promptClean, style: 'cinematic', aspectRatio: '2:3' }, { catalog });
+      toolExecutions.push({
+        toolCallId: `call_img_${Date.now()}`,
+        toolName: 'generate_image',
+        arguments: { prompt: promptClean },
+        result: exec
+      });
+
+      assistantReply = `### 🎨 AI Image Studio: Artwork Generated\n\nI have generated original promotional artwork for **"${promptClean}"**.\n\n` +
+        `• **Resolution:** ${exec.data?.dimensions?.width}x${exec.data?.dimensions?.height} (Aspect Ratio: \`${exec.data?.aspectRatio}\`)\n` +
+        `• **Style:** Cinematic 4K Master\n` +
+        `• **Synthetic Disclaimer:** Original synthetic media. Ready to save to Media Library or attach to content.`;
+    }
+    // Intent 5: Research metadata
+    else if (lower.includes('research') || lower.includes('find drama') || lower.includes('details for') || lower.includes('cast of')) {
+      const q = latestUserMsg.replace(/research|metadata for|metadata|find drama|details for|cast of|pakistani drama|korean drama|indian drama|movie|series|drama|about|info for|show|for/gi, ' ').replace(/\s+/g, ' ').trim();
+      const exec = await executeGroqTool('research_metadata', { query: q }, { catalog });
+      toolExecutions.push({
+        toolCallId: `call_res_${Date.now()}`,
+        toolName: 'research_metadata',
+        arguments: { query: q },
+        result: exec
+      });
+
+      const top = exec.data?.verifiedResults || [];
+      assistantReply = top.length > 0
+        ? `### 🎬 Research Results for "${q}"\n\nVerified metadata from ${exec.data?.attribution}:\n\n` +
+          top.map((t: any) => `• **${t.title}** (${t.releaseYear || 'N/A'}) — Type: \`${t.type.toUpperCase()}\` • Provider: \`${t.provider}\`\n  ${t.synopsis?.slice(0, 200)}...\n  *Confidence: ${t.confidenceScore} • Poster: ${t.hasPoster ? 'Available' : 'Missing'}*`).join('\n\n')
+        : `Could not locate verified metadata for "${q}". Please check the spelling or specify the release year.`;
+    }
+    // Intent 6: Analytics & Website Stats
+    else if (lower.includes('analytics') || lower.includes('stats') || lower.includes('how many') || lower.includes('balance')) {
+      const exec = await executeGroqTool('get_website_analytics', {}, { catalog });
+      toolExecutions.push({
+        toolCallId: `call_analytics_${Date.now()}`,
+        toolName: 'get_website_analytics',
+        arguments: {},
+        result: exec
+      });
+
+      assistantReply = `### 📊 CINEVERSE Database & Platform Analytics\n\n` +
+        `• **Total Catalogue Titles:** ${exec.data?.totalCatalogTitles}\n` +
+        `• **Movies:** ${exec.data?.moviesCount}\n` +
+        `• **TV / Web Series:** ${exec.data?.seriesCount}\n` +
+        `• **Supported Worldwide Markets:** ${exec.data?.supportedCountriesCount} countries\n` +
+        `• **System Status:** ${exec.data?.serverStatus}\n` +
+        `• **Engine:** ${exec.data?.engine}`;
+    }
+    // Default helpful guidance
+    else {
+      assistantReply = `### ⚡ GROQ V.5 ENGINE Active\n\nI am your autonomous entertainment command assistant. I can directly execute actions on your live CINEVERSE database:\n\n` +
+        `• **Audit & Maintenance:** "Find missing posters in my Indian section" or "Find duplicate movie entries"\n` +
+        `• **Metadata Intelligence:** "Research Pakistani drama Parizaad" or "Find details for Queen of Tears"\n` +
+        `• **AI Image Studio:** "Generate a poster for a sci-fi space thriller" or "Create a drama thumbnail"\n` +
+        `• **Live News:** "Find latest entertainment news for Pakistan"\n` +
+        `• **Platform Insights:** "Get website analytics"\n\n` +
+        `*(Note: To connect live Groq Llama 3 cloud inference, configure your \`GROQ_API_KEY\` in the server environment. The built-in execution engine is running with full database access.)*`;
+    }
+
+    res.status(200).json({
+      ok: true,
+      provider: 'built-in',
+      model: 'GROQ V.5 Local Engine',
+      hasGroqKey: Boolean(groqApiKey),
+      message: {
+        role: 'assistant',
+        content: assistantReply
+      },
+      toolExecutions
     });
   });
 

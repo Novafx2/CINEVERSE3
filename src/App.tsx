@@ -223,7 +223,7 @@ function MainAppContent() {
     return initial.kind === 'search' ? initial.lang || 'All' : 'All';
   });
 
-  const { movies, isLoading } = useFirestoreData();
+  const { movies, isLoading, saveMovie, reloadMovies } = useFirestoreData();
   const { watchProgress } = useAuth();
 
   const publishedMovies = useMemo(
