@@ -31,13 +31,6 @@ import {
   registerServerPushSubscription,
   unregisterServerPushSubscription
 } from './src/services/serverPushService';
-import {
-  handleAiCommand,
-  handleAiGenerateImage,
-  handleGroqChat,
-  handleGroqConfig,
-  handleGroqToolExecute
-} from './src/services/groqBackendCore';
 
 const PRIMARY_OWNER_ADMIN_EMAIL = 'novafx22007@gmail.com';
 
@@ -630,49 +623,6 @@ async function startServer() {
       pendingCount,
       message: `Processed ${sources.length} sources for ${rawCountry}. Ingested ${ingestedItems.length} items (${publishedCount} published, ${pendingCount} pending review).`
     });
-  });
-
-  // CINEVERSE AI Command Center (Groq API Server Route)
-  app.post('/api/ai/command', async (req, res) => {
-    const result = await handleAiCommand(req.headers.authorization, req.body || {});
-    res.setHeader('Cache-Control', 'no-store');
-    res.status(result.status).json(result.body);
-  });
-
-  // ==========================================
-  // GROQ V.5 ENGINE — CONFIGURATION & STATUS (ADMIN ONLY)
-  // ==========================================
-  app.get('/api/groq/config', async (req, res) => {
-    const result = await handleGroqConfig(req.headers.authorization);
-    res.setHeader('Cache-Control', 'no-store');
-    res.status(result.status).json(result.body);
-  });
-
-  // ==========================================
-  // GROQ V.5 ENGINE — AI IMAGE STUDIO GENERATOR (ADMIN ONLY)
-  // ==========================================
-  app.post('/api/ai/generate-image', async (req, res) => {
-    const result = await handleAiGenerateImage(req.headers.authorization, req.body || {});
-    res.setHeader('Cache-Control', 'no-store');
-    res.status(result.status).json(result.body);
-  });
-
-  // ==========================================
-  // GROQ V.5 ENGINE — TOOL EXECUTION ENGINE (ADMIN ONLY)
-  // ==========================================
-  app.post('/api/groq/tools/execute', async (req, res) => {
-    const result = await handleGroqToolExecute(req.headers.authorization, req.body || {});
-    res.setHeader('Cache-Control', 'no-store');
-    res.status(result.status).json(result.body);
-  });
-
-  // ==========================================
-  // GROQ V.5 ENGINE — CONVERSATIONAL AGENT WITH TOOL CALLING (ADMIN ONLY)
-  // ==========================================
-  app.post('/api/groq/chat', async (req, res) => {
-    const result = await handleGroqChat(req.headers.authorization, req.body || {});
-    res.setHeader('Cache-Control', 'no-store');
-    res.status(result.status).json(result.body);
   });
 
   if (!isProduction) {
