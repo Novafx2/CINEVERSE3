@@ -61,7 +61,7 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({ onBackHome }
   ];
 
   return (
-    <section className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 flex flex-col gap-10">
+    <section className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 py-10 sm:py-14 flex flex-col gap-10">
       {/* Top Breadcrumb / Back */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <button

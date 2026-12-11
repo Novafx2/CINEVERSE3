@@ -35,7 +35,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col gap-10">
+    <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 py-8 sm:py-12 flex flex-col gap-10">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-3">
           <div className="w-1.5 h-8 rounded-full bg-[#E50935]" />
@@ -77,7 +77,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                 </a>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-5 lg:gap-6">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3.5 sm:gap-5 lg:gap-6">
                 {genreMovies.map(movie => (
                   <MovieCard key={movie.id} movie={movie} fluid onSelect={onSelect} onPlay={onPlay} />
                 ))}

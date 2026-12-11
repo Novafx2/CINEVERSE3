@@ -230,7 +230,7 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
       {/* SECTION 3: EXPLORE WORLDWIDE CINEMA BY COUNTRY (Glassmorphism Panel directly below Hero Banner) */}
       <section
         aria-label="Explore Worldwide Cinema by Country"
-        className="px-3 sm:px-6 -mt-6 sm:-mt-8 pb-2 max-w-[1380px] mx-auto w-full relative z-20"
+        className="px-3 sm:px-6 md:px-12 -mt-6 sm:-mt-8 pb-2 max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full relative z-20"
       >
         <div className="cv-neon-country-frame rounded-2xl px-4 sm:px-5 py-3.5 sm:py-4 relative overflow-hidden">
           {/* Subtle Blue / Purple / Red Ambient Glows matching approved reference */}
@@ -274,7 +274,7 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
                     onNavigateToCountry ? onNavigateToCountry(c.slug) : navigateTo(`/country/${c.slug}`)
                   }
                   title={`Explore ${c.name} Cinema (${c.filmIndustry})`}
-                  className={`snap-start shrink-0 w-[132px] sm:w-[152px] xl:w-[calc((100%-7*0.5rem)/8)] px-2.5 py-2 rounded-xl border transition-all text-left flex items-center gap-2 group backdrop-blur-md ${
+                  className={`snap-start shrink-0 w-[132px] sm:w-[152px] md:w-[164px] xl:w-[calc((100%-7*0.5rem)/8)] px-2.5 py-2 rounded-xl border transition-all text-left flex items-center gap-2 group backdrop-blur-md ${
                     isSelected
                       ? 'bg-gradient-to-r from-[#E50935]/20 to-[#8B5CF6]/15 border-[#E50935]/80 shadow-[0_6px_18px_-6px_rgba(229,9,53,0.65)]'
                       : 'bg-[#0D1020]/70 hover:bg-[#171A30]/90 border-white/[0.14] hover:border-[#3B82F6]/65 hover:shadow-[0_6px_18px_-8px_rgba(59,130,246,0.5)]'
@@ -302,7 +302,7 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
 
       {/* SECTION 4: CONTINUE WATCHING (Immediately below Country section) */}
       {continueWatchingMovies.length > 0 && (
-        <section aria-label="Continue Watching" className="w-full py-3.5 sm:py-4 px-3 sm:px-6 max-w-[1380px] mx-auto relative">
+        <section aria-label="Continue Watching" className="w-full py-3.5 sm:py-4 px-3 sm:px-6 md:px-12 max-w-[1440px] 2xl:max-w-[1600px] mx-auto relative">
           <div className="flex items-center justify-between gap-3 mb-3.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="w-6 h-6 rounded-full bg-[#E50935] flex items-center justify-center shadow-[0_2px_12px_rgba(229,9,53,0.6)] shrink-0">
@@ -466,7 +466,7 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
       {/* Personalized Country Row (Rendered below Trending Now to keep strict homepage section order) */}
       {selectedCountry && personalizedCountryTitles.length > 0 && (
         <div className="relative pt-2">
-          <div className="max-w-[1380px] mx-auto px-3 sm:px-6 mb-1">
+          <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-3 sm:px-6 md:px-12 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-red-400 bg-red-950/50 border border-red-500/30 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
               <CountryFlag code={selectedCountry.code} name={selectedCountry.name} className="w-4 h-3 rounded-[2px] overflow-hidden" />
               <span>Personalized for {selectedCountry.name}</span>
@@ -650,7 +650,7 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
       />
 
       {/* Browse by Genre Grid */}
-      <section className="py-6 sm:py-8 px-4 sm:px-6 max-w-7xl mx-auto w-full">
+      <section className="py-6 sm:py-8 px-4 sm:px-6 md:px-12 max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full">
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-3">
             <div className="w-1.5 h-6 sm:h-7 rounded-full bg-[#E50935]" />
@@ -716,7 +716,7 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
       </div>
 
       {/* Browse by Language */}
-      <section className="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full">
+      <section className="py-6 px-4 sm:px-6 md:px-12 max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full">
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-3">
             <div className="w-1.5 h-6 sm:h-7 rounded-full bg-[#E50935]" />

@@ -33,49 +33,23 @@ function normalizeTitle(str: string): string {
     .trim();
 }
 
-/**
- * AI Image Studio Generator helper (Pollinations AI / Gemini with style prompts)
- */
 export async function generateAiArtwork(
   prompt: string,
   style: string = 'cinematic',
   aspectRatio: string = '16:9'
 ): Promise<{ imageUrl: string; dimensions: { width: number; height: number }; prompt: string; style: string }> {
-  let width = 1024;
-  let height = 576;
+  const dimensions =
+    aspectRatio === '2:3'
+      ? { width: 600, height: 900 }
+      : aspectRatio === '1:1'
+        ? { width: 768, height: 768 }
+        : aspectRatio === '9:16'
+          ? { width: 576, height: 1024 }
+          : { width: 1024, height: 576 };
 
-  if (aspectRatio === '2:3') {
-    width = 600;
-    height = 900;
-  } else if (aspectRatio === '1:1') {
-    width = 768;
-    height = 768;
-  } else if (aspectRatio === '9:16') {
-    width = 576;
-    height = 1024;
-  }
-
-  let styleEnhancement = 'ultra-detailed cinematic film still, anamorphic lighting, 8k resolution, professional color grading, dramatic atmosphere';
-  if (style === 'retro-poster') {
-    styleEnhancement = 'vintage 1980s illustrated movie poster, painted style, film grain, dramatic typography framing, retro cinema aesthetic';
-  } else if (style === 'drama-thumbnail') {
-    styleEnhancement = 'emotional television drama promotional key visual, high contrast studio portraiture, cinematic color palette, award winning broadcast quality';
-  } else if (style === 'news-graphic') {
-    styleEnhancement = 'breaking entertainment news graphic, clean broadcast television backdrop, modern neon accents, editorial composition';
-  } else if (style === 'category-banner') {
-    styleEnhancement = 'wide panoramic cinema streaming hero banner, atmospheric smoke and neon lighting, liquid glass reflections, cinematic 4k master';
-  }
-
-  const enhancedPrompt = `${prompt}, ${styleEnhancement}, no watermark, high aesthetic quality`;
-  const seed = Math.floor(Math.random() * 1000000);
-  const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(enhancedPrompt)}?width=${width}&height=${height}&nologo=true&seed=${seed}`;
-
-  return {
-    imageUrl,
-    dimensions: { width, height },
-    prompt: enhancedPrompt,
-    style
-  };
+  throw new Error(
+    `Direct tool poster generation requires IMAGE_GENERATION_API_KEY or GEMINI_API_KEY configured on the server (requested ${style}, ${dimensions.width}x${dimensions.height}, "${prompt.slice(0, 40)}").`
+  );
 }
 
 /**

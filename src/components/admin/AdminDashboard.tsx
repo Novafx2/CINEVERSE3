@@ -263,7 +263,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
       </aside>
 
       {/* Desktop Left Sidebar (Wide Laptop & Desktop Layout) */}
-      <aside className="hidden md:flex w-64 shrink-0 bg-[#141017] border-r border-white/10 p-5 flex-col justify-between sticky top-0 h-screen overflow-y-auto">
+      <aside className="hidden md:flex md:w-56 lg:w-64 xl:w-72 shrink-0 bg-[#141017] border-r border-white/10 p-4 lg:p-5 flex-col justify-between sticky top-0 h-screen overflow-y-auto">
         <div className="flex flex-col gap-6">
           {/* Brand Wordmark */}
           <div className="flex items-center justify-between">
@@ -339,8 +339,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 min-h-screen bg-[#09090D] p-3 sm:p-6 lg:p-10 pb-28 md:pb-10 overflow-y-auto overflow-x-hidden w-full max-w-full">
-        <div className="max-w-7xl mx-auto flex flex-col gap-6">
+      <main className="flex-1 min-w-0 min-h-screen bg-[#09090D] p-3 sm:p-6 lg:p-8 xl:p-10 pb-28 md:pb-10 overflow-y-auto overflow-x-hidden w-full max-w-full">
+        <div className="max-w-[1480px] mx-auto flex flex-col gap-6">
           {seedNotice && (
             <div className={`p-4 rounded-2xl border text-xs flex items-center justify-between gap-3 ${
               seedNotice.type === 'success'
@@ -370,7 +370,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
           {activeTab === 'ai-command' && (
             <AdminAiCommandCenter
               movies={movies}
-              onApplyToCatalogue={({ title, type }) => {
+              onSaveMovie={saveMovie}
+              onRefreshMovies={reloadMovies}
+              onApplyToCatalogue={({ type }) => {
                 setEditTargetId(null);
                 setActiveTab(type === 'tv' ? 'series' : 'movies');
               }}

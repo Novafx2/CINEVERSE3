@@ -29,8 +29,8 @@ export const AnnouncementBar: React.FC = () => {
   }, []);
 
   return (
-    <div className="relative z-50 w-full px-3 sm:px-6 pt-2 pb-1.5 flex items-center justify-center bg-transparent">
-      <div className="announcement-bar-glass relative w-full max-w-5xl mx-auto px-4 sm:px-6 py-1.5 sm:py-2 rounded-full bg-gradient-to-r from-[#141017]/75 via-[#09090D]/70 to-[#141017]/75 backdrop-blur-2xl border border-white/15 shadow-[0_8px_28px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] flex items-center justify-center transition-all duration-300 overflow-hidden">
+    <div className="relative z-50 w-full px-3 sm:px-6 md:px-12 pt-2 pb-1.5 flex items-center justify-center bg-transparent">
+      <div className="announcement-bar-glass relative w-full max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 py-1.5 sm:py-2 rounded-full bg-gradient-to-r from-[#141017]/75 via-[#09090D]/70 to-[#141017]/75 backdrop-blur-2xl border border-white/15 shadow-[0_8px_28px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] flex items-center justify-center transition-all duration-300 overflow-hidden">
         {/* Glossy Liquid Glass Highlight Reflection */}
         <div className="absolute inset-x-6 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none" />
 

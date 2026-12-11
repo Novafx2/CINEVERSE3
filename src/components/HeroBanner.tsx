@@ -243,7 +243,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       onBlurCapture={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="relative w-full overflow-hidden bg-[#050509] min-h-[475px] sm:min-h-[520px] lg:min-h-[565px] flex items-end sm:items-center focus:outline-none"
+      className="relative w-full overflow-hidden bg-[#050509] min-h-[475px] sm:min-h-[520px] lg:min-h-[580px] xl:min-h-[620px] 2xl:min-h-[660px] flex items-end sm:items-center focus:outline-none"
     >
       {/* Locked Cinematic Black + Red + Electric Blue + Purple Stage */}
       <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
@@ -294,7 +294,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       </div>
 
       {/* Left-Side Movie Information */}
-      <div className="relative z-10 max-w-7xl lg:max-w-[1600px] xl:max-w-[1760px] mx-auto w-full px-5 sm:px-16 lg:px-20 xl:px-28 pt-24 sm:pt-24 pb-16 sm:pb-20">
+      <div className="relative z-10 max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full px-5 sm:px-12 md:px-12 pt-24 sm:pt-24 pb-16 sm:pb-20">
         <div key={activeMovie.id} className="hero-text-fade max-w-xl flex flex-col items-start gap-2 sm:gap-2.5">
           {leadTalent && (
             <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.34em] text-white/90 drop-shadow">
@@ -411,7 +411,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             type="button"
             onClick={handlePrev}
             aria-label="Previous featured movie"
-            className="cv-liquid-control absolute left-2.5 sm:left-4 top-[34%] sm:top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-full text-white flex items-center justify-center hover:scale-105 active:scale-95"
+            className="cv-liquid-control absolute left-2.5 sm:left-2.5 xl:left-[max(0.75rem,calc((100vw-1440px)/2+0.5rem))] 2xl:left-[max(1rem,calc((100vw-1600px)/2+0.5rem))] top-[34%] sm:top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full text-white flex items-center justify-center hover:scale-105 active:scale-95"
           >
             <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
@@ -420,14 +420,14 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             type="button"
             onClick={handleNext}
             aria-label="Next featured movie"
-            className="cv-liquid-control absolute right-2.5 sm:right-4 top-[34%] sm:top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-full text-white flex items-center justify-center hover:scale-105 active:scale-95"
+            className="cv-liquid-control absolute right-2.5 sm:right-2.5 xl:right-[max(0.75rem,calc((100vw-1440px)/2+0.5rem))] 2xl:right-[max(1rem,calc((100vw-1600px)/2+0.5rem))] top-[34%] sm:top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full text-white flex items-center justify-center hover:scale-105 active:scale-95"
           >
             <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
 
           {/* Bottom-Right Slider Pagination Indicators */}
           <div
-            className="absolute bottom-9 sm:bottom-10 right-4 sm:right-8 z-20 flex items-center gap-1.5"
+            className="absolute bottom-9 sm:bottom-10 right-4 sm:right-6 md:right-12 xl:right-[max(3rem,calc((100vw-1440px)/2+3rem))] 2xl:right-[max(3rem,calc((100vw-1600px)/2+3rem))] z-20 flex items-center gap-1.5"
             role="tablist"
             aria-label="Featured movie slides"
           >

@@ -257,7 +257,7 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
   return (
     <div className="min-h-screen bg-[#09090D] text-white">
       {/* Breadcrumb Navigation */}
-      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 pt-4 pb-2">
+      <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 pt-4 pb-2">
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#B8B4BC]">
           <button onClick={onNavigateHome} className="hover:text-white transition-colors flex items-center gap-1">
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -284,7 +284,7 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
           <div className="absolute inset-0 bg-gradient-to-t from-[#09090D] via-[#09090D]/85 to-transparent" />
         </div>
 
-        <div className="relative z-10 max-w-[1380px] mx-auto px-4 sm:px-6 py-8 md:py-14">
+        <div className="relative z-10 max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 py-8 md:py-14">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="space-y-3 max-w-3xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E50935]/20 border border-[#E50935]/40 text-[#E50935] text-xs font-semibold">
@@ -370,7 +370,7 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
       </div>
 
       {/* Main Container */}
-      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 py-6 sm:py-8 space-y-6">
         {/* Action Notice */}
         {actionNotice && (
           <div className="p-3.5 rounded-2xl bg-emerald-600/15 border border-emerald-500/30 text-emerald-300 text-xs flex items-center justify-between animate-fadeIn">
@@ -834,7 +834,7 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-4">
               {trendingDramas.map((drama) => (
                 <div
                   key={drama.id}
@@ -1096,7 +1096,7 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
             </div>
 
             {filteredMovies.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-4">
                 {filteredMovies.map((item) => (
                   <div
                     key={item.id}

@@ -42,7 +42,7 @@ export const ProfileView: React.FC = () => {
 
   if (!user) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-20 sm:py-24 flex flex-col items-center justify-center text-center gap-6">
+      <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 py-20 sm:py-24 flex flex-col items-center justify-center text-center gap-6">
         <div className="w-20 h-20 rounded-3xl bg-[#141017] border border-[#E50935]/40 flex items-center justify-center text-[#E50935]">
           <User className="w-10 h-10" />
         </div>
@@ -62,7 +62,7 @@ export const ProfileView: React.FC = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col gap-7 sm:gap-8">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-12 py-8 sm:py-12 flex flex-col gap-7 sm:gap-8">
       <div className="cine-card-glass relative p-6 sm:p-8 rounded-3xl shadow-2xl flex flex-col sm:flex-row items-center gap-6">
         {user.avatar ? (
           <img

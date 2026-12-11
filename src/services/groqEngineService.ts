@@ -145,8 +145,23 @@ export const GROQ_TOOL_DEFINITIONS: GroqToolDefinition[] = [
   {
     type: 'function',
     function: {
+      name: 'independent_movie_research',
+      description: 'Independently research a movie, drama, or series using Wikipedia, Wikidata, and open web search without third-party movie databases (TMDB/TVMaze/IMDb/OMDb).',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Title to research independently (e.g. Interstellar, Parizaad, Inception).' },
+          type: { type: 'string', enum: ['all', 'movie', 'tv'], description: 'Content type hint.' }
+        },
+        required: ['query']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'research_metadata',
-      description: 'Perform worldwide live research for a movie, drama, or TV series across Wikidata, TVmaze, Internet Archive, and Wikipedia.',
+      description: 'Perform worldwide live research for a movie, drama, or TV series across open web knowledge sources (Wikidata, Internet Archive, and Wikipedia).',
       parameters: {
         type: 'object',
         properties: {

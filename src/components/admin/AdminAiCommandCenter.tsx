@@ -8,11 +8,12 @@ import {
 } from 'lucide-react';
 import { MovieItem } from '../../types/movie';
 import { GroqChatMessage } from '../../services/groqEngineService';
+import { auth } from '../../lib/firebase';
 
 interface AdminAiCommandCenterProps {
   movies: MovieItem[];
-  onSaveMovie?: (movie: MovieItem) => Promise<void>;
-  onRefreshMovies?: () => Promise<void>;
+  onSaveMovie?: (movie: MovieItem) => Promise<boolean | void>;
+  onRefreshMovies?: () => Promise<void> | void;
   onApplyToCatalogue?: (draft: {
     title: string;
     description: string;
@@ -86,17 +87,29 @@ export const AdminAiCommandCenter: React.FC<AdminAiCommandCenterProps> = ({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
+  async function getAdminAuthHeaders(): Promise<Record<string, string>> {
+    const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    return {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
+    };
+  }
+
   // Load server engine config on mount
   useEffect(() => {
-    fetch('/api/groq/config')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.ok) {
+    (async () => {
+      try {
+        const headers = await getAdminAuthHeaders();
+        const r = await fetch('/api/groq/config', { headers });
+        const data = await r.json().catch(() => ({}));
+        if (r.ok && data.ok) {
           setEngineConfig(data);
           if (data.configuredModel) setSelectedModel(data.configuredModel);
         }
-      })
-      .catch((e) => console.warn('Failed to load Groq engine config:', e));
+      } catch (e) {
+        console.warn('Failed to load Groq engine config:', e);
+      }
+    })();
   }, []);
 
   // Auto-scroll chat to bottom
@@ -126,9 +139,10 @@ export const AdminAiCommandCenter: React.FC<AdminAiCommandCenterProps> = ({
     setAbortController(controller);
 
     try {
+      const headers = await getAdminAuthHeaders();
       const resp = await fetch('/api/groq/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         signal: controller.signal,
         body: JSON.stringify({
           messages: nextMessages,
@@ -136,11 +150,10 @@ export const AdminAiCommandCenter: React.FC<AdminAiCommandCenterProps> = ({
         })
       });
 
+      const data = await resp.json().catch(() => ({} as Record<string, any>));
       if (!resp.ok) {
-        throw new Error(`Groq Engine returned HTTP status ${resp.status}`);
+        throw new Error(data.message || `Groq Engine returned HTTP status ${resp.status}`);
       }
-
-      const data = await resp.json();
       const assistantMsg: GroqChatMessage = {
         role: 'assistant',
         content: data.message?.content || 'Action executed successfully.',
@@ -204,16 +217,17 @@ export const AdminAiCommandCenter: React.FC<AdminAiCommandCenterProps> = ({
     if (!imagePrompt.trim() || isGeneratingImage) return;
     setIsGeneratingImage(true);
     try {
+      const headers = await getAdminAuthHeaders();
       const resp = await fetch('/api/ai/generate-image', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           prompt: imagePrompt.trim(),
           style: imageStyle,
           aspectRatio
         })
       });
-      const data = await resp.json();
+      const data = await resp.json().catch(() => ({} as Record<string, any>));
       if (data.ok && data.imageUrl) {
         const item = {
           id: `img_${Date.now()}`,
@@ -266,29 +280,35 @@ export const AdminAiCommandCenter: React.FC<AdminAiCommandCenterProps> = ({
     if (!researchQuery.trim() || isResearching) return;
     setIsResearching(true);
     try {
+      const headers = await getAdminAuthHeaders();
       const resp = await fetch('/api/groq/tools/execute', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
-          toolName: 'research_metadata',
+          toolName: 'independent_movie_research',
           parameters: { query: researchQuery.trim(), type: researchType }
         })
       });
-      const data = await resp.json();
-      if (data.ok && data.data?.verifiedResults) {
+      const data = await resp.json().catch(() => ({} as Record<string, any>));
+      if (resp.ok && data.ok && data.data?.verifiedResults) {
         setResearchResults(data.data.verifiedResults);
       } else {
         setResearchResults([]);
+        showToast(data.message || `Research returned HTTP ${resp.status}.`);
       }
     } catch {
       setResearchResults([]);
+      showToast('Failed to contact research endpoint.');
     } finally {
       setIsResearching(false);
     }
   };
 
   const handleImportResearchedItem = async (item: any) => {
-    if (!onSaveMovie) return;
+    if (!onSaveMovie) {
+      showToast('Database save handler is unavailable.');
+      return;
+    }
     try {
       const newMovie: MovieItem = {
         id: `movie_${Date.now()}`,
@@ -297,18 +317,20 @@ export const AdminAiCommandCenter: React.FC<AdminAiCommandCenterProps> = ({
         type: item.type === 'tv' ? 'tv' : 'movie',
         releaseYear: item.releaseYear || new Date().getFullYear(),
         releaseDate: item.releaseDate,
-        synopsis: item.synopsis || `Official synopsis for ${item.title}.`,
-        posterUrl: item.posterUrl || 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800',
-        backdropUrl: item.backdropUrl || item.posterUrl,
+        synopsis: item.description || item.synopsis || `Official synopsis for ${item.title}.`,
+        posterUrl: item.posterUrl || '',
+        backdropUrl: item.backdropUrl || item.posterUrl || '',
         genres: Array.isArray(item.genres) && item.genres.length > 0 ? item.genres : ['Drama'],
-        countryOfOrigin: item.countryOfOrigin || 'US',
+        countryOfOrigin: item.country || item.countryOfOrigin || 'US',
         language: item.language || 'English',
-        imdbRating: item.rating || 8.5,
+        imdbRating: typeof item.rating === 'number' ? item.rating : 0,
         rating: 'PG-13',
-        matchScore: 95,
-        duration: item.runtimeMinutes ? `${item.runtimeMinutes}m` : '120m',
-        cast: [],
-        director: 'Staff Selected',
+        matchScore: 90,
+        duration: item.runtime || (item.runtimeMinutes ? `${item.runtimeMinutes}m` : ''),
+        cast: Array.isArray(item.cast)
+          ? item.cast.map((c: string) => ({ name: c, role: 'Cast', avatar: '' }))
+          : [],
+        director: item.director || '',
         reviews: [],
         status: 'published',
         createdAt: new Date().toISOString(),
@@ -363,7 +385,7 @@ export const AdminAiCommandCenter: React.FC<AdminAiCommandCenterProps> = ({
               <div>
                 <span className="text-white/50 text-[10px] block font-mono">LLM Inference</span>
                 <span className="font-bold text-white text-[11px] truncate">
-                  {engineConfig?.hasGroqKey ? `Groq Cloud (${selectedModel})` : 'GROQ V.5 Local Engine (Active)'}
+                  {engineConfig?.hasGroqKey ? `Groq Cloud (${selectedModel})` : 'GROQ_API_KEY Setup Needed'}
                 </span>
               </div>
             </div>
@@ -373,7 +395,7 @@ export const AdminAiCommandCenter: React.FC<AdminAiCommandCenterProps> = ({
               <div>
                 <span className="text-white/50 text-[10px] block font-mono">Image Studio</span>
                 <span className="font-bold text-white text-[11px]">
-                  Pollinations / High-Res Active
+                  {engineConfig?.imageStudio?.activeProvider || 'Modular Image Provider'}
                 </span>
               </div>
             </div>
@@ -811,10 +833,10 @@ export const AdminAiCommandCenter: React.FC<AdminAiCommandCenterProps> = ({
             <div>
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <Globe className="w-5 h-5 text-[#3B82F6]" />
-                <span>Worldwide Movie &amp; Drama Intelligence</span>
+                <span>Independent Movie &amp; Drama Research</span>
               </h3>
               <p className="text-xs text-[#B8B4BC] mt-0.5">
-                Retrieve authentic factual metadata across Wikidata, TVmaze, Internet Archive, and Wikipedia REST
+                Retrieve open encyclopedic &amp; web facts across Wikipedia REST, Wikidata (CC0), and DuckDuckGo (zero TMDB/TVMaze/IMDb APIs)
               </p>
             </div>
           </div>
@@ -944,7 +966,10 @@ export const AdminAiCommandCenter: React.FC<AdminAiCommandCenterProps> = ({
                 </span>
               </div>
               <div className="flex flex-wrap gap-2 pt-1">
-                {['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'mixtral-8x7b-32768'].map((m) => (
+                {(engineConfig?.availableModels && engineConfig.availableModels.length > 0
+                  ? engineConfig.availableModels
+                  : ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'meta-llama/llama-4-scout-17b-16e-instruct']
+                ).map((m) => (
                   <button
                     key={m}
                     onClick={() => {

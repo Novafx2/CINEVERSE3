@@ -99,7 +99,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({ movies, onSelect, onPlay
   }, [movies]);
 
   return (
-    <div className="max-w-7xl lg:max-w-[1600px] xl:max-w-[1760px] mx-auto px-4 sm:px-6 md:px-10 lg:px-16 py-8 sm:py-10 flex flex-col gap-6 sm:gap-7">
+    <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 py-8 sm:py-10 flex flex-col gap-6 sm:gap-7">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-3">
           <div className="w-1.5 h-8 rounded-full bg-[#E50935]" />

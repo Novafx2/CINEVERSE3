@@ -1,6 +1,10 @@
 [build]
   command = "npm run build"
   publish = "dist"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
 
 [[headers]]
   for = "/sitemap.xml"
@@ -49,6 +53,37 @@
   [headers.values]
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
+
+# API rewrites for Netlify Functions (must run before SPA /* fallback)
+[[redirects]]
+  from = "/api/groq/config"
+  to = "/.netlify/functions/groq-config"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/groq/chat"
+  to = "/.netlify/functions/groq-chat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/groq/tools/execute"
+  to = "/.netlify/functions/groq-tools-execute"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/ai/generate-image"
+  to = "/.netlify/functions/ai-generate-image"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/ai/command"
+  to = "/.netlify/functions/ai-command"
+  status = 200
+  force = true
 
 # SPA fallback: static files in dist/ (sitemap.xml, robots.txt, google*.html, assets/*)
 # are served directly before non-forced 200 fallback rules.

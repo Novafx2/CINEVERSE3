@@ -223,7 +223,7 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = ({
           />
         )}
 
-        <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-7 pb-10 sm:pb-12 flex flex-col gap-6">
+        <div className="relative z-10 max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 pt-6 sm:pt-7 pb-10 sm:pb-12 flex flex-col gap-6">
           {/* Breadcrumb Trail */}
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#B8B4BC] flex-wrap">
             <a
@@ -457,7 +457,7 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = ({
       </div>
 
       {/* Metadata Strip, Episodes, Cast, Reviews & Related Movies */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-10 flex flex-col gap-8 sm:gap-10">
+      <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 pt-8 sm:pt-10 flex flex-col gap-8 sm:gap-10">
         <section className="cine-card-glass rounded-2xl p-5 sm:p-6 grid grid-cols-2 sm:grid-cols-5 gap-5 text-xs">
           <div className="flex flex-col gap-1">
             <h2 className="text-[#B8B4BC] font-semibold uppercase tracking-wider text-[11px]">Title</h2>
@@ -685,7 +685,7 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = ({
                 Explore Full Catalog
               </a>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3.5 sm:gap-5">
               {relatedMovies.map(rel => (
                 <MovieCard
                   key={rel.id}

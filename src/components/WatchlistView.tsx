@@ -16,7 +16,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ movies, onSelect, 
 
   if (!user) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-20 sm:py-24 flex flex-col items-center justify-center text-center gap-6">
+      <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 py-20 sm:py-24 flex flex-col items-center justify-center text-center gap-6">
         <div className="w-20 h-20 rounded-3xl bg-[#141017] border border-[#E50935]/40 flex items-center justify-center text-[#E50935]">
           <Bookmark className="w-10 h-10" />
         </div>
@@ -38,7 +38,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ movies, onSelect, 
   const savedMovies = movies.filter(m => watchlist.includes(m.id) && isPublishedContent(m));
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col gap-7 sm:gap-8">
+    <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 py-8 sm:py-12 flex flex-col gap-7 sm:gap-8">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-3">
           <div className="w-1.5 h-8 rounded-full bg-[#E50935]" />
@@ -58,7 +58,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ movies, onSelect, 
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-5 lg:gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3.5 sm:gap-5 lg:gap-6">
           {savedMovies.map(movie => (
             <MovieCard key={movie.id} movie={movie} fluid onSelect={onSelect} onPlay={onPlay} />
           ))}

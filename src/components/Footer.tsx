@@ -37,8 +37,8 @@ export const Footer: React.FC<FooterProps> = ({
   };
 
   return (
-    <footer className="bg-[#09090D] border-t border-white/10 mt-12 sm:mt-16 pt-12 sm:pt-14 pb-24 lg:pb-10 px-4 sm:px-6">
-      <div className="max-w-7xl mx-auto flex flex-col gap-10">
+    <footer className="bg-[#09090D] border-t border-white/10 mt-12 sm:mt-16 pt-12 sm:pt-14 pb-24 lg:pb-10 px-4 sm:px-6 md:px-12">
+      <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto flex flex-col gap-10">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8">
           <div className="flex flex-col gap-4 md:col-span-1">
             <div className="flex items-center gap-2.5">

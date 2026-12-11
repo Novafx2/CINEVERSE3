@@ -73,7 +73,7 @@ export const GenreCollectionView: React.FC<GenreCollectionViewProps> = ({
       : ['Action', 'Sci-Fi', 'Thriller', 'Adventure', 'Documentary'];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 flex flex-col gap-7 sm:gap-8">
+    <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 py-8 sm:py-10 flex flex-col gap-7 sm:gap-8">
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#B8B4BC] flex-wrap">
         <a href="/" onClick={(e) => handleLinkClick(e, '/')} className="hover:text-white transition-colors">
           Home
@@ -180,7 +180,7 @@ export const GenreCollectionView: React.FC<GenreCollectionViewProps> = ({
           </div>
         </section>
       ) : (
-        <section aria-label={`${title} titles`} className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-5 lg:gap-6">
+        <section aria-label={`${title} titles`} className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3.5 sm:gap-5 lg:gap-6">
           {matchingTitles.map(movie => (
             <MovieCard
               key={movie.id}

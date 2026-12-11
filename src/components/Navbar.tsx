@@ -361,9 +361,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="fixed top-0 inset-x-0 z-40 px-2.5 sm:px-5 pt-2 sm:pt-2.5 pointer-events-none">
+    <header className="fixed top-0 inset-x-0 z-40 px-2.5 sm:px-6 md:px-12 pt-2 sm:pt-2.5 pointer-events-none">
       <div
-        className={`pointer-events-auto max-w-[1380px] lg:max-w-[1640px] xl:max-w-[1780px] mx-auto rounded-2xl transition-all duration-300 relative ${
+        className={`pointer-events-auto max-w-[1440px] 2xl:max-w-[1600px] mx-auto rounded-2xl transition-all duration-300 relative ${
           isLight
             ? isScrolled
               ? 'bg-white/86 backdrop-blur-2xl backdrop-saturate-150 border border-black/10 shadow-[0_12px_34px_rgba(15,15,25,0.14)]'
@@ -411,7 +411,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Center: Floating Glass Navigation Pills */}
           <nav
             aria-label="Main navigation"
-            className="hidden lg:flex items-center justify-center gap-1.5 text-[13px] font-semibold"
+            className="hidden lg:flex items-center justify-center lg:gap-1 xl:gap-1.5 text-[12px] xl:text-[13px] font-semibold"
           >
             {NAV_ITEMS.map(nav => {
               const Icon = nav.icon;
@@ -430,7 +430,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       }
                     }
                   }}
-                  className={`px-3.5 py-1.5 rounded-full flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap shrink-0 ${
+                  className={`lg:px-2.5 xl:px-3.5 py-1.5 rounded-full flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap shrink-0 ${
                     active
                       ? 'cv-liquid-active text-white'
                       : isLight
@@ -467,7 +467,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Desktop / Tablet Live Search Pill */}
             <div className="relative hidden md:block" ref={desktopSearchRef}>
               <div
-                className={`flex items-center rounded-full border transition-all duration-200 w-44 lg:w-52 xl:w-60 pl-3.5 pr-1.5 backdrop-blur-xl ${
+                className={`flex items-center rounded-full border transition-all duration-200 w-44 lg:w-36 xl:w-52 2xl:w-64 pl-3.5 pr-1.5 backdrop-blur-xl ${
                   isLight
                     ? 'bg-white/75 border-black/15 focus-within:border-[#E50935]/70'
                     : 'bg-white/[0.06] hover:bg-white/[0.1] border-[#3B82F6]/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] focus-within:border-[#8B5CF6]/70 focus-within:bg-[#0B0B14]/90'

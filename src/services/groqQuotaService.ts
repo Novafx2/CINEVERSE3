@@ -1,129 +1,205 @@
 /**
- * GROQ V.5 ENGINE — Quota, Token, and Rate Limit Tracker with Asia/Karachi Timezone Conversion
+ * GROQ V.5 ENGINE — Quota, Token, and Rate Limit Tracker with Asia/Karachi Timezone Conversion.
+ * Zero hardcoded fake counters: returns null / 'N/A' when live Groq headers are unavailable.
  */
 
 export interface GroqQuotaMetrics {
-  requestsUsed: number;
-  requestsRemaining: number;
-  requestLimit: number;
-  tokensUsed: number;
-  tokensRemaining: number;
-  tokenLimit: number;
-  rpm: number;
-  tpm: number;
-  rpd?: number;
-  tpd?: number;
-  resetRequestsTime?: string;
-  resetTokensTime?: string;
-  pakistanResetTimeStr?: string;
-  countdownSeconds?: number;
+  hasLiveHeaders: boolean;
+  source: 'groq-headers' | 'session-only' | 'unavailable';
+  requestsUsed: number | null;
+  requestsRemaining: number | null;
+  requestLimit: number | null;
+  tokensUsed: number | null;
+  tokensRemaining: number | null;
+  tokenLimit: number | null;
+  rpmUsed: number | null;
+  rpmLimit: number | null;
+  tpmUsed: number | null;
+  tpmLimit: number | null;
+  appSessionRequests: number;
+  appSessionTokens: number;
+  lastRequestTokens: number | null;
+  resetRequestsRaw: string | null;
+  resetTokensRaw: string | null;
+  pakistanResetTimeStr: string;
+  pakistanCurrentTimeStr: string;
+  countdownSeconds: number | null;
   isRateLimited: boolean;
-  retryAfterSeconds?: number;
+  limitType: 'none' | 'rate_limit' | 'spending_limit' | 'auth_error';
+  retryAfterSeconds: number | null;
+  lastUpdatedAt: string | null;
 }
 
-let sessionCounters = {
-  requestsUsed: 14,
-  tokensUsed: 48200,
-  requestLimit: 1000,
-  tokenLimit: 500000,
-  rpmLimit: 30,
-  tpmLimit: 60000,
-  isRateLimited: false,
-  retryAfterSeconds: 0
-};
-
-export function updateQuotaFromHeaders(headers: Headers): Partial<GroqQuotaMetrics> {
-  const remReq = headers.get('x-ratelimit-remaining-requests');
-  const limReq = headers.get('x-ratelimit-limit-requests');
-  const remTok = headers.get('x-ratelimit-remaining-tokens');
-  const limTok = headers.get('x-ratelimit-limit-tokens');
-  const resetReq = headers.get('x-ratelimit-reset-requests');
-  const resetTok = headers.get('x-ratelimit-reset-tokens');
-
-  if (limReq) sessionCounters.requestLimit = parseInt(limReq, 10) || 1000;
-  if (limTok) sessionCounters.tokenLimit = parseInt(limTok, 10) || 500000;
-
-  if (remReq !== null) {
-    const remaining = parseInt(remReq, 10);
-    sessionCounters.requestsUsed = Math.max(0, sessionCounters.requestLimit - remaining);
-  } else {
-    sessionCounters.requestsUsed += 1;
-  }
-
-  if (remTok !== null) {
-    const remainingTok = parseInt(remTok, 10);
-    sessionCounters.tokensUsed = Math.max(0, sessionCounters.tokenLimit - remainingTok);
-  } else {
-    sessionCounters.tokensUsed += 1200;
-  }
-
-  let pakistanResetStr = 'N/A';
-  let countdownSec = 0;
-
-  if (resetReq) {
-    // Parse time string like '1.5s', '60s', '1h'
-    const match = resetReq.match(/([\d.]+)([smh])/);
-    if (match) {
-      const val = parseFloat(match[1]);
-      const unit = match[2];
-      countdownSec = unit === 'h' ? val * 3600 : unit === 'm' ? val * 60 : val;
-    }
-  }
-
-  if (countdownSec > 0) {
-    const resetDate = new Date(Date.now() + countdownSec * 1000);
-    pakistanResetStr = resetDate.toLocaleTimeString('en-US', {
+export function formatPakistanTime(date: Date): string {
+  return (
+    date.toLocaleTimeString('en-US', {
       timeZone: 'Asia/Karachi',
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
       hour12: true
-    }) + ' PKT';
+    }) + ' PKT'
+  );
+}
+
+/**
+ * Parses Groq reset durations such as "2m59.56s", "12.4s", "1h5m10s", or "450ms".
+ */
+export function parseGroqDurationToSeconds(raw?: string | null): number | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const cleaned = raw.trim();
+  if (!cleaned) return null;
+
+  // Numeric seconds fallback (e.g. Retry-After: "45")
+  if (/^\d+(\.\d+)?$/.test(cleaned)) {
+    return Math.ceil(parseFloat(cleaned));
   }
 
+  let totalSeconds = 0;
+  let matched = false;
+  const regex = /(\d+(?:\.\d+)?)(ms|h|m|s)/gi;
+  let m: RegExpExecArray | null;
+  while ((m = regex.exec(cleaned)) !== null) {
+    matched = true;
+    const val = parseFloat(m[1]);
+    const unit = m[2].toLowerCase();
+    if (unit === 'h') totalSeconds += val * 3600;
+    else if (unit === 'm') totalSeconds += val * 60;
+    else if (unit === 's') totalSeconds += val;
+    else if (unit === 'ms') totalSeconds += val / 1000;
+  }
+
+  return matched ? Math.max(1, Math.ceil(totalSeconds)) : null;
+}
+
+function parseOptionalInt(val: string | null | undefined): number | null {
+  if (val === null || val === undefined || val === '') return null;
+  const n = parseInt(String(val), 10);
+  return Number.isFinite(n) ? n : null;
+}
+
+export interface HeaderReader {
+  get(name: string): string | null | undefined;
+}
+
+export function buildQuotaMetricsFromResponse(params: {
+  headers?: HeaderReader;
+  usageTokens?: number | null;
+  appSessionRequests: number;
+  appSessionTokens: number;
+  isRateLimited?: boolean;
+  limitType?: GroqQuotaMetrics['limitType'];
+  retryAfterHeader?: string | null;
+  previous?: GroqQuotaMetrics | null;
+}): GroqQuotaMetrics {
+  const {
+    headers,
+    usageTokens = null,
+    appSessionRequests,
+    appSessionTokens,
+    isRateLimited = false,
+    limitType = 'none',
+    retryAfterHeader = null,
+    previous = null
+  } = params;
+
+  const limReq = parseOptionalInt(headers?.get('x-ratelimit-limit-requests')) ?? previous?.requestLimit ?? null;
+  const remReq = parseOptionalInt(headers?.get('x-ratelimit-remaining-requests')) ?? previous?.requestsRemaining ?? null;
+  const limTok = parseOptionalInt(headers?.get('x-ratelimit-limit-tokens')) ?? previous?.tokenLimit ?? null;
+  const remTok = parseOptionalInt(headers?.get('x-ratelimit-remaining-tokens')) ?? previous?.tokensRemaining ?? null;
+  const resetReqRaw = headers?.get('x-ratelimit-reset-requests') || previous?.resetRequestsRaw || null;
+  const resetTokRaw = headers?.get('x-ratelimit-reset-tokens') || previous?.resetTokensRaw || null;
+  const retryAfterRaw = headers?.get('retry-after') || retryAfterHeader || null;
+
+  const hasLiveHeaders = Boolean(
+    headers?.get('x-ratelimit-limit-requests') ||
+      headers?.get('x-ratelimit-remaining-requests') ||
+      headers?.get('x-ratelimit-limit-tokens') ||
+      headers?.get('x-ratelimit-remaining-tokens') ||
+      previous?.hasLiveHeaders
+  );
+
+  const requestsUsed =
+    limReq !== null && remReq !== null ? Math.max(0, limReq - remReq) : null;
+  const tokensUsed =
+    limTok !== null && remTok !== null ? Math.max(0, limTok - remTok) : null;
+
+  const resetSeconds =
+    parseGroqDurationToSeconds(retryAfterRaw) ??
+    parseGroqDurationToSeconds(resetReqRaw) ??
+    parseGroqDurationToSeconds(resetTokRaw);
+
+  const now = new Date();
+  const pakistanCurrentTimeStr = formatPakistanTime(now);
+  const pakistanResetTimeStr =
+    resetSeconds !== null
+      ? formatPakistanTime(new Date(now.getTime() + resetSeconds * 1000))
+      : 'N/A';
+
   return {
-    requestsUsed: sessionCounters.requestsUsed,
-    requestsRemaining: Math.max(0, sessionCounters.requestLimit - sessionCounters.requestsUsed),
-    requestLimit: sessionCounters.requestLimit,
-    tokensUsed: sessionCounters.tokensUsed,
-    tokensRemaining: Math.max(0, sessionCounters.tokenLimit - sessionCounters.tokensUsed),
-    tokenLimit: sessionCounters.tokenLimit,
-    rpm: 12,
-    tpm: 18500,
-    pakistanResetTimeStr: pakistanResetStr,
-    countdownSeconds: countdownSec,
-    isRateLimited: false
+    hasLiveHeaders,
+    source: hasLiveHeaders
+      ? 'groq-headers'
+      : appSessionRequests > 0
+        ? 'session-only'
+        : 'unavailable',
+    requestsUsed,
+    requestsRemaining: remReq,
+    requestLimit: limReq,
+    tokensUsed,
+    tokensRemaining: remTok,
+    tokenLimit: limTok,
+    rpmUsed: null,
+    rpmLimit: limReq,
+    tpmUsed: null,
+    tpmLimit: limTok,
+    appSessionRequests,
+    appSessionTokens,
+    lastRequestTokens: usageTokens,
+    resetRequestsRaw: resetReqRaw,
+    resetTokensRaw: resetTokRaw,
+    pakistanResetTimeStr,
+    pakistanCurrentTimeStr,
+    countdownSeconds: resetSeconds,
+    isRateLimited,
+    limitType,
+    retryAfterSeconds: isRateLimited ? resetSeconds : null,
+    lastUpdatedAt: new Date().toISOString()
   };
 }
 
-export function getFallbackQuotaMetrics(): GroqQuotaMetrics {
-  const reqRem = Math.max(0, sessionCounters.requestLimit - sessionCounters.requestsUsed);
-  const tokRem = Math.max(0, sessionCounters.tokenLimit - sessionCounters.tokensUsed);
-
-  // Calculate Pakistan Time (Asia/Karachi) current time & reset
-  const now = new Date();
-  const pakistanTimeStr = now.toLocaleTimeString('en-US', {
-    timeZone: 'Asia/Karachi',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true
-  });
-
+export function getInitialEmptyQuotaMetrics(): GroqQuotaMetrics {
   return {
-    requestsUsed: sessionCounters.requestsUsed,
-    requestsRemaining: reqRem,
-    requestLimit: sessionCounters.requestLimit,
-    tokensUsed: sessionCounters.tokensUsed,
-    tokensRemaining: tokRem,
-    tokenLimit: sessionCounters.tokenLimit,
-    rpm: 14,
-    tpm: 22000,
-    rpd: sessionCounters.requestLimit,
-    tpd: sessionCounters.tokenLimit,
-    pakistanResetTimeStr: `Daily Reset (00:00 PKT)`,
-    countdownSeconds: 3600,
-    isRateLimited: sessionCounters.isRateLimited,
-    retryAfterSeconds: sessionCounters.retryAfterSeconds
+    hasLiveHeaders: false,
+    source: 'unavailable',
+    requestsUsed: null,
+    requestsRemaining: null,
+    requestLimit: null,
+    tokensUsed: null,
+    tokensRemaining: null,
+    tokenLimit: null,
+    rpmUsed: null,
+    rpmLimit: null,
+    tpmUsed: null,
+    tpmLimit: null,
+    appSessionRequests: 0,
+    appSessionTokens: 0,
+    lastRequestTokens: null,
+    resetRequestsRaw: null,
+    resetTokensRaw: null,
+    pakistanResetTimeStr: 'N/A',
+    pakistanCurrentTimeStr: formatPakistanTime(new Date()),
+    countdownSeconds: null,
+    isRateLimited: false,
+    limitType: 'none',
+    retryAfterSeconds: null,
+    lastUpdatedAt: null
   };
+}
+
+/**
+ * Backward-compatible alias returning zero fake values when backend quota is unavailable.
+ */
+export function getFallbackQuotaMetrics(): GroqQuotaMetrics {
+  return getInitialEmptyQuotaMetrics();
 }

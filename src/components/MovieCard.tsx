@@ -43,7 +43,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
     <article
       onClick={() => onSelect(movie)}
       className={`group relative flex-shrink-0 ${
-        fluid ? 'w-full' : 'w-[126px] sm:w-[152px] md:w-[156px] lg:w-[150px] xl:w-[154px]'
+        fluid ? 'w-full' : 'w-[126px] sm:w-[152px] md:w-[166px] lg:w-[176px] xl:w-[188px] 2xl:w-[200px]'
       } aspect-[2/3] rounded-xl overflow-hidden cursor-pointer bg-[#101018] border border-white/[0.14] hover:border-[#8B5CF6]/75 transition-all duration-300 hover:-translate-y-1 shadow-[0_10px_28px_-12px_rgba(0,0,0,0.92),0_0_18px_-12px_rgba(59,130,246,0.35)] hover:shadow-[0_16px_36px_-10px_rgba(229,9,53,0.45),0_0_24px_-8px_rgba(139,92,246,0.45)]`}
     >
       {/* Full-bleed Movie Poster Artwork */}
