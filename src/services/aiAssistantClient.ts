@@ -24,7 +24,9 @@ export type {
 };
 
 export interface AssistantCapabilities {
+  groqConfigured?: boolean;
   geminiConfigured: boolean;
+  textProvider?: 'groq' | 'gemini' | 'none';
   textModel: string;
   posterGeneration: {
     available: boolean;
@@ -103,29 +105,65 @@ async function getAdminAuthHeaders(): Promise<Record<string, string>> {
   };
 }
 
+async function parseAssistantResponse<T>(resp: Response, endpoint: string, fallbackPrefix: string): Promise<T> {
+  const rawText = await resp.text().catch(() => '');
+  let data: Record<string, any> | null = null;
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText) as Record<string, any>;
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!resp.ok) {
+    if (data && typeof data.message === 'string' && data.message.trim()) {
+      throw new Error(data.message);
+    }
+    if (resp.status === 404) {
+      throw new Error(
+        `Assistant endpoint "${endpoint}" was not found (404). Ensure the backend API / Netlify Functions are deployed.`
+      );
+    }
+    throw new Error(`${fallbackPrefix} (${resp.status})`);
+  }
+
+  if (!data) {
+    throw new Error(`Assistant endpoint "${endpoint}" returned an unexpected non-JSON response.`);
+  }
+
+  return data as T;
+}
+
 async function postAssistantJson<T>(endpoint: string, body: Record<string, unknown>): Promise<T> {
   const headers = await getAdminAuthHeaders();
-  const resp = await fetch(endpoint, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body)
-  });
-
-  const data = await resp.json().catch(() => ({}));
-  if (!resp.ok) {
-    throw new Error(data?.message || `Assistant request failed (${resp.status})`);
+  let resp: Response;
+  try {
+    resp = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body)
+    });
+  } catch {
+    throw new Error('Network error while contacting the AI Assistant server. Please try again.');
   }
-  return data as T;
+
+  return parseAssistantResponse<T>(resp, endpoint, 'Assistant request failed');
 }
 
 export async function fetchAssistantCapabilities(): Promise<AssistantCapabilities> {
   const headers = await getAdminAuthHeaders();
-  const resp = await fetch('/api/assistant/capabilities', { headers });
-  const data = await resp.json().catch(() => ({}));
-  if (!resp.ok) {
-    throw new Error(data?.message || `Unable to check AI assistant status (${resp.status})`);
+  let resp: Response;
+  try {
+    resp = await fetch('/api/assistant/capabilities', { headers });
+  } catch {
+    throw new Error('Unable to reach the AI Assistant server.');
   }
-  return data as AssistantCapabilities;
+  return parseAssistantResponse<AssistantCapabilities>(
+    resp,
+    '/api/assistant/capabilities',
+    'Unable to check AI assistant status'
+  );
 }
 
 export async function requestMovieDetailsFromAssistant(input: {

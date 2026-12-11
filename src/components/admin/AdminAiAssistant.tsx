@@ -450,7 +450,11 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
             <span>AI Movie Assistant</span>
           </h2>
           <p className="text-xs text-[#B8B4BC] mt-1">
-            Powered by Google Gemini ({capabilities?.textModel || 'gemini-4-hydrogen'}) with web grounding to reduce manual cataloging work.
+            {capabilities?.textProvider === 'groq'
+              ? `Powered by Groq (${capabilities.textModel || 'llama-3.3-70b-versatile'}) to reduce manual cataloging work.`
+              : capabilities?.textProvider === 'none'
+                ? 'Configure GROQ_API_KEY (or GEMINI_API_KEY) on the server to enable movie details & research post generation.'
+                : `Powered by ${capabilities?.textProvider === 'gemini' ? 'Google Gemini' : 'Server AI'} (${capabilities?.textModel || 'gemini-4-hydrogen'}) to reduce manual cataloging work.`}
           </p>
         </div>
 

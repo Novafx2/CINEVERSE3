@@ -32,10 +32,11 @@ import {
   unregisterServerPushSubscription
 } from './src/services/serverPushService';
 import {
-  generateMovieDetailsWithGemini,
-  generatePosterBriefWithGemini,
-  generateResearchPostWithGemini
-} from './src/services/serverGeminiAssistant';
+  generateMovieDetailsSmart,
+  generatePosterBriefSmart,
+  generateResearchPostSmart,
+  getServerAssistantCapabilities
+} from './src/services/serverAiRouter';
 import {
   generateAndUploadPosterWithCloudflare,
   getCloudflarePosterStatus
@@ -520,22 +521,8 @@ async function startServer() {
   app.get('/api/assistant/capabilities', async (req, res) => {
     const verified = await verifyAdminRequest(req, res, 'access the AI Movie Assistant');
     if (!verified) return;
-    const rawKey = (process.env.GEMINI_API_KEY || '').trim();
-    const geminiConfigured = Boolean(rawKey && rawKey !== 'MY_GEMINI_API_KEY');
-    const cfStatus = getCloudflarePosterStatus();
-    res.status(200).json({
-      geminiConfigured,
-      textModel: 'gemini-4-hydrogen',
-      posterGeneration: {
-        available: cfStatus.configured,
-        provider: 'cloudflare',
-        model: cfStatus.model,
-        requiresPaidKey: false,
-        reason: cfStatus.configured
-          ? `Cloudflare Workers AI (${cfStatus.model}) connected with Cloudinary auto-upload.`
-          : 'Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in server environment variables to enable AI poster rendering.'
-      }
-    });
+    void getCloudflarePosterStatus;
+    res.status(200).json(getServerAssistantCapabilities());
   });
 
   app.post('/api/assistant/movie-details', async (req, res) => {
@@ -558,16 +545,17 @@ async function startServer() {
     }
 
     try {
-      const details = await generateMovieDetailsWithGemini({
+      const details = await generateMovieDetailsSmart({
         query: queryText,
         contentType,
         languageHint
       });
       res.status(200).json(details);
     } catch (err: any) {
-      res.status(500).json({
-        error: 'ASSISTANT_FAILED',
-        message: err?.message || 'Unable to generate movie details with Gemini.'
+      const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 500;
+      res.status(statusCode).json({
+        error: err?.code || 'ASSISTANT_FAILED',
+        message: err?.message || 'Unable to generate movie details.'
       });
     }
   });
@@ -589,15 +577,16 @@ async function startServer() {
     }
 
     try {
-      const brief = await generatePosterBriefWithGemini({
+      const brief = await generatePosterBriefSmart({
         movieName,
         description: description.slice(0, 1000),
         visualStyle: visualStyle.slice(0, 120)
       });
       res.status(200).json(brief);
     } catch (err: any) {
-      res.status(500).json({
-        error: 'ASSISTANT_FAILED',
+      const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 500;
+      res.status(statusCode).json({
+        error: err?.code || 'ASSISTANT_FAILED',
         message: err?.message || 'Unable to generate poster creative brief.'
       });
     }
@@ -672,15 +661,16 @@ async function startServer() {
     }
 
     try {
-      const post = await generateResearchPostWithGemini({
+      const post = await generateResearchPostSmart({
         topicOrMovie,
         focusAngle: focusAngle.slice(0, 200)
       });
       res.status(200).json(post);
     } catch (err: any) {
-      res.status(500).json({
-        error: 'ASSISTANT_FAILED',
-        message: err?.message || 'Unable to generate research post with Gemini.'
+      const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 500;
+      res.status(statusCode).json({
+        error: err?.code || 'ASSISTANT_FAILED',
+        message: err?.message || 'Unable to generate research post.'
       });
     }
   });
@@ -771,6 +761,14 @@ async function startServer() {
       publishedCount,
       pendingCount,
       message: `Processed ${sources.length} sources for ${rawCountry}. Ingested ${ingestedItems.length} items (${publishedCount} published, ${pendingCount} pending review).`
+    });
+  });
+
+  // Return clean JSON 404 for any unmatched /api/* route instead of HTML SPA fallback
+  app.all('/api/*', (req, res) => {
+    res.status(404).json({
+      error: 'NOT_FOUND',
+      message: `API endpoint not found: ${req.method} ${req.path}`
     });
   });
 
