@@ -21,6 +21,7 @@ export interface Episode {
   duration: string;
   synopsis: string;
   thumbnail: string;
+  thumbnailPublicId?: string;
   streamUrl?: string;
   airDate?: string;
 }
@@ -45,7 +46,9 @@ export interface MovieItem {
   duration: string; // e.g. "2h 35m" or "3 Seasons"
   synopsis: string;
   posterUrl: string;
+  posterPublicId?: string;
   backdropUrl: string;
+  backdropPublicId?: string;
   cast: CastMember[];
   director: string;
   reviews: Review[];

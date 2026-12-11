@@ -54,6 +54,7 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [posterUploadState, setPosterUploadState] = useState<ImageUploadState>({ uploading: false, error: null });
   const [backdropUploadState, setBackdropUploadState] = useState<ImageUploadState>({ uploading: false, error: null });
+  const [episodeUploadState, setEpisodeUploadState] = useState<ImageUploadState>({ uploading: false, error: null });
   const [isMetadataFetcherOpen, setIsMetadataFetcherOpen] = useState(false);
   const seriesDetailsRef = useRef<HTMLDivElement | null>(null);
   const seriesPosterRef = useRef<HTMLDivElement | null>(null);
@@ -334,6 +335,14 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
   const handleSaveEpisode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSeries || !editingEpisode) return;
+    if (episodeUploadState.uploading) {
+      setErrorMessage('Please wait for the episode thumbnail upload to finish before saving.');
+      return;
+    }
+    if (episodeUploadState.error) {
+      setErrorMessage('Episode thumbnail upload failed. Please retry or remove the failed image before saving.');
+      return;
+    }
 
     const { seasonIdx, episodeIdx, episode } = editingEpisode;
     const seasons = selectedSeries.seasons ? [...selectedSeries.seasons] : [];
@@ -350,6 +359,7 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
         duration: episode.duration || '50m',
         synopsis: episode.synopsis || '',
         thumbnail: episode.thumbnail || selectedSeries.backdropUrl,
+        ...(episode.thumbnailPublicId ? { thumbnailPublicId: episode.thumbnailPublicId } : {}),
         streamUrl: episode.streamUrl || ''
       });
     } else {
@@ -891,7 +901,9 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                   folder="posters"
                   contentId={editingSeries.id || 'series'}
                   value={editingSeries.posterUrl || ''}
+                  publicId={editingSeries.posterPublicId}
                   onChange={(url) => setEditingSeries(prev => (prev ? { ...prev, posterUrl: url } : prev))}
+                  onPublicIdChange={(pubId) => setEditingSeries(prev => (prev ? { ...prev, posterPublicId: pubId } : prev))}
                   onUploadStateChange={setPosterUploadState}
                   aspect="poster"
                 />
@@ -900,7 +912,9 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                   folder="backdrops"
                   contentId={editingSeries.id || 'series'}
                   value={editingSeries.backdropUrl || ''}
+                  publicId={editingSeries.backdropPublicId}
                   onChange={(url) => setEditingSeries(prev => (prev ? { ...prev, backdropUrl: url } : prev))}
+                  onPublicIdChange={(pubId) => setEditingSeries(prev => (prev ? { ...prev, backdropPublicId: pubId } : prev))}
                   onUploadStateChange={setBackdropUploadState}
                   aspect="backdrop"
                 />
@@ -1005,7 +1019,7 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
       {/* Add / Edit Episode Modal */}
       {editingEpisode && (
         <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg bg-[#0d0408] rounded-3xl border border-red-500/25 p-6 shadow-2xl flex flex-col gap-4">
+          <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#0d0408] rounded-3xl border border-red-500/25 p-6 shadow-2xl flex flex-col gap-4">
             <div className="flex items-center justify-between pb-3 border-b border-red-500/15">
               <h4 className="font-bold text-white text-base">
                 {editingEpisode.episodeIdx === null ? 'Add New Episode' : 'Edit Episode'}
@@ -1056,18 +1070,25 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                 />
               </div>
 
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-slate-300 uppercase">Thumbnail URL</label>
-                <input
-                  type="url"
-                  value={editingEpisode.episode.thumbnail || ''}
-                  onChange={(e) => setEditingEpisode({
-                    ...editingEpisode,
-                    episode: { ...editingEpisode.episode, thumbnail: e.target.value }
-                  })}
-                  className="bg-[#16070d] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white font-mono text-[11px] focus:outline-none focus:border-[#e11d48]"
-                />
-              </div>
+              <ImageUploadField
+                label="Episode Thumbnail (Cloudinary)"
+                folder="backdrops"
+                contentId={`${selectedSeries?.id || 'series'}_s${editingEpisode.seasonIdx + 1}_ep${editingEpisode.episode.episodeNumber || 'new'}`}
+                value={editingEpisode.episode.thumbnail || ''}
+                publicId={editingEpisode.episode.thumbnailPublicId}
+                onChange={(url) =>
+                  setEditingEpisode((prev) =>
+                    prev ? { ...prev, episode: { ...prev.episode, thumbnail: url } } : prev
+                  )
+                }
+                onPublicIdChange={(pubId) =>
+                  setEditingEpisode((prev) =>
+                    prev ? { ...prev, episode: { ...prev.episode, thumbnailPublicId: pubId } } : prev
+                  )
+                }
+                onUploadStateChange={setEpisodeUploadState}
+                aspect="backdrop"
+              />
 
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-bold text-slate-300 uppercase">
@@ -1105,9 +1126,10 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl cine-btn-primary text-white font-bold text-xs"
+                  disabled={episodeUploadState.uploading}
+                  className="px-5 py-2 rounded-xl cine-btn-primary text-white font-bold text-xs disabled:opacity-50"
                 >
-                  Save Episode
+                  {episodeUploadState.uploading ? 'Waiting for Upload...' : 'Save Episode'}
                 </button>
               </div>
             </form>

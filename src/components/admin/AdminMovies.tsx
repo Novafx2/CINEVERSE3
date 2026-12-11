@@ -1292,7 +1292,9 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
                   folder="posters"
                   contentId={editingMovie.id || 'movie'}
                   value={editingMovie.posterUrl || ''}
+                  publicId={editingMovie.posterPublicId}
                   onChange={(url) => setEditingMovie(prev => (prev ? { ...prev, posterUrl: url } : prev))}
+                  onPublicIdChange={(pubId) => setEditingMovie(prev => (prev ? { ...prev, posterPublicId: pubId } : prev))}
                   onUploadStateChange={setPosterUploadState}
                   aspect="poster"
                 />
@@ -1480,7 +1482,9 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
                       folder="backdrops"
                       contentId={editingMovie.id || 'movie'}
                       value={editingMovie.backdropUrl || ''}
+                      publicId={editingMovie.backdropPublicId}
                       onChange={(url) => setEditingMovie(prev => (prev ? { ...prev, backdropUrl: url } : prev))}
+                      onPublicIdChange={(pubId) => setEditingMovie(prev => (prev ? { ...prev, backdropPublicId: pubId } : prev))}
                       onUploadStateChange={setBackdropUploadState}
                       aspect="backdrop"
                     />

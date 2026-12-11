@@ -146,11 +146,15 @@ export async function getCountryPendingItems(countryCode: string): Promise<Count
  */
 export async function saveCountryContentItem(item: CountryContentItem): Promise<void> {
   const code = item.countryCode.toUpperCase();
-  const cleaned: CountryContentItem = {
+  const raw: CountryContentItem = {
     ...item,
     countryCode: code,
     updatedAt: new Date().toISOString()
   };
+
+  const cleaned = Object.fromEntries(
+    Object.entries(raw).filter(([, value]) => value !== undefined)
+  ) as CountryContentItem;
 
   // Local storage update for immediate response
   const local = getLocalItems(code);

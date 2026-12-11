@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X, AlertTriangle, Trash2, CheckCircle2, Play, Plus, RefreshCw,
   ExternalLink, Globe, Rss, Youtube, Sparkles, Hash, ArrowUpRight,
@@ -7,6 +7,7 @@ import {
 import { CountryContentItem, CountryFeedSource, CountryTopicItem, CountryCategory } from '../../types/countryContent';
 import { CountryDefinition } from '../../types/country';
 import { CountryFlag } from '../CountryFlag';
+import { ImageUploadField, ImageUploadState } from '../admin/ImageUploadField';
 
 // ==========================================
 // 1. ADD / EDIT CONTENT MODAL
@@ -32,6 +33,13 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
   const [originalTitle, setOriginalTitle] = useState(initialItem?.originalTitle || '');
   const [description, setDescription] = useState(initialItem?.description || '');
   const [thumbnailUrl, setThumbnailUrl] = useState(initialItem?.thumbnailUrl || '');
+  const [thumbnailPublicId, setThumbnailPublicId] = useState<string | undefined>(
+    initialItem?.thumbnailPublicId
+  );
+  const [imageUploadState, setImageUploadState] = useState<ImageUploadState>({
+    uploading: false,
+    error: null
+  });
   const [streamUrl, setStreamUrl] = useState(initialItem?.streamUrl || '');
   const [sourceUrl, setSourceUrl] = useState(initialItem?.sourceUrl || '');
   const [sourceName, setSourceName] = useState(initialItem?.sourceName || '');
@@ -44,10 +52,39 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    setCategory(initialItem?.category || 'drama');
+    setTitle(initialItem?.title || '');
+    setOriginalTitle(initialItem?.originalTitle || '');
+    setDescription(initialItem?.description || '');
+    setThumbnailUrl(initialItem?.thumbnailUrl || '');
+    setThumbnailPublicId(initialItem?.thumbnailPublicId);
+    setImageUploadState({ uploading: false, error: null });
+    setStreamUrl(initialItem?.streamUrl || '');
+    setSourceUrl(initialItem?.sourceUrl || '');
+    setSourceName(initialItem?.sourceName || '');
+    setRating(initialItem?.rating ? String(initialItem.rating) : '8.8');
+    setEpisodeNumber(initialItem?.episodeNumber ? String(initialItem.episodeNumber) : '1');
+    setSeasonNumber(initialItem?.seasonNumber ? String(initialItem.seasonNumber) : '1');
+    setSeriesTitle(initialItem?.seriesTitle || '');
+    setDuration(initialItem?.duration || '45m');
+    setTagsInput(initialItem?.tags ? initialItem.tags.join(', ') : 'Drama, Popular');
+    setError(null);
+  }, [isOpen, initialItem]);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (imageUploadState.uploading) {
+      setError('Please wait for the poster upload to finish before saving.');
+      return;
+    }
+    if (imageUploadState.error) {
+      setError('Poster upload failed. Click Retry, Keep Previous Image, or Remove before saving.');
+      return;
+    }
     if (!title.trim()) {
       setError('Title is required.');
       return;
@@ -61,6 +98,10 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
         .map((t) => t.trim())
         .filter(Boolean);
 
+      const resolvedThumbnailUrl =
+        thumbnailUrl.trim() ||
+        'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80';
+
       const item: CountryContentItem = {
         id: initialItem?.id || `${country.code.toLowerCase()}-${category}-${Date.now()}`,
         countryCode: country.code.toUpperCase(),
@@ -68,9 +109,8 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
         title: title.trim(),
         originalTitle: originalTitle.trim() || undefined,
         description: description.trim() || `Featured entertainment content from ${country.name}.`,
-        thumbnailUrl:
-          thumbnailUrl.trim() ||
-          'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80',
+        thumbnailUrl: resolvedThumbnailUrl,
+        thumbnailPublicId: thumbnailPublicId || '',
         streamUrl: streamUrl.trim() || undefined,
         sourceUrl: sourceUrl.trim() || undefined,
         sourceName: sourceName.trim() || `${country.name} Entertainment`,
@@ -200,22 +240,18 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
             />
           </div>
 
-          {/* Thumbnail Image URL & Preview */}
-          <div>
-            <label className="block text-xs font-semibold text-white/80 mb-1">Thumbnail / Poster Image URL</label>
-            <input
-              type="url"
-              value={thumbnailUrl}
-              onChange={(e) => setThumbnailUrl(e.target.value)}
-              placeholder="https://..."
-              className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#E50935]"
-            />
-            {thumbnailUrl && (
-              <div className="mt-2 w-32 aspect-video rounded-xl overflow-hidden border border-white/10">
-                <img src={thumbnailUrl} alt="Preview" className="w-full h-full object-cover" />
-              </div>
-            )}
-          </div>
+          {/* Cloudinary Poster / Thumbnail Upload */}
+          <ImageUploadField
+            label="Poster / Thumbnail Image (Cloudinary)"
+            folder="posters"
+            contentId={initialItem?.id || `${country.code.toLowerCase()}-${category}`}
+            value={thumbnailUrl}
+            publicId={thumbnailPublicId}
+            onChange={(url) => setThumbnailUrl(url)}
+            onPublicIdChange={(pubId) => setThumbnailPublicId(pubId)}
+            onUploadStateChange={setImageUploadState}
+            aspect={category === 'drama' ? 'poster' : 'backdrop'}
+          />
 
           {/* Stream / Playback Link & Source URL */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -305,10 +341,16 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || imageUploadState.uploading}
               className="px-5 py-2 rounded-xl cine-btn-primary text-white text-xs font-bold transition-all disabled:opacity-50"
             >
-              {saving ? 'Saving Record...' : isEdit ? 'Save Changes' : 'Publish to ' + country.name}
+              {imageUploadState.uploading
+                ? 'Waiting for Upload...'
+                : saving
+                  ? 'Saving Record...'
+                  : isEdit
+                    ? 'Save Changes'
+                    : 'Publish to ' + country.name}
             </button>
           </div>
         </form>

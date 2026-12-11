@@ -15,6 +15,7 @@ export interface CountryContentItem {
   originalTitle?: string;
   description: string;
   thumbnailUrl: string;
+  thumbnailPublicId?: string;
   streamUrl?: string; // Direct video stream, YouTube watch/embed URL, or trailer link
   sourceUrl?: string; // External source link or publication URL
   sourceName?: string; // e.g. 'Geo News Entertainment', 'Soompi', 'Bollywood Hungama'

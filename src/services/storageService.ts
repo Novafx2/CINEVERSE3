@@ -35,6 +35,13 @@ export interface UploadMediaOptions {
   signal?: AbortSignal;
 }
 
+export interface CloudinaryUploadMetadata {
+  secureUrl: string;
+  publicId: string;
+  width?: number;
+  height?: number;
+}
+
 export function validateImageFile(file: File): UploadValidationResult {
   const lowerName = (file.name || '').toLowerCase();
   const hasValidExt = ALLOWED_IMAGE_EXTENSIONS.some(ext => lowerName.endsWith(ext));
@@ -151,15 +158,15 @@ async function verifyAdminUploadPermission(): Promise<void> {
 /**
  * Uploads an image directly to Cloudinary using the unsigned preset CINEVERSE_POSTERS22s
  * with real XHR progress tracking, timeout handling, and clean cancellation.
- * Returns Cloudinary's HTTPS `secure_url`.
+ * Returns Cloudinary's HTTPS `secure_url` and `public_id` metadata.
  */
-export async function uploadImageToCloudinary(
+export async function uploadImageToCloudinaryWithMetadata(
   file: File,
   _folder: 'posters' | 'backdrops' = 'posters',
   _contentId?: string,
   onProgress?: (percent: number) => void,
   options?: UploadMediaOptions
-): Promise<string> {
+): Promise<CloudinaryUploadMetadata> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     throw new Error('You appear to be offline. Reconnect to the internet and try again.');
   }
@@ -180,7 +187,7 @@ export async function uploadImageToCloudinary(
   formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
   formData.append('folder', CLOUDINARY_ASSET_FOLDER);
 
-  return new Promise<string>((resolve, reject) => {
+  return new Promise<CloudinaryUploadMetadata>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     let settled = false;
 
@@ -197,11 +204,11 @@ export async function uploadImageToCloudinary(
       reject(err);
     };
 
-    const succeed = (secureUrl: string) => {
+    const succeed = (meta: CloudinaryUploadMetadata) => {
       if (settled) return;
       settled = true;
       cleanup();
-      resolve(secureUrl);
+      resolve(meta);
     };
 
     const handleAbort = () => {
@@ -238,7 +245,12 @@ export async function uploadImageToCloudinary(
 
       if (xhr.status >= 200 && xhr.status < 300 && parsed?.secure_url) {
         onProgress?.(100);
-        succeed(parsed.secure_url);
+        succeed({
+          secureUrl: String(parsed.secure_url),
+          publicId: typeof parsed.public_id === 'string' ? parsed.public_id : '',
+          width: typeof parsed.width === 'number' ? parsed.width : undefined,
+          height: typeof parsed.height === 'number' ? parsed.height : undefined
+        });
         return;
       }
 
@@ -268,6 +280,27 @@ export async function uploadImageToCloudinary(
 
     xhr.send(formData);
   });
+}
+
+/**
+ * Uploads an image directly to Cloudinary using the unsigned preset CINEVERSE_POSTERS22s
+ * and returns Cloudinary's HTTPS `secure_url`.
+ */
+export async function uploadImageToCloudinary(
+  file: File,
+  folder: 'posters' | 'backdrops' = 'posters',
+  contentId?: string,
+  onProgress?: (percent: number) => void,
+  options?: UploadMediaOptions
+): Promise<string> {
+  const result = await uploadImageToCloudinaryWithMetadata(
+    file,
+    folder,
+    contentId,
+    onProgress,
+    options
+  );
+  return result.secureUrl;
 }
 
 /**
