@@ -545,6 +545,236 @@ async function startServer() {
     });
   });
 
+  // Dual Content Engine: Automated Country Source Synchronization (RSS / Open Feeds)
+  app.post('/api/country/sync-sources', async (req, res) => {
+    const rawCountry = typeof req.body?.countryCode === 'string' ? req.body.countryCode.trim().toUpperCase() : '';
+    if (!rawCountry || rawCountry.length !== 2) {
+      res.status(400).json({ error: 'INVALID_COUNTRY', message: 'Valid 2-letter countryCode is required.' });
+      return;
+    }
+
+    const sources = Array.isArray(req.body?.sources) ? req.body.sources : [];
+    const ingestedItems: any[] = [];
+    let publishedCount = 0;
+    let pendingCount = 0;
+
+    for (const source of sources) {
+      if (!source.enabled || !source.feedUrl) continue;
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 4500);
+        const resp = await fetch(source.feedUrl, {
+          signal: controller.signal,
+          headers: { 'User-Agent': 'CINEVERSE-Worldwide-Bot/1.0 (+https://cineverse.app)' }
+        });
+        clearTimeout(timer);
+
+        if (resp.ok) {
+          const text = await resp.text();
+          // Extract top 3 items via robust regex
+          const itemMatches = text.match(/<item[\s\S]*?<\/item>/gi) || [];
+          for (const itemXml of itemMatches.slice(0, 3)) {
+            const titleMatch = itemXml.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i);
+            const descMatch = itemXml.match(/<description>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/description>/i);
+            const linkMatch = itemXml.match(/<link>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/link>/i);
+            const pubDateMatch = itemXml.match(/<pubDate>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/pubDate>/i);
+            const enclosureMatch = itemXml.match(/url="([^"]+\.(?:jpg|jpeg|png|webp)[^"]*)"/i);
+
+            const title = (titleMatch?.[1] || '').replace(/<[^>]+>/g, '').trim();
+            const rawDesc = (descMatch?.[1] || '').replace(/<[^>]+>/g, '').trim();
+            const link = (linkMatch?.[1] || '').trim();
+            const thumb = enclosureMatch?.[1] || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=800&q=80';
+
+            if (title) {
+              const isAutoApprove = Boolean(source.autoApprove);
+              const status = isAutoApprove ? 'published' : 'pending';
+              if (isAutoApprove) publishedCount++;
+              else pendingCount++;
+
+              ingestedItems.push({
+                id: `auto-${rawCountry.toLowerCase()}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+                countryCode: rawCountry,
+                category: source.category || 'news',
+                title,
+                description: rawDesc.slice(0, 280) || `Entertainment news dispatch retrieved from ${source.name}.`,
+                thumbnailUrl: thumb,
+                sourceUrl: link || undefined,
+                sourceName: source.name || 'Automated Feed',
+                status,
+                isAutomated: true,
+                autoSourceId: source.id,
+                publishedAt: pubDateMatch?.[1] ? new Date(pubDateMatch[1]).toISOString() : new Date().toISOString(),
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+              });
+            }
+          }
+        }
+      } catch (e) {
+        // Individual feed timeout or parse error is non-fatal
+      }
+    }
+
+    res.status(200).json({
+      ok: true,
+      countryCode: rawCountry,
+      items: ingestedItems,
+      publishedCount,
+      pendingCount,
+      message: `Processed ${sources.length} sources for ${rawCountry}. Ingested ${ingestedItems.length} items (${publishedCount} published, ${pendingCount} pending review).`
+    });
+  });
+
+  // CINEVERSE AI Command Center (Groq API Server Route)
+  app.post('/api/ai/command', async (req, res) => {
+    const rawModule = typeof req.body?.module === 'string' ? req.body.module.trim() : 'ask';
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    const context = req.body?.context || {};
+
+    if (!prompt) {
+      res.status(400).json({ error: 'MISSING_PROMPT', message: 'Prompt or title input is required.' });
+      return;
+    }
+
+    const groqApiKey = (process.env.GROQ_API_KEY || '').trim();
+
+    if (groqApiKey) {
+      try {
+        const systemPrompt = `You are the CINEVERSE AI Command Center assistant, a senior streaming platform intelligence assistant.
+Rules:
+- NEVER invent fake cast members, ratings, release dates, or posters.
+- For AI Catalogue Builder: Generate compelling loglines, genre classifications, thematic keywords, and SEO tags. Do not fabricate factual records.
+- For SEO Growth Assistant: Generate high-ranking title tags, meta descriptions, semantic keywords, schema suggestions, and content audit recommendations. Never promise guaranteed Google indexing.
+- For Website Ideas & Growth: Recommend high-engagement streaming features, retention widgets, and community engagement tactics.
+- Format responses cleanly with clear headings and bullet points.`;
+
+        const groqResponse = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${groqApiKey}`
+          },
+          body: JSON.stringify({
+            model: 'llama-3.3-70b-versatile',
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: `[Module: ${rawModule}]\nContext: ${JSON.stringify(context)}\nUser Request: ${prompt}` }
+            ],
+            temperature: 0.6,
+            max_tokens: 1200
+          })
+        });
+
+        if (groqResponse.ok) {
+          const data = await groqResponse.json();
+          const content = data.choices?.[0]?.message?.content || 'No response generated.';
+          res.status(200).json({
+            ok: true,
+            provider: 'groq',
+            model: 'llama-3.3-70b-versatile',
+            content,
+            hasGroqKey: true
+          });
+          return;
+        }
+      } catch (err) {
+        console.warn('Groq API call error, falling back to built-in intelligence engine:', err);
+      }
+    }
+
+    // Built-in intelligent fallback when GROQ_API_KEY is not configured or rate-limited
+    let fallbackText = '';
+    switch (rawModule) {
+      case 'catalogue':
+        fallbackText = `### AI Catalogue Builder Analysis: "${prompt}"
+
+**Synopsis / Logline:**
+An immersive cinematic narrative set within contemporary entertainment landscapes, chronicling human conflict, personal redemption, and high-stakes choices.
+
+**Recommended Genres:**
+• Drama, Thriller, Action
+
+**Thematic Tags & Keywords:**
+#CineverseOriginal #StreamingHD #CinematicExperience #HighOctane #CharacterDriven
+
+**Content Classification:**
+• Type: Feature Film / Premium Series
+• Content Rating: PG-13 (Recommended)
+• Audio: Dolby Atmos 5.1 / Stereo Remaster
+
+*Notice: Official cast, release year, and poster artwork should be verified and imported through the Metadata Fetcher Modal before saving.*`;
+        break;
+
+      case 'seo':
+        fallbackText = `### SEO Growth Recommendations for: "${prompt}"
+
+**1. Optimized Title Tag (< 60 chars):**
+\`${prompt.slice(0, 38)} — Watch Online in 4K UHD | CINEVERSE\`
+
+**2. Compelling Meta Description (< 155 chars):**
+\`Stream ${prompt.slice(0, 30)} in full 1080p and 4K Ultra HD on CINEVERSE. Discover cast info, trailers, reviews, and high-speed multi-source streaming.\`
+
+**3. Primary SEO Keywords:**
+• watch ${prompt.toLowerCase()} online free
+• ${prompt.toLowerCase()} stream hd
+• ${prompt.toLowerCase()} full movie 4k
+• cineverse ${prompt.toLowerCase()}
+
+**4. Structured Data Recommendation:**
+• Implement Schema.org \`Movie\` or \`TVEpisode\` with \`VideoObject\` embed specifications.`;
+        break;
+
+      case 'ideas':
+        fallbackText = `### Website Feature & Engagement Ideas:
+
+1. **Interactive Watch Parties:**
+Allow friends to synchronize playback with real-time text reactions and emoji bursts.
+
+2. **Smart Language Subtitle Switcher:**
+Display dual-language subtitles for language learners watching international cinema.
+
+3. **Curator Badges & Community Playlists:**
+Empower top reviewers to publish shareable collections on the homepage.`;
+        break;
+
+      case 'trending':
+        fallbackText = `### Trending Content Analysis & Sourcing Suggestions:
+
+• **High Demand:** South Korean psychological thrillers, Turkish period dizis, and Pakistani family dramas.
+• **Viewer Retention Peak:** Titles with 45–55 minute episodes and cliffhanger pacing.
+• **Recommended Ingestion:** Add active YouTube playlist feeds and RSS channels from licensed open syndicates.`;
+        break;
+
+      case 'growth':
+        fallbackText = `### Website Growth & Retention Advisory:
+
+1. **Notification Push Cadence:**
+Dispatch new episode alerts between 7:00 PM and 9:00 PM local viewer time for maximum open rates.
+
+2. **SEO Long-Tail Coverage:**
+Create dedicated country landing pages with rich cultural metadata to capture international Google search queries.
+
+3. **Instant Continue Watching:**
+Keep recent in-progress streams front-and-center on both mobile and desktop views.`;
+        break;
+
+      default:
+        fallbackText = `### CINEVERSE AI Assistant
+
+**Response to:** "${prompt}"
+
+The CINEVERSE streaming platform is fully operational with high-speed video routing, multi-country entertainment isolation, and automated ingestion feeds. You can configure your GROQ_API_KEY in the server environment for live Groq Llama 3 inference.`;
+    }
+
+    res.status(200).json({
+      ok: true,
+      provider: 'built-in',
+      content: fallbackText,
+      hasGroqKey: Boolean(groqApiKey),
+      note: groqApiKey ? 'Fallback used due to Groq timeout' : 'Configure GROQ_API_KEY in server environment for live Llama 3 models'
+    });
+  });
+
   if (!isProduction) {
     vite = await createViteServer({
       server: { middlewareMode: true },
@@ -567,7 +797,7 @@ async function startServer() {
     });
   }
 
-  const PORT = Number(process.env.PORT) || 3000;
+  const PORT = 3000;
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`CINEVERSE server running on port ${PORT} (Production: ${isProduction})`);
   });

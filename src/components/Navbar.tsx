@@ -42,6 +42,7 @@ const NAV_ITEMS = [
   { id: 'tv', href: '/tv-series', label: 'TV Series', icon: Tv },
   { id: 'web-series', href: '/tv-series?view=web-series', label: 'Web Series', icon: Clapperboard },
   { id: 'categories', href: '/categories', label: 'Browse', icon: LayoutGrid },
+  { id: 'worldwide', href: '#worldwide', label: 'Worldwide Cinema', icon: Globe },
   { id: 'watchlist', href: '/watchlist', label: 'Watchlist', icon: Bookmark }
 ] as const;
 
@@ -422,7 +423,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onClick={(e) => {
                     if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
                       e.preventDefault();
-                      setCurrentTab(nav.id);
+                      if (nav.id === 'worldwide') {
+                        setCountryModalOpen(true);
+                      } else {
+                        setCurrentTab(nav.id);
+                      }
                     }
                   }}
                   className={`px-3.5 py-1.5 rounded-full flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap shrink-0 ${
@@ -1011,7 +1016,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onClick={(e) => {
                   if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
                     e.preventDefault();
-                    setCurrentTab(nav.id);
+                    if (nav.id === 'worldwide') {
+                      setCountryModalOpen(true);
+                    } else {
+                      setCurrentTab(nav.id);
+                    }
                     setMobileMenuOpen(false);
                   }
                 }}
@@ -1051,7 +1060,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               ) : (
                 <Globe className="w-4 h-4 text-[#E50935]" />
               )}
-              <span>Country &amp; Cinema</span>
+              <span>Worldwide Cinema</span>
             </span>
             <span className={`text-xs font-bold px-2 py-0.5 rounded ${isLight ? 'bg-black/5 text-slate-800' : 'bg-white/10 text-white'}`}>
               {selectedCountry ? selectedCountry.name : 'Worldwide'}

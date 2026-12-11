@@ -55,6 +55,21 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Worldwide Country Entertainment Catalog & In-Situ CMS
+    match /countryContent/{contentId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /countryTopics/{topicId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /countrySources/{sourceId} {
+      allow read, write: if isAdmin();
+    }
+
     // Separate authorized streaming configuration (no public collection listing; admin-only writes)
     match /streamingConfigs/{contentId} {
       allow list: if isAdmin();

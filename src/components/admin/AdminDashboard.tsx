@@ -18,8 +18,10 @@ import { AdminSettings } from './AdminSettings';
 import { AdminStreaming } from './AdminStreaming';
 import { AdminWorldwideCatalogue } from './AdminWorldwideCatalogue';
 import { AdminPushManager } from './AdminPushManager';
+import { AdminAiCommandCenter } from './AdminAiCommandCenter';
 import { MovieDetailsModal } from '../MovieDetailsModal';
 import { VideoPlayerModal } from '../VideoPlayerModal';
+import { Sparkles } from 'lucide-react';
 
 interface AdminDashboardProps {
   onExitAdmin: () => void;
@@ -27,6 +29,7 @@ interface AdminDashboardProps {
 
 type AdminTabId =
   | 'overview'
+  | 'ai-command'
   | 'cards'
   | 'movies'
   | 'series'
@@ -116,6 +119,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
 
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'ai-command', label: 'AI Command Center', icon: Sparkles },
     { id: 'cards', label: 'Movie Card Management', icon: LayoutGrid },
     { id: 'movies', label: 'Movies & Add Movie', icon: Film },
     { id: 'series', label: 'TV Series & Episodes', icon: Tv },
@@ -359,6 +363,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
               onNavigateTab={(tab) => setActiveTab(tab as AdminTabId)}
               onSeedData={handleSeed}
               isSeeding={isSeeding}
+            />
+          )}
+
+          {activeTab === 'ai-command' && (
+            <AdminAiCommandCenter
+              movies={movies}
+              onApplyToCatalogue={({ title, type }) => {
+                setEditTargetId(null);
+                setActiveTab(type === 'tv' ? 'series' : 'movies');
+              }}
             />
           )}
 
