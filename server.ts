@@ -31,6 +31,15 @@ import {
   registerServerPushSubscription,
   unregisterServerPushSubscription
 } from './src/services/serverPushService';
+import {
+  generateMovieDetailsWithGemini,
+  generatePosterBriefWithGemini,
+  generateResearchPostWithGemini
+} from './src/services/serverGeminiAssistant';
+import {
+  generateAndUploadPosterWithCloudflare,
+  getCloudflarePosterStatus
+} from './src/services/serverCloudflarePoster';
 
 const PRIMARY_OWNER_ADMIN_EMAIL = 'novafx22007@gmail.com';
 
@@ -60,6 +69,79 @@ function getRequestOrigin(req: express.Request): string {
   const proto = protoHeader.split(',')[0].trim();
   const host = req.get('host') || `localhost:${process.env.PORT || 3000}`;
   return `${proto}://${host}`;
+}
+
+interface VerifiedAdminContext {
+  uid: string;
+  email: string;
+  token: string;
+  fbConfig: FirebaseConfigSubset;
+}
+
+async function verifyAdminRequest(
+  req: express.Request,
+  res: express.Response,
+  actionLabel: string
+): Promise<VerifiedAdminContext | null> {
+  const authHeader = req.headers.authorization || '';
+  const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (!tokenMatch?.[1]) {
+    res.status(401).json({
+      error: 'UNAUTHORIZED',
+      message: `Admin sign-in is required to ${actionLabel}.`
+    });
+    return null;
+  }
+
+  const fbConfig = getFirebaseConfig();
+  if (!fbConfig.projectId) {
+    res.status(503).json({
+      error: 'CONFIG_UNAVAILABLE',
+      message: 'Firebase project configuration is unavailable.'
+    });
+    return null;
+  }
+
+  try {
+    if (getFirebaseAdminApps().length === 0) {
+      initFirebaseAdminApp({ projectId: fbConfig.projectId });
+    }
+    const decoded = await getFirebaseAdminAuth().verifyIdToken(tokenMatch[1]);
+    let isAuthorizedAdmin =
+      decoded.email?.toLowerCase() === PRIMARY_OWNER_ADMIN_EMAIL && decoded.email_verified === true;
+
+    if (!isAuthorizedAdmin) {
+      const dbId = fbConfig.firestoreDatabaseId || '(default)';
+      const adminDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+        fbConfig.projectId
+      )}/databases/${encodeURIComponent(dbId)}/documents/admins/${encodeURIComponent(decoded.uid)}`;
+      const adminResp = await fetch(adminDocUrl, {
+        headers: { Authorization: `Bearer ${tokenMatch[1]}` }
+      });
+      isAuthorizedAdmin = adminResp.ok;
+    }
+
+    if (!isAuthorizedAdmin) {
+      res.status(403).json({
+        error: 'FORBIDDEN',
+        message: `Administrator access is required to ${actionLabel}.`
+      });
+      return null;
+    }
+
+    return {
+      uid: decoded.uid,
+      email: decoded.email || PRIMARY_OWNER_ADMIN_EMAIL,
+      token: tokenMatch[1],
+      fbConfig
+    };
+  } catch {
+    res.status(401).json({
+      error: 'INVALID_TOKEN',
+      message: 'Invalid or expired authentication session.'
+    });
+    return null;
+  }
 }
 
 let cachedCatalog: MovieItem[] = [];
@@ -263,58 +345,8 @@ async function startServer() {
   });
 
   app.post('/api/video/inspect-link', async (req, res) => {
-    const authHeader = req.headers.authorization || '';
-    const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
-    if (!tokenMatch?.[1]) {
-      res.status(401).json({
-        error: 'UNAUTHORIZED',
-        message: 'Admin sign-in is required to probe video URLs on the server.'
-      });
-      return;
-    }
-
-    const fbConfig = getFirebaseConfig();
-    if (!fbConfig.projectId) {
-      res.status(503).json({
-        error: 'CONFIG_UNAVAILABLE',
-        message: 'Firebase project configuration is unavailable.'
-      });
-      return;
-    }
-
-    try {
-      if (getFirebaseAdminApps().length === 0) {
-        initFirebaseAdminApp({ projectId: fbConfig.projectId });
-      }
-      const decoded = await getFirebaseAdminAuth().verifyIdToken(tokenMatch[1]);
-      let isAuthorizedAdmin =
-        decoded.email?.toLowerCase() === PRIMARY_OWNER_ADMIN_EMAIL && decoded.email_verified === true;
-
-      if (!isAuthorizedAdmin) {
-        const dbId = fbConfig.firestoreDatabaseId || '(default)';
-        const adminDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
-          fbConfig.projectId
-        )}/databases/${encodeURIComponent(dbId)}/documents/admins/${encodeURIComponent(decoded.uid)}`;
-        const adminResp = await fetch(adminDocUrl, {
-          headers: { Authorization: `Bearer ${tokenMatch[1]}` }
-        });
-        isAuthorizedAdmin = adminResp.ok;
-      }
-
-      if (!isAuthorizedAdmin) {
-        res.status(403).json({
-          error: 'FORBIDDEN',
-          message: 'Administrator access is required to inspect video links.'
-        });
-        return;
-      }
-    } catch {
-      res.status(401).json({
-        error: 'INVALID_TOKEN',
-        message: 'Invalid or expired authentication session.'
-      });
-      return;
-    }
+    const verified = await verifyAdminRequest(req, res, 'inspect video links');
+    if (!verified) return;
 
     const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
     if (!rawUrl || rawUrl.length > 2048) {
@@ -441,60 +473,8 @@ async function startServer() {
   });
 
   app.post('/api/notifications/send', async (req, res) => {
-    const authHeader = req.headers.authorization || '';
-    const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
-    if (!tokenMatch?.[1]) {
-      res.status(401).json({
-        error: 'UNAUTHORIZED',
-        message: 'Admin sign-in is required to send push notifications.'
-      });
-      return;
-    }
-
-    const fbConfig = getFirebaseConfig();
-    if (!fbConfig.projectId) {
-      res.status(503).json({
-        error: 'CONFIG_UNAVAILABLE',
-        message: 'Firebase project configuration is unavailable.'
-      });
-      return;
-    }
-
-    let adminUid = '';
-    try {
-      if (getFirebaseAdminApps().length === 0) {
-        initFirebaseAdminApp({ projectId: fbConfig.projectId });
-      }
-      const decoded = await getFirebaseAdminAuth().verifyIdToken(tokenMatch[1]);
-      adminUid = decoded.uid;
-      let isAuthorizedAdmin =
-        decoded.email?.toLowerCase() === PRIMARY_OWNER_ADMIN_EMAIL && decoded.email_verified === true;
-
-      if (!isAuthorizedAdmin) {
-        const dbId = fbConfig.firestoreDatabaseId || '(default)';
-        const adminDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
-          fbConfig.projectId
-        )}/databases/${encodeURIComponent(dbId)}/documents/admins/${encodeURIComponent(decoded.uid)}`;
-        const adminResp = await fetch(adminDocUrl, {
-          headers: { Authorization: `Bearer ${tokenMatch[1]}` }
-        });
-        isAuthorizedAdmin = adminResp.ok;
-      }
-
-      if (!isAuthorizedAdmin) {
-        res.status(403).json({
-          error: 'FORBIDDEN',
-          message: 'Administrator privileges are required to broadcast push notifications.'
-        });
-        return;
-      }
-    } catch {
-      res.status(401).json({
-        error: 'INVALID_TOKEN',
-        message: 'Invalid or expired authentication session.'
-      });
-      return;
-    }
+    const verified = await verifyAdminRequest(req, res, 'broadcast push notifications');
+    if (!verified) return;
 
     const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
@@ -526,14 +506,183 @@ async function startServer() {
         dedupKey: typeof req.body?.dedupKey === 'string' ? req.body.dedupKey : undefined
       },
       {
-        projectId: fbConfig.projectId,
-        databaseId: fbConfig.firestoreDatabaseId || '(default)',
-        adminBearerToken: tokenMatch[1],
-        adminUid
+        projectId: verified.fbConfig.projectId,
+        databaseId: verified.fbConfig.firestoreDatabaseId || '(default)',
+        adminBearerToken: verified.token,
+        adminUid: verified.uid
       }
     );
 
     res.status(200).json(result);
+  });
+
+  // AI Movie Assistant endpoints (Admin-authenticated, server-side only)
+  app.get('/api/assistant/capabilities', async (req, res) => {
+    const verified = await verifyAdminRequest(req, res, 'access the AI Movie Assistant');
+    if (!verified) return;
+    const rawKey = (process.env.GEMINI_API_KEY || '').trim();
+    const geminiConfigured = Boolean(rawKey && rawKey !== 'MY_GEMINI_API_KEY');
+    const cfStatus = getCloudflarePosterStatus();
+    res.status(200).json({
+      geminiConfigured,
+      textModel: 'gemini-4-hydrogen',
+      posterGeneration: {
+        available: cfStatus.configured,
+        provider: 'cloudflare',
+        model: cfStatus.model,
+        requiresPaidKey: false,
+        reason: cfStatus.configured
+          ? `Cloudflare Workers AI (${cfStatus.model}) connected with Cloudinary auto-upload.`
+          : 'Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in server environment variables to enable AI poster rendering.'
+      }
+    });
+  });
+
+  app.post('/api/assistant/movie-details', async (req, res) => {
+    const verified = await verifyAdminRequest(req, res, 'generate movie details');
+    if (!verified) return;
+
+    const queryText = typeof req.body?.query === 'string' ? req.body.query.trim() : '';
+    const contentType =
+      req.body?.contentType === 'tv' || req.body?.contentType === 'web_series'
+        ? req.body.contentType
+        : 'movie';
+    const languageHint = typeof req.body?.languageHint === 'string' ? req.body.languageHint.trim() : '';
+
+    if (!queryText || queryText.length > 200) {
+      res.status(400).json({
+        error: 'INVALID_INPUT',
+        message: 'Enter a movie or series title up to 200 characters.'
+      });
+      return;
+    }
+
+    try {
+      const details = await generateMovieDetailsWithGemini({
+        query: queryText,
+        contentType,
+        languageHint
+      });
+      res.status(200).json(details);
+    } catch (err: any) {
+      res.status(500).json({
+        error: 'ASSISTANT_FAILED',
+        message: err?.message || 'Unable to generate movie details with Gemini.'
+      });
+    }
+  });
+
+  app.post('/api/assistant/poster-brief', async (req, res) => {
+    const verified = await verifyAdminRequest(req, res, 'generate a poster art brief');
+    if (!verified) return;
+
+    const movieName = typeof req.body?.movieName === 'string' ? req.body.movieName.trim() : '';
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
+    const visualStyle = typeof req.body?.visualStyle === 'string' ? req.body.visualStyle.trim() : '';
+
+    if (!movieName || movieName.length > 200) {
+      res.status(400).json({
+        error: 'INVALID_INPUT',
+        message: 'Movie name is required.'
+      });
+      return;
+    }
+
+    try {
+      const brief = await generatePosterBriefWithGemini({
+        movieName,
+        description: description.slice(0, 1000),
+        visualStyle: visualStyle.slice(0, 120)
+      });
+      res.status(200).json(brief);
+    } catch (err: any) {
+      res.status(500).json({
+        error: 'ASSISTANT_FAILED',
+        message: err?.message || 'Unable to generate poster creative brief.'
+      });
+    }
+  });
+
+  app.post('/api/assistant/movie-poster', async (req, res) => {
+    const verified = await verifyAdminRequest(req, res, 'generate an AI movie poster');
+    if (!verified) return;
+
+    const movieTitle =
+      typeof req.body?.movieTitle === 'string'
+        ? req.body.movieTitle.trim()
+        : typeof req.body?.movieName === 'string'
+          ? req.body.movieName.trim()
+          : '';
+    const visualPrompt =
+      typeof req.body?.visualPrompt === 'string'
+        ? req.body.visualPrompt.trim()
+        : typeof req.body?.description === 'string'
+          ? req.body.description.trim()
+          : '';
+    const visualStyle =
+      typeof req.body?.visualStyle === 'string' ? req.body.visualStyle.trim() : '';
+
+    if (!movieTitle || movieTitle.length > 200) {
+      res.status(400).json({
+        error: 'INVALID_INPUT',
+        message: 'Enter a valid movie title up to 200 characters.'
+      });
+      return;
+    }
+
+    if (visualPrompt.length > 1000) {
+      res.status(400).json({
+        error: 'INVALID_INPUT',
+        message: 'Visual prompt must be 1000 characters or fewer.'
+      });
+      return;
+    }
+
+    try {
+      const result = await generateAndUploadPosterWithCloudflare({
+        movieTitle,
+        visualPrompt,
+        visualStyle: visualStyle.slice(0, 120)
+      });
+      res.status(200).json(result);
+    } catch (err: any) {
+      const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 500;
+      res.status(statusCode).json({
+        error: err?.code || 'POSTER_GENERATION_FAILED',
+        message: err?.message || 'Unable to generate and upload movie poster.'
+      });
+    }
+  });
+
+  app.post('/api/assistant/research-post', async (req, res) => {
+    const verified = await verifyAdminRequest(req, res, 'create a research post');
+    if (!verified) return;
+
+    const topicOrMovie =
+      typeof req.body?.topicOrMovie === 'string' ? req.body.topicOrMovie.trim() : '';
+    const focusAngle =
+      typeof req.body?.focusAngle === 'string' ? req.body.focusAngle.trim() : '';
+
+    if (!topicOrMovie || topicOrMovie.length > 200) {
+      res.status(400).json({
+        error: 'INVALID_INPUT',
+        message: 'Enter a movie name or research topic up to 200 characters.'
+      });
+      return;
+    }
+
+    try {
+      const post = await generateResearchPostWithGemini({
+        topicOrMovie,
+        focusAngle: focusAngle.slice(0, 200)
+      });
+      res.status(200).json(post);
+    } catch (err: any) {
+      res.status(500).json({
+        error: 'ASSISTANT_FAILED',
+        message: err?.message || 'Unable to generate research post with Gemini.'
+      });
+    }
   });
 
   // Streaming configurations are stored separately in Firestore `streamingConfigs/{contentId}`

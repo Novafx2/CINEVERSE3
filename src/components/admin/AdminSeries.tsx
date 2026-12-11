@@ -10,6 +10,8 @@ import { MetadataFetcherModal, FetcherPostAction } from './MetadataFetcherModal'
 import type { ExternalMetadataResult } from '../../services/serverMetadataService';
 import { classifyPlaybackLink } from '../../services/streamingService';
 import { triggerAutoPublishNotificationIfEnabled } from '../../services/pushNotificationService';
+import { AssistantFormDraft, logAdminActivity } from '../../services/aiAssistantClient';
+import { isWebSeriesItem } from './AdminOverview';
 
 interface AdminSeriesProps {
   movies: MovieItem[];
@@ -19,6 +21,11 @@ interface AdminSeriesProps {
   onPreviewMovie?: (movie: MovieItem) => void;
   initialEditMovieId?: string | null;
   onClearInitialEdit?: () => void;
+  seriesScope?: 'all' | 'tv_series' | 'web_series';
+  initialAssistantDraft?: AssistantFormDraft | null;
+  onClearAssistantDraft?: () => void;
+  initialOpenCreate?: boolean;
+  onClearInitialOpenCreate?: () => void;
 }
 
 export const AdminSeries: React.FC<AdminSeriesProps> = ({
@@ -28,7 +35,12 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
   onConfigureStreaming,
   onPreviewMovie,
   initialEditMovieId,
-  onClearInitialEdit
+  onClearInitialEdit,
+  seriesScope = 'all',
+  initialAssistantDraft,
+  onClearAssistantDraft,
+  initialOpenCreate,
+  onClearInitialOpenCreate
 }) => {
   const [selectedSeries, setSelectedSeries] = useState<MovieItem | null>(null);
   const [editingSeries, setEditingSeries] = useState<Partial<MovieItem> | null>(null);
@@ -99,7 +111,12 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
     showToast(`Loaded metadata for "${result.title}" (${result.releaseYear || 'N/A'}). Existing episode watch links preserved.`);
   };
 
-  const tvSeries = movies.filter(m => m.type === 'tv');
+  const tvSeries = movies.filter((m) => {
+    if (m.type !== 'tv') return false;
+    if (seriesScope === 'web_series') return isWebSeriesItem(m);
+    if (seriesScope === 'tv_series') return !isWebSeriesItem(m);
+    return true;
+  });
   const availableLanguages = Array.from(new Set([...languagesList.filter(l => l !== 'All'), 'English', 'Japanese', 'Spanish', 'French', 'Korean', 'German']));
 
   useEffect(() => {
@@ -113,24 +130,21 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
     }
   }, [initialEditMovieId, movies, onClearInitialEdit]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  };
-
   const handleStartCreateSeries = () => {
+    const isWeb = seriesScope === 'web_series';
     setEditingSeries({
       id: `series_${Date.now()}`,
       title: '',
       slug: '',
       type: 'tv',
-      genres: ['Sci-Fi', 'Drama'],
+      contentFormat: isWeb ? 'web_series' : 'tv_series',
+      genres: isWeb ? ['Web Series', 'Drama'] : ['Drama'],
       releaseYear: new Date().getFullYear(),
       releaseDate: '',
       duration: '1 Season',
       rating: 'TV-MA',
-      imdbRating: 8.8,
-      matchScore: 96,
+      imdbRating: 8.5,
+      matchScore: 95,
       popularity: 8800,
       language: 'English',
       synopsis: '',
@@ -149,10 +163,10 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
           episodes: [
             {
               episodeNumber: 1,
-              title: 'Pilot',
-              duration: '52m',
-              synopsis: 'The series premiere episode.',
-              thumbnail: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=300',
+              title: 'Episode 1',
+              duration: '45m',
+              synopsis: 'Premiere episode.',
+              thumbnail: '',
               streamUrl: ''
             }
           ]
@@ -162,6 +176,75 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
       reviews: []
     });
   };
+
+  useEffect(() => {
+    if (
+      initialAssistantDraft &&
+      (initialAssistantDraft.targetType === 'tv' || initialAssistantDraft.targetType === 'web_series')
+    ) {
+      const isWeb = initialAssistantDraft.targetType === 'web_series' || seriesScope === 'web_series';
+      const genres =
+        initialAssistantDraft.genres && initialAssistantDraft.genres.length > 0
+          ? initialAssistantDraft.genres
+          : isWeb
+            ? ['Web Series', 'Drama']
+            : ['Drama'];
+      setEditingSeries({
+        id: `series_${Date.now()}`,
+        title: initialAssistantDraft.title || '',
+        slug: '',
+        type: 'tv',
+        contentFormat: isWeb ? 'web_series' : 'tv_series',
+        genres,
+        releaseYear: initialAssistantDraft.releaseYear || new Date().getFullYear(),
+        releaseDate: '',
+        duration: initialAssistantDraft.runtime || '1 Season',
+        rating: 'TV-MA',
+        imdbRating: typeof initialAssistantDraft.imdbRating === 'number' ? initialAssistantDraft.imdbRating : 8.5,
+        matchScore: 95,
+        popularity: 8800,
+        language: initialAssistantDraft.language || 'English',
+        synopsis: initialAssistantDraft.synopsis || '',
+        director: initialAssistantDraft.director || '',
+        posterUrl: initialAssistantDraft.posterUrl || '',
+        backdropUrl: initialAssistantDraft.posterUrl || '',
+        trailerUrl: '',
+        status: 'published',
+        publishingStatus: 'published',
+        featured: false,
+        trending: false,
+        seasons: [
+          {
+            seasonNumber: 1,
+            title: 'Season 1',
+            episodes: [
+              {
+                episodeNumber: 1,
+                title: 'Episode 1',
+                duration: '45m',
+                synopsis: 'Premiere episode.',
+                thumbnail: initialAssistantDraft.posterUrl || '',
+                streamUrl: ''
+              }
+            ]
+          }
+        ],
+        cast: initialAssistantDraft.cast || [],
+        reviews: [],
+        seoTitle: initialAssistantDraft.seoTitle,
+        seoDescription: initialAssistantDraft.seoDescription,
+        seoKeywords: initialAssistantDraft.seoKeywords
+      });
+      onClearAssistantDraft?.();
+    }
+  }, [initialAssistantDraft, onClearAssistantDraft, seriesScope]);
+
+  useEffect(() => {
+    if (initialOpenCreate) {
+      handleStartCreateSeries();
+      onClearInitialOpenCreate?.();
+    }
+  }, [initialOpenCreate, onClearInitialOpenCreate]);
 
   const handleStartEditSeries = (series: MovieItem) => {
     setEditingSeries(JSON.parse(JSON.stringify(series)));
@@ -197,6 +280,12 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
         Boolean(existingSeries) && existingSeries?.status !== 'draft';
 
       await onSaveMovie(updatedSeries);
+      void logAdminActivity({
+        action: existingSeries ? 'update_series' : 'create_series',
+        category: 'content',
+        targetId: updatedSeries.id,
+        summary: `${existingSeries ? 'Updated' : 'Published'} ${seriesScope === 'web_series' ? 'web series' : 'TV series'} "${updatedSeries.title}"`
+      });
       if (statusToSave === 'published' && !wasAlreadyPublished) {
         void triggerAutoPublishNotificationIfEnabled(updatedSeries, 'tv');
       }
@@ -204,7 +293,8 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
       if (selectedSeries?.id === updatedSeries.id) {
         setSelectedSeries(updatedSeries);
       }
-      showToast(`Series "${updatedSeries.title}" saved as ${statusToSave.toUpperCase()}!`);
+      setToastMessage(`Series "${updatedSeries.title}" saved as ${statusToSave.toUpperCase()}!`);
+      setTimeout(() => setToastMessage(null), 3000);
       setEditingSeries(null);
     } catch (err: any) {
       setErrorMessage(`Save error: ${err.message || 'Permission denied'}`);
@@ -304,6 +394,11 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
     showToast('Episode deleted');
   };
 
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3000);
+  };
+
   return (
     <div className="flex flex-col gap-6">
       {/* Toast Notification */}
@@ -331,10 +426,16 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
         <div>
           <h2 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
             <Tv className="w-6 h-6 text-pink-400" />
-            <span>TV Series & Episodic CMS</span>
+            <span>
+              {seriesScope === 'web_series'
+                ? 'Web Series & Episodes'
+                : seriesScope === 'tv_series'
+                  ? 'TV Series & Episodes'
+                  : 'TV & Web Series CMS'}
+            </span>
           </h2>
           <p className="text-xs text-slate-300">
-            Manage multi-season episodic television, episode thumbnails, and TeraBox or direct stream URLs ({tvSeries.length} total)
+            Manage multi-season episodes, thumbnails, and TeraBox or direct stream URLs ({tvSeries.length} titles)
           </p>
         </div>
 
@@ -343,7 +444,9 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
           className="px-5 py-2.5 rounded-xl cine-btn-primary text-white font-bold text-xs flex items-center gap-2 transition-all hover:scale-105 shrink-0"
         >
           <Plus className="w-4 h-4" />
-          <span>Add New TV Series</span>
+          <span>
+            {seriesScope === 'web_series' ? 'Add New Web Series' : 'Add New TV Series'}
+          </span>
         </button>
       </div>
 

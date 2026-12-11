@@ -18,6 +18,7 @@ import {
   removeStreamingSource
 } from '../../services/streamingService';
 import { triggerAutoPublishNotificationIfEnabled } from '../../services/pushNotificationService';
+import { AssistantFormDraft, logAdminActivity } from '../../services/aiAssistantClient';
 
 export const ADMIN_GENRE_OPTIONS: readonly string[] = [
   'Action',
@@ -52,6 +53,10 @@ interface AdminMoviesProps {
   onPreviewMovie?: (movie: MovieItem) => void;
   initialEditMovieId?: string | null;
   onClearInitialEdit?: () => void;
+  initialAssistantDraft?: AssistantFormDraft | null;
+  onClearAssistantDraft?: () => void;
+  initialOpenCreate?: boolean;
+  onClearInitialOpenCreate?: () => void;
 }
 
 export const AdminMovies: React.FC<AdminMoviesProps> = ({
@@ -62,7 +67,11 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
   onConfigureStreaming,
   onPreviewMovie,
   initialEditMovieId,
-  onClearInitialEdit
+  onClearInitialEdit,
+  initialAssistantDraft,
+  onClearAssistantDraft,
+  initialOpenCreate,
+  onClearInitialOpenCreate
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
@@ -190,6 +199,63 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
       onClearInitialEdit?.();
     }
   }, [initialEditMovieId, movies, onClearInitialEdit]);
+
+  useEffect(() => {
+    if (initialAssistantDraft && initialAssistantDraft.targetType === 'movie') {
+      const currentYear = new Date().getFullYear();
+      originalPosterUrlRef.current = initialAssistantDraft.posterUrl || '';
+      setFormError(null);
+      setShowOptionalDetails(true);
+      setTeraboxLink('');
+      setBackupLink('');
+      setVerifiedStreamType(undefined);
+      setLinkInspection(null);
+      setCustomGenreInput('');
+      setHadExistingStreamConfig(false);
+      setEditingMovie({
+        id: `movie_${Date.now()}`,
+        title: initialAssistantDraft.title || '',
+        slug: '',
+        type: 'movie',
+        contentFormat: 'movie',
+        genres: initialAssistantDraft.genres && initialAssistantDraft.genres.length > 0 ? initialAssistantDraft.genres : ['Drama'],
+        releaseYear: initialAssistantDraft.releaseYear || currentYear,
+        releaseDate: '',
+        duration: initialAssistantDraft.runtime || '',
+        runtime: initialAssistantDraft.runtime || '',
+        rating: 'PG-13',
+        imdbRating: typeof initialAssistantDraft.imdbRating === 'number' ? initialAssistantDraft.imdbRating : 8.0,
+        matchScore: 95,
+        popularity: 9000,
+        language: initialAssistantDraft.language || 'English',
+        synopsis: initialAssistantDraft.synopsis || '',
+        director: initialAssistantDraft.director || '',
+        aliases: [],
+        posterUrl: initialAssistantDraft.posterUrl || '',
+        backdropUrl: initialAssistantDraft.posterUrl || '',
+        trailerUrl: '',
+        streamUrl: '',
+        videoSources: [],
+        featured: false,
+        trending: false,
+        status: 'published',
+        publishingStatus: 'published',
+        cast: initialAssistantDraft.cast || [],
+        reviews: [],
+        seoTitle: initialAssistantDraft.seoTitle,
+        seoDescription: initialAssistantDraft.seoDescription,
+        seoKeywords: initialAssistantDraft.seoKeywords
+      });
+      onClearAssistantDraft?.();
+    }
+  }, [initialAssistantDraft, onClearAssistantDraft]);
+
+  useEffect(() => {
+    if (initialOpenCreate) {
+      handleStartCreate();
+      onClearInitialOpenCreate?.();
+    }
+  }, [initialOpenCreate, onClearInitialOpenCreate]);
 
   const filteredMovies = featureMovies.filter(m => {
     const matchesSearch =
@@ -430,6 +496,12 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
         Boolean(existingMovieRecord) && existingMovieRecord?.status !== 'draft';
 
       await onSaveMovie(movieToSave);
+      void logAdminActivity({
+        action: existingMovieRecord ? 'update_movie' : 'create_movie',
+        category: 'content',
+        targetId: movieToSave.id,
+        summary: `${existingMovieRecord ? 'Updated' : 'Published'} movie "${movieToSave.title}" (${statusToSave})`
+      });
 
       if (trimmedLink) {
         await saveMovieStreamingConfig(movieToSave, {
@@ -487,7 +559,14 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
   const handleConfirmDelete = async () => {
     if (!isDeletingId) return;
     try {
+      const target = movies.find((m) => m.id === isDeletingId);
       await onRemoveMovie(isDeletingId);
+      void logAdminActivity({
+        action: 'delete_movie',
+        category: 'content',
+        targetId: isDeletingId,
+        summary: `Deleted movie "${target?.title || isDeletingId}"`
+      });
       setErrorMessage(null);
       showToast('Movie deleted successfully');
       setIsDeletingId(null);

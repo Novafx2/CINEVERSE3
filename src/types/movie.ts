@@ -92,6 +92,12 @@ export interface MovieItem {
   hasStreamingSource?: boolean;
   streamingMode?: 'direct' | 'embed' | 'terabox_share' | 'external_share';
   streamingEpisodeKeys?: string[];
+
+  // Format classification & SEO overrides
+  contentFormat?: 'movie' | 'tv_series' | 'web_series';
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string[];
 }
 
 export type StreamType =

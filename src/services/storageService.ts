@@ -1,12 +1,20 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
+import {
+  CLOUDINARY_CLOUD_NAME,
+  CLOUDINARY_UPLOAD_PRESET,
+  CLOUDINARY_ASSET_FOLDER,
+  CLOUDINARY_UPLOAD_URL
+} from './cloudinaryConfig';
+
+export {
+  CLOUDINARY_CLOUD_NAME,
+  CLOUDINARY_UPLOAD_PRESET,
+  CLOUDINARY_ASSET_FOLDER,
+  CLOUDINARY_UPLOAD_URL
+};
 
 export type MediaFolder = 'posters' | 'backdrops' | 'subtitles';
-
-export const CLOUDINARY_CLOUD_NAME = 'lunibmyx';
-export const CLOUDINARY_UPLOAD_PRESET = 'CINEVERSE_POSTERS22s';
-export const CLOUDINARY_ASSET_FOLDER = 'cineverse/posters22';
-export const CLOUDINARY_UPLOAD_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`;
 
 const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 const ALLOWED_IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];

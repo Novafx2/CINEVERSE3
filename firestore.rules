@@ -151,5 +151,69 @@ service cloud.firestore {
     match /notificationLogs/{logId} {
       allow read, write: if isAdmin();
     }
+
+    function isValidResearchPost(data, postId) {
+      return isValidId(postId)
+        && data.keys().hasAll(['id', 'topic', 'seoTitle', 'status', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'topic', 'seoTitle', 'seoDescription', 'introduction',
+          'movieInfo', 'storyOverview', 'castAndProduction', 'interestingFacts',
+          'conclusion', 'keywords', 'sources', 'status', 'authorUid', 'createdAt', 'updatedAt'
+        ])
+        && data.id == postId
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 200
+        && data.seoTitle is string && data.seoTitle.size() >= 1 && data.seoTitle.size() <= 200
+        && data.status in ['draft', 'ready', 'archived']
+        && data.authorUid == request.auth.uid
+        && data.createdAt is string && data.createdAt.size() <= 60
+        && data.updatedAt is string && data.updatedAt.size() <= 60
+        && (!('seoDescription' in data) || (data.seoDescription is string && data.seoDescription.size() <= 400))
+        && (!('introduction' in data) || (data.introduction is string && data.introduction.size() <= 4000))
+        && (!('movieInfo' in data) || (data.movieInfo is string && data.movieInfo.size() <= 4000))
+        && (!('storyOverview' in data) || (data.storyOverview is string && data.storyOverview.size() <= 4000))
+        && (!('castAndProduction' in data) || (data.castAndProduction is string && data.castAndProduction.size() <= 4000))
+        && (!('conclusion' in data) || (data.conclusion is string && data.conclusion.size() <= 3000))
+        && (!('interestingFacts' in data) || (data.interestingFacts is list && data.interestingFacts.size() <= 20))
+        && (!('keywords' in data) || (data.keywords is list && data.keywords.size() <= 25))
+        && (!('sources' in data) || (data.sources is list && data.sources.size() <= 20));
+    }
+
+    // Admin AI research post drafts
+    match /researchPosts/{postId} {
+      allow list: if isAdmin();
+      allow get: if isAdmin() && isValidId(postId);
+      allow create: if isAdmin() && isValidResearchPost(request.resource.data, postId);
+      allow update: if isAdmin()
+        && isValidResearchPost(request.resource.data, postId)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'topic', 'seoTitle', 'seoDescription', 'introduction', 'movieInfo',
+          'storyOverview', 'castAndProduction', 'interestingFacts', 'conclusion',
+          'keywords', 'sources', 'status', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(postId);
+    }
+
+    function isValidAdminActivity(data, activityId) {
+      return isValidId(activityId)
+        && data.keys().hasAll(['id', 'action', 'category', 'summary', 'actorUid', 'createdAt'])
+        && data.keys().hasOnly(['id', 'action', 'category', 'summary', 'targetId', 'actorUid', 'actorEmail', 'createdAt'])
+        && data.id == activityId
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+        && data.actorUid == request.auth.uid
+        && data.createdAt is string && data.createdAt.size() <= 60
+        && (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128))
+        && (!('actorEmail' in data) || (data.actorEmail is string && data.actorEmail.size() <= 200));
+    }
+
+    // Admin activity feed
+    match /adminActivity/{activityId} {
+      allow list: if isAdmin();
+      allow get: if isAdmin() && isValidId(activityId);
+      allow create: if isAdmin() && isValidAdminActivity(request.resource.data, activityId);
+      allow delete: if isAdmin() && isValidId(activityId);
+    }
   }
 }

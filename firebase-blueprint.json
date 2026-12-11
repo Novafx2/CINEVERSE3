@@ -164,6 +164,46 @@
         "createdAt": { "type": "string", "maxLength": 60 }
       },
       "required": ["id", "title", "message", "createdAt"]
+    },
+    "ResearchPost": {
+      "title": "ResearchPost",
+      "description": "Admin AI-assisted research post drafts and SEO articles",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "topic": { "type": "string", "maxLength": 200 },
+        "seoTitle": { "type": "string", "maxLength": 200 },
+        "seoDescription": { "type": "string", "maxLength": 400 },
+        "introduction": { "type": "string", "maxLength": 4000 },
+        "movieInfo": { "type": "string", "maxLength": 4000 },
+        "storyOverview": { "type": "string", "maxLength": 4000 },
+        "castAndProduction": { "type": "string", "maxLength": 4000 },
+        "interestingFacts": { "type": "array" },
+        "conclusion": { "type": "string", "maxLength": 3000 },
+        "keywords": { "type": "array" },
+        "sources": { "type": "array" },
+        "status": { "type": "string", "maxLength": 30 },
+        "authorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "topic", "seoTitle", "status", "authorUid", "createdAt", "updatedAt"]
+    },
+    "AdminActivity": {
+      "title": "AdminActivity",
+      "description": "Audit log of administrator content, AI assistant, and role actions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 40 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "action", "category", "summary", "actorUid", "createdAt"]
     }
   },
   "firestore": {
@@ -222,6 +262,14 @@
     "/notificationLogs/{logId}": {
       "schema": { "$ref": "#/entities/NotificationLog" },
       "description": "Admin push notification dispatch logs"
+    },
+    "/researchPosts/{postId}": {
+      "schema": { "$ref": "#/entities/ResearchPost" },
+      "description": "Admin-only research post drafts and published articles"
+    },
+    "/adminActivity/{activityId}": {
+      "schema": { "$ref": "#/entities/AdminActivity" },
+      "description": "Admin-only website activity and change log"
     }
   }
 }

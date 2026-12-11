@@ -50,6 +50,12 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
 
+# Route Cloudflare AI Poster endpoint to Netlify Function before SPA catch-all
+[[redirects]]
+  from = "/api/assistant/movie-poster"
+  to = "/.netlify/functions/assistant-poster"
+  status = 200
+
 # SPA fallback: static files in dist/ (sitemap.xml, robots.txt, google*.html, assets/*)
 # are served directly before non-forced 200 fallback rules.
 [[redirects]]
