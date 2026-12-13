@@ -19,10 +19,56 @@ service cloud.firestore {
       );
     }
 
+    function isValidSocialId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMovieLike(data, likeId) {
+      return data.keys().hasAll(['userId', 'userName', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'userName', 'createdAt'])
+        && data.userId == request.auth.uid
+        && likeId == request.auth.uid
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMovieComment(data, commentId) {
+      return data.keys().hasAll(['id', 'userId', 'userName', 'text', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'userName', 'userAvatar', 'text', 'createdAt'])
+        && data.id == commentId
+        && data.userId == request.auth.uid
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+        && (!('userAvatar' in data) || (data.userAvatar is string && data.userAvatar.size() <= 1000))
+        && data.createdAt is timestamp;
+    }
+
     // Public catalogs: published content is readable publicly; drafts/archived & writes are Admin-only
     match /movies/{movieId} {
       allow read: if isAdmin() || resource.data.status == 'published';
       allow write: if isAdmin();
+
+      match /likes/{likeId} {
+        allow read: if true;
+        allow create: if isSignedIn()
+          && request.auth.token.email_verified == true
+          && isValidSocialId(likeId)
+          && isValidMovieLike(request.resource.data, likeId);
+        allow delete: if isSignedIn()
+          && isValidSocialId(likeId)
+          && (request.auth.uid == likeId || isAdmin());
+      }
+
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if isSignedIn()
+          && request.auth.token.email_verified == true
+          && isValidSocialId(commentId)
+          && isValidMovieComment(request.resource.data, commentId);
+        allow delete: if isSignedIn()
+          && isValidSocialId(commentId)
+          && (resource.data.userId == request.auth.uid || isAdmin());
+      }
     }
 
     match /series/{seriesId} {

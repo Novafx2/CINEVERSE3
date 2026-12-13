@@ -4,6 +4,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -34,30 +35,39 @@ export const MovieSocialSection: React.FC<MovieSocialSectionProps> = ({ movieId 
   const [newCommentText, setNewCommentText] = useState<string>('');
   const [submittingComment, setSubmittingComment] = useState<boolean>(false);
   const [likeBusy, setLikeBusy] = useState<boolean>(false);
+  const [socialError, setSocialError] = useState<string | null>(null);
 
   // Subscribe to likes & comments
   useEffect(() => {
     if (!movieId) return;
+    setSocialError(null);
 
     // Listen to likes count & user like status
-    const likesCol = collection(db, 'movies', movieId, 'likes');
-    const unsubLikes = onSnapshot(likesCol, (snap) => {
-      setLikesCount(snap.size);
-      if (user) {
-        let liked = false;
-        snap.forEach((d) => {
-          if (d.id === user.id) liked = true;
-        });
-        setHasLiked(liked);
-      } else {
-        setHasLiked(false);
+    const likesQuery = query(collection(db, 'movies', movieId, 'likes'), limit(200));
+    const unsubLikes = onSnapshot(
+      likesQuery,
+      (snap) => {
+        setLikesCount(snap.size);
+        if (user) {
+          let liked = false;
+          snap.forEach((d) => {
+            if (d.id === user.id) liked = true;
+          });
+          setHasLiked(liked);
+        } else {
+          setHasLiked(false);
+        }
+      },
+      (err) => {
+        console.warn('Likes listener error:', err);
       }
-    });
+    );
 
     // Listen to comments
     const commentsQuery = query(
       collection(db, 'movies', movieId, 'comments'),
-      orderBy('createdAt', 'desc')
+      orderBy('createdAt', 'desc'),
+      limit(100)
     );
     const unsubComments = onSnapshot(
       commentsQuery,
@@ -68,7 +78,8 @@ export const MovieSocialSection: React.FC<MovieSocialSectionProps> = ({ movieId 
         });
         setComments(list);
       },
-      () => {
+      (err) => {
+        console.warn('Comments listener error:', err);
         setComments([]);
       }
     );
@@ -85,6 +96,7 @@ export const MovieSocialSection: React.FC<MovieSocialSectionProps> = ({ movieId 
       return;
     }
     if (likeBusy) return;
+    setSocialError(null);
     setLikeBusy(true);
     try {
       const likeDocRef = doc(db, 'movies', movieId, 'likes', user.id);
@@ -93,12 +105,13 @@ export const MovieSocialSection: React.FC<MovieSocialSectionProps> = ({ movieId 
       } else {
         await setDoc(likeDocRef, {
           userId: user.id,
-          userName: user.name || user.email || 'Viewer',
+          userName: (user.name || 'Viewer').slice(0, 120),
           createdAt: Timestamp.now()
         });
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error('Like toggle error:', e);
+      setSocialError(e?.message || 'Unable to update like right now.');
     } finally {
       setLikeBusy(false);
     }
@@ -113,6 +126,7 @@ export const MovieSocialSection: React.FC<MovieSocialSectionProps> = ({ movieId 
     const clean = newCommentText.trim();
     if (!clean || clean.length > 500 || submittingComment) return;
 
+    setSocialError(null);
     setSubmittingComment(true);
     try {
       const commentId = `comm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -120,14 +134,15 @@ export const MovieSocialSection: React.FC<MovieSocialSectionProps> = ({ movieId 
       await setDoc(commentRef, {
         id: commentId,
         userId: user.id,
-        userName: user.name || user.email || 'Viewer',
-        userAvatar: user.avatar || '',
+        userName: (user.name || 'Viewer').slice(0, 120),
+        userAvatar: (user.avatar || '').slice(0, 1000),
         text: clean,
         createdAt: Timestamp.now()
       });
       setNewCommentText('');
-    } catch (e) {
+    } catch (e: any) {
       console.error('Post comment error:', e);
+      setSocialError(e?.message || 'Unable to post comment right now.');
     } finally {
       setSubmittingComment(false);
     }
@@ -136,10 +151,12 @@ export const MovieSocialSection: React.FC<MovieSocialSectionProps> = ({ movieId 
   const handleDeleteComment = async (commentId: string, commentUserId: string) => {
     if (!user) return;
     if (!isAdmin && user.id !== commentUserId) return;
+    setSocialError(null);
     try {
       await deleteDoc(doc(db, 'movies', movieId, 'comments', commentId));
-    } catch (e) {
+    } catch (e: any) {
       console.error('Delete comment error:', e);
+      setSocialError(e?.message || 'Unable to delete comment right now.');
     }
   };
 
@@ -176,6 +193,19 @@ export const MovieSocialSection: React.FC<MovieSocialSectionProps> = ({ movieId 
           <span>{comments.length} Comments</span>
         </div>
       </div>
+
+      {socialError && (
+        <div className="p-3 rounded-xl bg-red-600/15 border border-red-500/30 text-red-300 text-xs flex items-center justify-between gap-2">
+          <span>{socialError}</span>
+          <button
+            type="button"
+            onClick={() => setSocialError(null)}
+            className="text-[11px] font-bold text-red-200 hover:text-white"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Comments Section */}
       <div className="flex flex-col gap-4">

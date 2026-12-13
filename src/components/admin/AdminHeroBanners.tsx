@@ -42,12 +42,15 @@ import { getOptimizedImageUrl } from '../../utils/seoImage';
 import { logAdminActivity } from '../../services/aiAssistantClient';
 import {
   autoImportExistingHeroBanners,
+  generateUniqueHeroBannerId,
   removeHeroBanner,
   reorderHeroBanners,
   saveHeroBanner,
   subscribeHeroBannerMigrationState,
   subscribeHeroBanners
 } from '../../services/heroBannerService';
+import { useAuth } from '../../context/AuthContext';
+import { WebFontFormat } from '../../utils/heroFonts';
 
 interface AdminHeroBannersProps {
   movies: MovieItem[];
@@ -77,6 +80,11 @@ interface BannerDraftState {
   linkedMovieId: string;
   sourceMovieId?: string;
   contentType?: 'movie' | 'tv';
+  fontId?: string;
+  fontFamily?: string;
+  fontLabel?: string;
+  customFontUrl?: string;
+  customFontFormat?: WebFontFormat;
   status: 'published' | 'draft';
   order: number;
   createdAt: string;
@@ -88,7 +96,7 @@ const LOCKED_HERO_LETTER_SPACING = '-0.015em';
 
 function createEmptyDraft(nextOrder = 0): BannerDraftState {
   return {
-    id: `hero_${Date.now()}`,
+    id: generateUniqueHeroBannerId(),
     isNew: true,
     isReplaceMode: false,
     heroBannerUrl: '',
@@ -108,6 +116,7 @@ function createEmptyDraft(nextOrder = 0): BannerDraftState {
     linkedMovieId: '',
     sourceMovieId: undefined,
     contentType: 'movie',
+    fontId: 'default',
     status: 'published',
     order: nextOrder,
     createdAt: ''
@@ -278,6 +287,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
   movies,
   moviesLoading = false
 }) => {
+  const { user, isAdmin } = useAuth();
   const [banners, setBanners] = useState<HeroBannerRecord[]>([]);
   const [loadingBanners, setLoadingBanners] = useState(true);
   const [migrationState, setMigrationState] = useState<HeroBannerMigrationState | null>(null);
@@ -338,6 +348,8 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
   // Automatically import existing website Hero Banners into management once
   useEffect(() => {
     if (
+      !isAdmin ||
+      !user ||
       importAttemptedRef.current ||
       loadingBanners ||
       !migrationLoaded ||
@@ -375,7 +387,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
       .finally(() => {
         setIsAutoImporting(false);
       });
-  }, [loadingBanners, migrationLoaded, moviesLoading, movies, banners, migrationState]);
+  }, [isAdmin, user, loadingBanners, migrationLoaded, moviesLoading, movies, banners, migrationState]);
 
   useEffect(() => {
     const rawUrl = draft.heroBannerUrl.trim();
@@ -494,6 +506,11 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
       linkedMovieId: banner.linkedMovieId || linked?.id || '',
       sourceMovieId: banner.sourceMovieId,
       contentType: banner.contentType || linked?.type || 'movie',
+      fontId: banner.fontId,
+      fontFamily: banner.fontFamily,
+      fontLabel: banner.fontLabel,
+      customFontUrl: banner.customFontUrl,
+      customFontFormat: banner.customFontFormat,
       status: banner.status,
       order: banner.order,
       createdAt: banner.createdAt
@@ -631,31 +648,39 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
     setFeedback(null);
 
     try {
-      const saved = await saveHeroBanner({
-        id: draft.id,
-        title: draft.title.trim(),
-        language: draft.language.trim(),
-        description: draft.description.trim(),
-        releaseYear: validYear,
-        imdbRating: validScore,
-        ageRating: draft.ageRating.trim() || undefined,
-        runtimeDisplay: draft.runtimeDisplay,
-        genreText: draft.genreText.trim(),
-        genres: parseGenreText(draft.genreText),
-        heroBannerUrl: draft.heroBannerUrl.trim(),
-        heroBannerPublicId: draft.heroBannerPublicId,
-        posterUrl: draft.posterUrl,
-        backdropUrl: draft.backdropUrl,
-        watchUrl: draft.watchUrl.trim() || undefined,
-        moreInfoUrl: draft.moreInfoUrl.trim() || undefined,
-        linkedMovieId: draft.linkedMovieId.trim() || undefined,
-        sourceMovieId: draft.sourceMovieId,
-        contentType: draft.contentType,
-        status: targetStatus,
-        order: draft.order,
-        createdAt: draft.createdAt,
-        updatedAt: new Date().toISOString()
-      });
+      const saved = await saveHeroBanner(
+        {
+          id: draft.id,
+          title: draft.title.trim(),
+          language: draft.language.trim(),
+          description: draft.description.trim(),
+          releaseYear: validYear,
+          imdbRating: validScore,
+          ageRating: draft.ageRating.trim() || undefined,
+          runtimeDisplay: draft.runtimeDisplay,
+          genreText: draft.genreText.trim(),
+          genres: parseGenreText(draft.genreText),
+          heroBannerUrl: draft.heroBannerUrl.trim(),
+          heroBannerPublicId: draft.heroBannerPublicId,
+          posterUrl: draft.posterUrl,
+          backdropUrl: draft.backdropUrl,
+          watchUrl: draft.watchUrl.trim() || undefined,
+          moreInfoUrl: draft.moreInfoUrl.trim() || undefined,
+          linkedMovieId: draft.linkedMovieId.trim() || undefined,
+          sourceMovieId: draft.sourceMovieId,
+          contentType: draft.contentType,
+          fontId: draft.fontId,
+          fontFamily: draft.fontFamily,
+          fontLabel: draft.fontLabel,
+          customFontUrl: draft.customFontUrl,
+          customFontFormat: draft.customFontFormat,
+          status: targetStatus,
+          order: draft.order,
+          createdAt: draft.createdAt,
+          updatedAt: new Date().toISOString()
+        },
+        { isNew: draft.isNew }
+      );
 
       void logAdminActivity({
         action: draft.isNew ? 'create_hero_banner' : 'update_hero_banner',
@@ -690,11 +715,14 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
       banner.language || resolveLanguageLabel(linked?.language, linked?.originalLanguage) || 'English';
 
     try {
-      const updated = await saveHeroBanner({
-        ...banner,
-        language: resolvedLanguage,
-        status: nextStatus
-      });
+      const updated = await saveHeroBanner(
+        {
+          ...banner,
+          language: resolvedLanguage,
+          status: nextStatus
+        },
+        { isNew: false }
+      );
       if (isFormOpen && draft.id === updated.id) {
         setDraft((prev) => ({ ...prev, status: updated.status }));
       }

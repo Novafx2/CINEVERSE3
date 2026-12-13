@@ -355,16 +355,16 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
     setShowOptionalDetails(false);
     setCustomGenreInput('');
     setEditingMovie(JSON.parse(JSON.stringify(movie)));
-    setTeraboxLink(movie.streamUrl || '');
+    setTeraboxLink(movie.originalStreamUrl || movie.streamUrl || '');
     setBackupLink('');
     setVerifiedStreamType(undefined);
     setLinkInspection(null);
-    setHadExistingStreamConfig(Boolean(movie.hasStreamingSource || movie.streamUrl));
+    setHadExistingStreamConfig(Boolean(movie.hasStreamingSource || movie.streamUrl || movie.externalFileId));
     setLoadingStreamLink(true);
     try {
       const cfg = await getStreamingConfig(movie.id);
-      if (cfg?.streamUrl) {
-        setTeraboxLink(cfg.streamUrl);
+      if (cfg?.originalStreamUrl || cfg?.streamUrl) {
+        setTeraboxLink(cfg.originalStreamUrl || cfg.streamUrl);
         setVerifiedStreamType(cfg.streamType);
         setHadExistingStreamConfig(true);
       } else if (cfg?.qualities?.[0]?.url) {
@@ -500,6 +500,7 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
         publishingStatus: statusToSave,
         hasStreamingSource: Boolean(trimmedLink) || false,
         streamingMode: effectiveMode,
+        externalFileId: primaryClassified?.externalFileId,
         streamUrl: '',
         videoSources: [],
         updatedAt: new Date().toISOString()
@@ -1394,26 +1395,60 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
 
                 {loadingStreamLink ? (
                   <span className="text-[11px] text-[#B8B4BC] font-mono">Loading saved link...</span>
-                ) : linkPreview ? (
-                  <div
-                    className={`p-2.5 rounded-xl border text-[11px] font-mono flex flex-col gap-1 ${
-                      !linkPreview.valid
-                        ? 'bg-red-950/30 border-red-500/40 text-red-300'
+                ) : linkPreview ? (() => {
+                  const isDrive =
+                    linkPreview.providerKey === 'google_drive' ||
+                    Boolean(linkPreview.externalFileId);
+                  const driveChecked = Boolean(linkInspection?.checkedOnServer);
+                  const driveFailed = driveChecked && linkInspection?.playable === false;
+                  const driveProcessing = driveChecked && Boolean(linkInspection?.stillProcessing);
+                  const driveNeedsCheck = isDrive && linkPreview.valid && !driveChecked;
+                  const tone =
+                    !linkPreview.valid || (driveFailed && !driveProcessing)
+                      ? 'bg-red-950/30 border-red-500/40 text-red-300'
+                      : driveProcessing || driveNeedsCheck
+                        ? 'bg-amber-950/30 border-amber-500/40 text-amber-200'
                         : linkPreview.mode === 'terabox_share' || linkPreview.mode === 'external_share'
                           ? 'bg-pink-950/25 border-pink-500/30 text-[#F04478]'
                           : linkPreview.mode === 'embed'
                             ? 'bg-sky-950/25 border-sky-500/30 text-sky-300'
-                            : 'bg-emerald-950/25 border-emerald-500/30 text-emerald-300'
-                    }`}
-                  >
-                    <span className="font-bold">
-                      {linkPreview.providerName} · {linkPreview.type.toUpperCase().replace('_', ' ')}
-                    </span>
-                    <span>
-                      {linkInspection?.message || linkPreview.error || linkPreview.note}
-                    </span>
-                  </div>
-                ) : (
+                            : 'bg-emerald-950/25 border-emerald-500/30 text-emerald-300';
+                  const statusText = !linkPreview.valid
+                    ? 'Unsupported'
+                    : driveFailed
+                      ? linkInspection?.driveStatus === 'restricted'
+                        ? 'Access Restricted'
+                        : linkInspection?.driveStatus === 'not_found'
+                          ? 'Unavailable (404)'
+                          : linkInspection?.driveStatus === 'quota_exceeded'
+                            ? 'Quota Exceeded'
+                            : linkInspection?.driveStatus === 'processing'
+                              ? 'Still Processing'
+                              : 'Unavailable'
+                      : driveNeedsCheck
+                        ? 'Format Valid · Click Check Link'
+                        : isDrive && driveChecked && linkInspection?.playable
+                          ? 'Verified Accessible · Cinverse Player'
+                          : linkPreview.type.toUpperCase().replace('_', ' ');
+
+                  return (
+                    <div className={`p-2.5 rounded-xl border text-[11px] font-mono flex flex-col gap-1 ${tone}`}>
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="font-bold">
+                          {linkPreview.providerName} · {statusText}
+                        </span>
+                        {(linkInspection?.externalFileId || linkPreview.externalFileId) && (
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-black/40">
+                            File ID: {linkInspection?.externalFileId || linkPreview.externalFileId}
+                          </span>
+                        )}
+                      </div>
+                      <span>
+                        {linkInspection?.message || linkPreview.error || linkPreview.note}
+                      </span>
+                    </div>
+                  );
+                })() : (
                   <span className="text-[11px] text-[#B8B4BC]">
                     Optional at upload time. Supports direct MP4/WebM/HLS/DASH streams, official YouTube/Vimeo/Drive embeds, or TeraBox share links.
                   </span>

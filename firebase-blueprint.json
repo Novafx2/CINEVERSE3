@@ -112,6 +112,8 @@
         "contentType": { "type": "string", "maxLength": 20 },
         "providerName": { "type": "string", "maxLength": 200 },
         "streamUrl": { "type": "string", "maxLength": 1000 },
+        "originalStreamUrl": { "type": "string", "maxLength": 1000 },
+        "externalFileId": { "type": "string", "maxLength": 200 },
         "streamType": { "type": "string", "maxLength": 30 },
         "embedUrl": { "type": "string", "maxLength": 1000 },
         "backupStreamUrl": { "type": "string", "maxLength": 1000 },
@@ -125,6 +127,54 @@
         "updatedBy": { "type": "string", "maxLength": 200 }
       },
       "required": ["id", "movieId", "contentType", "enabled"]
+    },
+    "MovieLike": {
+      "title": "MovieLike",
+      "description": "Authenticated user like on a movie or series",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "createdAt"]
+    },
+    "MovieComment": {
+      "title": "MovieComment",
+      "description": "Authenticated user comment on a movie or series",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "userAvatar": { "type": "string", "maxLength": 1000 },
+        "text": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userName", "text", "createdAt"]
+    },
+    "HeroBanner": {
+      "title": "HeroBanner",
+      "description": "Admin-managed homepage hero banner stored in featuredContent",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recordKind": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 200 },
+        "language": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "genres": { "type": "array" },
+        "genreText": { "type": "string", "maxLength": 300 },
+        "heroBannerUrl": { "type": "string", "maxLength": 1000 },
+        "heroBannerPublicId": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "maxLength": 20 },
+        "order": { "type": "number" },
+        "linkedMovieId": { "type": "string", "maxLength": 128 },
+        "sourceMovieId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "title", "language", "heroBannerUrl", "status", "order"]
     },
     "PushSubscription": {
       "title": "PushSubscription",
@@ -272,6 +322,14 @@
       "schema": { "$ref": "#/entities/Movie" },
       "description": "Movies collection"
     },
+    "/movies/{movieId}/likes/{likeId}": {
+      "schema": { "$ref": "#/entities/MovieLike" },
+      "description": "Movie likes subcollection keyed by authenticated user ID"
+    },
+    "/movies/{movieId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/MovieComment" },
+      "description": "Movie discussion comments subcollection"
+    },
     "/series/{seriesId}": {
       "schema": { "$ref": "#/entities/Series" },
       "description": "TV Series collection"
@@ -290,11 +348,11 @@
     },
     "/categories/{categoryId}": {
       "schema": { "$ref": "#/entities/Movie" },
-      "description": "Categories collection"
+      "description": "Categories and catalog metadata markers"
     },
     "/featuredContent/{contentId}": {
-      "schema": { "$ref": "#/entities/Movie" },
-      "description": "Featured content collection"
+      "schema": { "$ref": "#/entities/HeroBanner" },
+      "description": "Featured Hero Banners collection"
     },
     "/streamingConfigs/{contentId}": {
       "schema": { "$ref": "#/entities/StreamingConfig" },

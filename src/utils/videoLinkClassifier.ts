@@ -20,6 +20,9 @@ export interface PlaybackLinkClassification {
   mode: ClassifierPlaybackMode;
   type: ClassifierStreamType;
   normalizedUrl?: string;
+  playbackProxyUrl?: string;
+  externalFileId?: string;
+  providerKey?: 'google_drive' | string;
   embedUrl?: string;
   providerName: string;
   isTeraBox: boolean;
@@ -103,6 +106,113 @@ function safeDecode(value: string): string {
 export function isTeraBoxHostname(hostname: string): boolean {
   const lower = hostname.toLowerCase();
   return TERABOX_DOMAINS.some(domain => lower === domain || lower.endsWith(`.${domain}`));
+}
+
+export interface GoogleDriveLinkInfo {
+  isGoogleDrive: boolean;
+  isFolder: boolean;
+  fileId: string | null;
+  canonicalUrl?: string;
+}
+
+/**
+ * Parses standard Google Drive file URLs:
+ * - https://drive.google.com/file/d/FILE_ID/view?usp=sharing
+ * - https://drive.google.com/file/d/FILE_ID/preview
+ * - https://drive.google.com/u/0/file/d/FILE_ID/view
+ * - https://drive.google.com/open?id=FILE_ID
+ * - https://drive.google.com/uc?id=FILE_ID
+ * - https://drive.usercontent.google.com/download?id=FILE_ID&export=download
+ * Also gracefully upgrades legacy saved /api/stream/drive?id=FILE_ID proxy paths.
+ */
+export function extractGoogleDriveInfo(rawUrl: string): GoogleDriveLinkInfo {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) {
+    return { isGoogleDrive: false, isFolder: false, fileId: null };
+  }
+
+  // Handle legacy saved relative proxy path /api/stream/drive?id=FILE_ID
+  if (trimmed.startsWith('/api/stream/drive')) {
+    try {
+      const dummy = new URL(trimmed, 'https://cineverse.local');
+      const idParam = (dummy.searchParams.get('id') || '').trim();
+      if (/^[a-zA-Z0-9_-]{10,128}$/.test(idParam)) {
+        return {
+          isGoogleDrive: true,
+          isFolder: false,
+          fileId: idParam,
+          canonicalUrl: `https://drive.google.com/file/d/${idParam}/view`
+        };
+      }
+    } catch {
+      return { isGoogleDrive: false, isFolder: false, fileId: null };
+    }
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { isGoogleDrive: false, isFolder: false, fileId: null };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const path = parsed.pathname;
+
+  // Handle full origin URLs pointing to /api/stream/drive?id=FILE_ID
+  if (path === '/api/stream/drive') {
+    const idParam = (parsed.searchParams.get('id') || '').trim();
+    if (/^[a-zA-Z0-9_-]{10,128}$/.test(idParam)) {
+      return {
+        isGoogleDrive: true,
+        isFolder: false,
+        fileId: idParam,
+        canonicalUrl: `https://drive.google.com/file/d/${idParam}/view`
+      };
+    }
+  }
+
+  const isDriveHost =
+    host === 'drive.google.com' ||
+    host === 'docs.google.com' ||
+    host === 'drive.usercontent.google.com';
+
+  if (!isDriveHost) {
+    return { isGoogleDrive: false, isFolder: false, fileId: null };
+  }
+
+  if (/\/folders\//i.test(path)) {
+    return { isGoogleDrive: true, isFolder: true, fileId: null };
+  }
+
+  // /file/d/<FILE_ID>/... or /u/0/file/d/<FILE_ID>/... or /a/domain/file/d/<FILE_ID>/...
+  const filePathMatch = path.match(/\/file\/d\/([a-zA-Z0-9_-]{10,128})(?:\/|$)/);
+  if (filePathMatch?.[1]) {
+    return {
+      isGoogleDrive: true,
+      isFolder: false,
+      fileId: filePathMatch[1],
+      canonicalUrl: parsed.toString()
+    };
+  }
+
+  // /open?id=<FILE_ID>, /uc?id=<FILE_ID>, /uc?export=download&id=<FILE_ID>, /download?id=<FILE_ID>
+  if (
+    /^\/(open|uc|download|file)\/?$/i.test(path) ||
+    host === 'drive.usercontent.google.com'
+  ) {
+    const idParam = (parsed.searchParams.get('id') || '').trim();
+    if (/^[a-zA-Z0-9_-]{10,128}$/.test(idParam)) {
+      return {
+        isGoogleDrive: true,
+        isFolder: false,
+        fileId: idParam,
+        canonicalUrl: parsed.toString()
+      };
+    }
+  }
+
+  return { isGoogleDrive: true, isFolder: false, fileId: null };
 }
 
 export function isDisallowedHost(hostname: string): boolean {
@@ -359,6 +469,26 @@ export function classifyPlaybackLink(rawUrl: string): PlaybackLinkClassification
     };
   }
 
+  // Support legacy saved relative Google Drive proxy paths (/api/stream/drive?id=...)
+  const earlyDrive = extractGoogleDriveInfo(trimmed);
+  if (earlyDrive.isGoogleDrive && trimmed.startsWith('/api/stream/drive') && earlyDrive.fileId) {
+    return {
+      valid: true,
+      mode: 'direct',
+      type: 'mp4',
+      normalizedUrl: earlyDrive.canonicalUrl!,
+      playbackProxyUrl: `/api/stream/drive?id=${earlyDrive.fileId}`,
+      externalFileId: earlyDrive.fileId,
+      providerKey: 'google_drive',
+      providerName: 'Google Drive',
+      isTeraBox: false,
+      playableInApp: true,
+      requiresOriginalPlatform: false,
+      needsServerProbe: true,
+      note: `Google Drive File ID detected (${earlyDrive.fileId}). Click "Check Link" to verify sharing permissions and playback availability.`
+    };
+  }
+
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
@@ -427,24 +557,52 @@ export function classifyPlaybackLink(rawUrl: string): PlaybackLinkClassification
     };
   }
 
-  // Google Drive file link detection -> route via backend proxy /api/stream/drive
-  if (host === 'drive.google.com' && !parsed.pathname.includes('/drive/folders/')) {
-    const fileMatch = parsed.pathname.match(/^\/file\/d\/([a-zA-Z0-9_-]{10,})/);
-    const openId = parsed.pathname === '/open' || parsed.pathname === '/uc' ? parsed.searchParams.get('id') || '' : '';
-    const fileId = fileMatch?.[1] || (/^[a-zA-Z0-9_-]{10,}$/.test(openId) ? openId : '');
-    if (fileId) {
+  // Google Drive file link detection -> preserve original URL & extract fileId, play via /api/stream/drive
+  const driveInfo = extractGoogleDriveInfo(normalizedUrl);
+  if (driveInfo.isGoogleDrive) {
+    if (driveInfo.isFolder) {
       return {
-        valid: true,
-        mode: 'direct',
-        type: 'mp4',
-        normalizedUrl: `/api/stream/drive?id=${fileId}`,
-        providerName: 'Google Drive (In-App Player)',
+        valid: false,
+        mode: 'unsupported',
+        type: 'unsupported',
+        normalizedUrl,
+        providerKey: 'google_drive',
+        providerName: 'Google Drive Folder',
         isTeraBox: false,
-        playableInApp: true,
+        playableInApp: false,
         requiresOriginalPlatform: false,
-        note: 'Google Drive video — streamed directly inside CINEVERSE HLS / HTML5 player with range requests and full controls.'
+        error: 'Google Drive folder links cannot be played as a single video. Paste a Google Drive file URL (/file/d/FILE_ID/view, /open?id=FILE_ID, or /uc?id=FILE_ID).'
       };
     }
+    if (!driveInfo.fileId) {
+      return {
+        valid: false,
+        mode: 'unsupported',
+        type: 'unsupported',
+        normalizedUrl,
+        providerKey: 'google_drive',
+        providerName: 'Google Drive',
+        isTeraBox: false,
+        playableInApp: false,
+        requiresOriginalPlatform: false,
+        error: 'Could not extract a Google Drive File ID. Use /file/d/FILE_ID/view, /open?id=FILE_ID, or /uc?id=FILE_ID.'
+      };
+    }
+    return {
+      valid: true,
+      mode: 'direct',
+      type: 'mp4',
+      normalizedUrl: driveInfo.canonicalUrl || normalizedUrl,
+      playbackProxyUrl: `/api/stream/drive?id=${driveInfo.fileId}`,
+      externalFileId: driveInfo.fileId,
+      providerKey: 'google_drive',
+      providerName: 'Google Drive',
+      isTeraBox: false,
+      playableInApp: true,
+      requiresOriginalPlatform: false,
+      needsServerProbe: true,
+      note: `Google Drive format valid (File ID: ${driveInfo.fileId}). Click "Check Link" to verify sharing permissions and playback accessibility.`
+    };
   }
 
   // 2. Reject obviously non-video file extensions (.pdf, .zip, .html, .jpg, etc.)
@@ -530,20 +688,6 @@ export function classifyPlaybackLink(rawUrl: string): PlaybackLinkClassification
     }
   }
 
-  if (host === 'drive.google.com' && parsed.pathname.includes('/drive/folders/')) {
-    return {
-      valid: true,
-      mode: 'external_share',
-      type: 'external_share',
-      normalizedUrl,
-      providerName: 'Google Drive Folder',
-      isTeraBox: false,
-      playableInApp: false,
-      requiresOriginalPlatform: true,
-      note: 'Google Drive folder link — opens safely in Google Drive (paste a /file/d/... link to embed in-app).'
-    };
-  }
-
   // 6. Bare root homepage URL with no media path or video query -> unsupported
   const hasQueryMediaHint = Boolean(
     parsed.searchParams.get('v') ||
@@ -604,8 +748,8 @@ export function refineClassificationWithHeaders(
     };
   }
 
-  // Never override TeraBox share pages or official embeds with generic HTML warnings
-  if (base.mode === 'terabox_share' || base.mode === 'embed') {
+  // Never override TeraBox share pages, Google Drive custom-inspected links, or official embeds with generic HTML warnings
+  if (base.mode === 'terabox_share' || base.mode === 'embed' || base.providerKey === 'google_drive') {
     return base;
   }
 

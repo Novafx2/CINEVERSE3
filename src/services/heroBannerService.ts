@@ -2,6 +2,7 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   limit,
@@ -22,8 +23,10 @@ import { MovieItem } from '../types/movie';
 import { WebFontFormat } from '../utils/heroFonts';
 
 const HERO_BANNERS_COLLECTION = 'featuredContent';
+const HERO_STATE_COLLECTION = 'categories';
 const FONT_DOC_PREFIX = 'font_';
-export const HERO_MIGRATION_DOC_ID = 'hero_seed_state_meta';
+export const HERO_MIGRATION_DOC_ID = 'hero_banner_state_meta';
+const LEGACY_HERO_MIGRATION_DOC_ID = 'hero_seed_state_meta';
 export const MAX_HERO_BANNER_SLIDES = 8;
 
 enum OperationType {
@@ -78,6 +81,37 @@ function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+export function isReservedFirestoreDocId(id: string): boolean {
+  const trimmed = id.trim();
+  return !trimmed || /^__.*__$/.test(trimmed) || trimmed.includes('/');
+}
+
+function isInternalHeroDocId(id: string): boolean {
+  const trimmed = id.trim();
+  return (
+    trimmed === HERO_MIGRATION_DOC_ID ||
+    trimmed === LEGACY_HERO_MIGRATION_DOC_ID ||
+    trimmed.startsWith(FONT_DOC_PREFIX) ||
+    isReservedFirestoreDocId(trimmed)
+  );
+}
+
+export function generateUniqueHeroBannerId(): string {
+  const rand = Math.random().toString(36).slice(2, 7);
+  return `hero_${Date.now()}_${rand}`;
+}
+
+function resolveValidHeroBannerId(rawId?: string, forceNew = false): string {
+  if (forceNew) {
+    return generateUniqueHeroBannerId();
+  }
+  const candidate = (rawId || '').trim();
+  if (!candidate || isInternalHeroDocId(candidate)) {
+    return generateUniqueHeroBannerId();
+  }
+  return candidate;
+}
+
 function getTimestampValue(value?: string): number {
   if (!value) return 0;
   const parsed = Date.parse(value);
@@ -104,10 +138,9 @@ function isPublishedCatalogItem(item: MovieItem): boolean {
 
 function normalizeBannerRecord(id: string, raw: Record<string, unknown>): HeroBannerRecord | null {
   if (
-    id === HERO_MIGRATION_DOC_ID ||
+    isInternalHeroDocId(id) ||
     raw.recordKind === 'migration_state' ||
-    raw.recordKind === 'custom_font' ||
-    id.startsWith(FONT_DOC_PREFIX)
+    raw.recordKind === 'custom_font'
   ) {
     return null;
   }
@@ -249,7 +282,7 @@ export function subscribeHeroBannerMigrationState(
   onData: (state: HeroBannerMigrationState) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const ref = doc(db, HERO_BANNERS_COLLECTION, HERO_MIGRATION_DOC_ID);
+  const ref = doc(db, HERO_STATE_COLLECTION, HERO_MIGRATION_DOC_ID);
   return onSnapshot(
     ref,
     (snap) => {
@@ -276,7 +309,7 @@ export function subscribeHeroBannerMigrationState(
     },
     (error) => {
       try {
-        handleFirestoreError(error, OperationType.GET, `${HERO_BANNERS_COLLECTION}/${HERO_MIGRATION_DOC_ID}`);
+        handleFirestoreError(error, OperationType.GET, `${HERO_STATE_COLLECTION}/${HERO_MIGRATION_DOC_ID}`);
       } catch (wrapped) {
         onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
       }
@@ -347,9 +380,10 @@ export async function autoImportExistingHeroBanners(
   existingBanners: HeroBannerRecord[],
   migrationState?: HeroBannerMigrationState | null
 ): Promise<number> {
+  if (!auth.currentUser) return 0;
   if (migrationState?.managed) return 0;
 
-  const stateRef = doc(db, HERO_BANNERS_COLLECTION, HERO_MIGRATION_DOC_ID);
+  const stateRef = doc(db, HERO_STATE_COLLECTION, HERO_MIGRATION_DOC_ID);
   const existingStateSnap = await getDoc(stateRef).catch(() => null);
   const remoteData = existingStateSnap?.exists()
     ? (existingStateSnap.data() as Record<string, unknown>)
@@ -358,13 +392,25 @@ export async function autoImportExistingHeroBanners(
     return 0;
   }
 
+  // Respect any legacy state marker without modifying or deleting featuredContent docs
+  const legacySnap = await getDoc(
+    doc(db, HERO_BANNERS_COLLECTION, LEGACY_HERO_MIGRATION_DOC_ID)
+  ).catch(() => null);
+  const legacyData = legacySnap?.exists()
+    ? (legacySnap.data() as Record<string, unknown>)
+    : null;
+
   const remoteDismissed = Array.isArray(remoteData?.dismissedMovieIds)
     ? remoteData.dismissedMovieIds.filter((id): id is string => typeof id === 'string')
     : [];
+  const legacyDismissed = Array.isArray(legacyData?.dismissedMovieIds)
+    ? legacyData.dismissedMovieIds.filter((id): id is string => typeof id === 'string')
+    : [];
   const mergedDismissed = Array.from(
-    new Set([...(migrationState?.dismissedMovieIds || []), ...remoteDismissed])
+    new Set([...(migrationState?.dismissedMovieIds || []), ...remoteDismissed, ...legacyDismissed])
   );
 
+  const existingDocIds = new Set(existingBanners.map((b) => b.id));
   const moviesToImport = detectExistingPublicHeroMovies(movies, existingBanners, mergedDismissed);
   const now = new Date().toISOString();
   const baseOrder =
@@ -374,53 +420,61 @@ export async function autoImportExistingHeroBanners(
 
   const batch = writeBatch(db);
   const migratedIds = new Set<string>(migrationState?.migratedMovieIds || []);
+  let addedCount = 0;
 
-  moviesToImport.forEach((movie, index) => {
-    const docId = `hero_auto_${movie.id}`;
-    const bannerRef = doc(db, HERO_BANNERS_COLLECTION, docId);
-    const primaryArtwork = (movie.heroBannerUrl || movie.backdropUrl || movie.posterUrl || '').trim();
-    if (!primaryArtwork) return;
+  // Never overwrite existing featuredContent records when legacy marker already ran
+  if (!legacyData?.managed) {
+    moviesToImport.forEach((movie, index) => {
+      const safeMovieId = movie.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const docId = resolveValidHeroBannerId(`hero_auto_${safeMovieId}`);
+      if (existingDocIds.has(docId)) return;
 
-    const genres = Array.isArray(movie.genres)
-      ? movie.genres.filter((g) => typeof g === 'string' && g.trim().length > 0).map((g) => g.trim())
-      : [];
-    const genreText = genres.join(', ');
-    const language = resolveLanguageLabel(movie.language, movie.originalLanguage);
-    const description = (movie.synopsis || movie.tagline || '').trim();
-    const runtimeDisplay = sanitizeHeroRuntimeText(movie.runtime, movie.duration);
+      const primaryArtwork = (movie.heroBannerUrl || movie.backdropUrl || movie.posterUrl || '').trim();
+      if (!primaryArtwork) return;
 
-    const payload: Record<string, unknown> = {
-      id: docId,
-      recordKind: 'hero_banner',
-      title: movie.title.trim(),
-      language,
-      description,
-      genres,
-      genreText,
-      heroBannerUrl: primaryArtwork,
-      status: 'published',
-      linkedMovieId: movie.id,
-      sourceMovieId: movie.id,
-      contentType: movie.type === 'tv' ? 'tv' : 'movie',
-      order: baseOrder + index,
-      createdAt: movie.createdAt || now,
-      updatedAt: now
-    };
+      const bannerRef = doc(db, HERO_BANNERS_COLLECTION, docId);
+      const genres = Array.isArray(movie.genres)
+        ? movie.genres.filter((g) => typeof g === 'string' && g.trim().length > 0).map((g) => g.trim())
+        : [];
+      const genreText = genres.join(', ');
+      const language = resolveLanguageLabel(movie.language, movie.originalLanguage);
+      const description = (movie.synopsis || movie.tagline || '').trim();
+      const runtimeDisplay = sanitizeHeroRuntimeText(movie.runtime, movie.duration);
 
-    const pubId = movie.heroBannerPublicId || movie.backdropPublicId || movie.posterPublicId;
-    if (pubId && pubId.trim()) payload.heroBannerPublicId = pubId.trim();
-    if (movie.posterUrl?.trim()) payload.posterUrl = movie.posterUrl.trim();
-    if (movie.backdropUrl?.trim()) payload.backdropUrl = movie.backdropUrl.trim();
-    if (movie.releaseYear && movie.releaseYear > 1800) payload.releaseYear = Math.trunc(movie.releaseYear);
-    if (typeof movie.imdbRating === 'number' && movie.imdbRating > 0) {
-      payload.imdbRating = Math.round(movie.imdbRating * 10) / 10;
-    }
-    if (movie.rating?.trim()) payload.ageRating = movie.rating.trim();
-    if (runtimeDisplay) payload.runtimeDisplay = runtimeDisplay;
+      const payload: Record<string, unknown> = {
+        id: docId,
+        recordKind: 'hero_banner',
+        title: movie.title.trim(),
+        language,
+        description,
+        genres,
+        genreText,
+        heroBannerUrl: primaryArtwork,
+        status: 'published',
+        linkedMovieId: movie.id,
+        sourceMovieId: movie.id,
+        contentType: movie.type === 'tv' ? 'tv' : 'movie',
+        order: baseOrder + index,
+        createdAt: movie.createdAt || now,
+        updatedAt: now
+      };
 
-    batch.set(bannerRef, payload, { merge: false });
-    migratedIds.add(movie.id);
-  });
+      const pubId = movie.heroBannerPublicId || movie.backdropPublicId || movie.posterPublicId;
+      if (pubId && pubId.trim()) payload.heroBannerPublicId = pubId.trim();
+      if (movie.posterUrl?.trim()) payload.posterUrl = movie.posterUrl.trim();
+      if (movie.backdropUrl?.trim()) payload.backdropUrl = movie.backdropUrl.trim();
+      if (movie.releaseYear && movie.releaseYear > 1800) payload.releaseYear = Math.trunc(movie.releaseYear);
+      if (typeof movie.imdbRating === 'number' && movie.imdbRating > 0) {
+        payload.imdbRating = Math.round(movie.imdbRating * 10) / 10;
+      }
+      if (movie.rating?.trim()) payload.ageRating = movie.rating.trim();
+      if (runtimeDisplay) payload.runtimeDisplay = runtimeDisplay;
+
+      batch.set(bannerRef, payload, { merge: false });
+      migratedIds.add(movie.id);
+      addedCount += 1;
+    });
+  }
 
   batch.set(
     stateRef,
@@ -437,13 +491,20 @@ export async function autoImportExistingHeroBanners(
 
   try {
     await batch.commit();
-    return moviesToImport.length;
+    return addedCount;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, HERO_BANNERS_COLLECTION);
   }
 }
 
-export async function saveHeroBanner(banner: HeroBannerRecord): Promise<HeroBannerRecord> {
+export async function saveHeroBanner(
+  banner: HeroBannerRecord,
+  options?: { isNew?: boolean }
+): Promise<HeroBannerRecord> {
+  if (!auth.currentUser) {
+    throw new Error('Administrator sign-in is required to save Hero Banners.');
+  }
+
   const cleanTitle = banner.title.trim();
   const cleanBannerUrl = banner.heroBannerUrl.trim();
   const cleanLanguage = banner.language.trim();
@@ -473,11 +534,12 @@ export async function saveHeroBanner(banner: HeroBannerRecord): Promise<HeroBann
   }
 
   const now = new Date().toISOString();
-  const docId = banner.id.trim() || `hero_${Date.now()}`;
+  const isCreate = Boolean(options?.isNew);
+  const docId = resolveValidHeroBannerId(banner.id, isCreate);
   const path = `${HERO_BANNERS_COLLECTION}/${docId}`;
   const fontId = (banner.fontId || 'default').trim() || 'default';
 
-  const payload: Record<string, unknown> = {
+  const basePayload: Record<string, unknown> = {
     id: docId,
     recordKind: 'hero_banner',
     title: cleanTitle,
@@ -494,56 +556,80 @@ export async function saveHeroBanner(banner: HeroBannerRecord): Promise<HeroBann
   };
 
   if (banner.heroBannerPublicId && banner.heroBannerPublicId.trim()) {
-    payload.heroBannerPublicId = banner.heroBannerPublicId.trim();
+    basePayload.heroBannerPublicId = banner.heroBannerPublicId.trim();
+  } else if (!isCreate) {
+    basePayload.heroBannerPublicId = deleteField();
   }
+
   if (banner.posterUrl && banner.posterUrl.trim()) {
-    payload.posterUrl = banner.posterUrl.trim();
+    basePayload.posterUrl = banner.posterUrl.trim();
   }
   if (banner.backdropUrl && banner.backdropUrl.trim()) {
-    payload.backdropUrl = banner.backdropUrl.trim();
+    basePayload.backdropUrl = banner.backdropUrl.trim();
   }
+
   if (cleanReleaseYear !== undefined) {
-    payload.releaseYear = cleanReleaseYear;
+    basePayload.releaseYear = cleanReleaseYear;
+  } else if (!isCreate) {
+    basePayload.releaseYear = deleteField();
   }
+
   if (cleanImdbRating !== undefined) {
-    payload.imdbRating = cleanImdbRating;
+    basePayload.imdbRating = cleanImdbRating;
+  } else if (!isCreate) {
+    basePayload.imdbRating = deleteField();
   }
+
   if (cleanAgeRating) {
-    payload.ageRating = cleanAgeRating;
+    basePayload.ageRating = cleanAgeRating;
+  } else if (!isCreate) {
+    basePayload.ageRating = deleteField();
   }
+
   if (banner.runtimeDisplay && banner.runtimeDisplay.trim()) {
-    payload.runtimeDisplay = sanitizeHeroRuntimeText(banner.runtimeDisplay);
+    basePayload.runtimeDisplay = sanitizeHeroRuntimeText(banner.runtimeDisplay);
   }
+
   if (cleanWatchUrl) {
-    payload.watchUrl = cleanWatchUrl;
+    basePayload.watchUrl = cleanWatchUrl;
+  } else if (!isCreate) {
+    basePayload.watchUrl = deleteField();
   }
+
   if (cleanMoreInfoUrl) {
-    payload.moreInfoUrl = cleanMoreInfoUrl;
+    basePayload.moreInfoUrl = cleanMoreInfoUrl;
+  } else if (!isCreate) {
+    basePayload.moreInfoUrl = deleteField();
   }
+
   if (banner.sourceMovieId && banner.sourceMovieId.trim()) {
-    payload.sourceMovieId = banner.sourceMovieId.trim();
+    basePayload.sourceMovieId = banner.sourceMovieId.trim();
   }
   if (banner.contentType) {
-    payload.contentType = banner.contentType;
+    basePayload.contentType = banner.contentType;
   }
   if (banner.fontFamily && banner.fontFamily.trim()) {
-    payload.fontFamily = banner.fontFamily.trim();
+    basePayload.fontFamily = banner.fontFamily.trim();
   }
   if (banner.fontLabel && banner.fontLabel.trim()) {
-    payload.fontLabel = banner.fontLabel.trim();
+    basePayload.fontLabel = banner.fontLabel.trim();
   }
   if (banner.customFontUrl && banner.customFontUrl.trim()) {
-    payload.customFontUrl = banner.customFontUrl.trim();
+    basePayload.customFontUrl = banner.customFontUrl.trim();
   }
   if (banner.customFontFormat) {
-    payload.customFontFormat = banner.customFontFormat;
+    basePayload.customFontFormat = banner.customFontFormat;
   }
+
   if (banner.linkedMovieId && banner.linkedMovieId.trim()) {
-    payload.linkedMovieId = banner.linkedMovieId.trim();
+    basePayload.linkedMovieId = banner.linkedMovieId.trim();
+  } else if (!isCreate) {
+    basePayload.linkedMovieId = deleteField();
   }
 
   try {
-    await setDoc(doc(db, HERO_BANNERS_COLLECTION, docId), payload, { merge: false });
+    // Use merge: true on update so unrelated existing fields on legacy featuredContent docs remain preserved
+    await setDoc(doc(db, HERO_BANNERS_COLLECTION, docId), basePayload, { merge: !isCreate });
     return {
       id: docId,
       title: cleanTitle,
@@ -575,15 +661,21 @@ export async function saveHeroBanner(banner: HeroBannerRecord): Promise<HeroBann
       updatedAt: now
     };
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreError(error, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
   }
 }
 
 export async function removeHeroBanner(
   bannerOrId: string | Pick<HeroBannerRecord, 'id' | 'sourceMovieId' | 'linkedMovieId'>
 ): Promise<void> {
-  const bannerId = typeof bannerOrId === 'string' ? bannerOrId : bannerOrId.id;
-  if (!bannerId) throw new Error('Invalid Hero Banner ID');
+  if (!auth.currentUser) {
+    throw new Error('Administrator sign-in is required to remove Hero Banners.');
+  }
+
+  const bannerId = (typeof bannerOrId === 'string' ? bannerOrId : bannerOrId.id).trim();
+  if (!bannerId || isInternalHeroDocId(bannerId)) {
+    throw new Error('Invalid Hero Banner ID');
+  }
   const path = `${HERO_BANNERS_COLLECTION}/${bannerId}`;
 
   const trackMovieIds =
@@ -598,7 +690,7 @@ export async function removeHeroBanner(
 
     if (trackMovieIds.length > 0) {
       await setDoc(
-        doc(db, HERO_BANNERS_COLLECTION, HERO_MIGRATION_DOC_ID),
+        doc(db, HERO_STATE_COLLECTION, HERO_MIGRATION_DOC_ID),
         {
           id: HERO_MIGRATION_DOC_ID,
           recordKind: 'migration_state',
@@ -615,11 +707,16 @@ export async function removeHeroBanner(
 }
 
 export async function reorderHeroBanners(orderedBanners: HeroBannerRecord[]): Promise<void> {
+  if (!auth.currentUser) {
+    throw new Error('Administrator sign-in is required to reorder Hero Banners.');
+  }
+
   const now = new Date().toISOString();
   const batch = writeBatch(db);
   let hasChanges = false;
 
   orderedBanners.forEach((banner, idx) => {
+    if (!banner.id || isInternalHeroDocId(banner.id)) return;
     if (banner.order !== idx) {
       hasChanges = true;
       batch.set(

@@ -50,6 +50,8 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   const [showSubtitlesMenu, setShowSubtitlesMenu] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
+  const [isBuffering, setIsBuffering] = useState<boolean>(false);
+  const [retryToken, setRetryToken] = useState<number>(0);
   const [usingBackup, setUsingBackup] = useState(false);
   const [failoverNotice, setFailoverNotice] = useState<string | null>(null);
 
@@ -122,6 +124,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         mode: playback.backupTarget.mode,
         streamType: playback.backupTarget.streamType,
         isTeraBox: playback.backupTarget.isTeraBox,
+        isGoogleDrive: playback.backupTarget.isGoogleDrive,
         providerName: playback.backupTarget.providerName,
         streamUrl: playback.backupTarget.streamUrl,
         embedUrl: playback.backupTarget.embedUrl,
@@ -134,6 +137,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
       mode: playback.mode,
       streamType: playback.streamType,
       isTeraBox: playback.isTeraBox,
+      isGoogleDrive: playback.isGoogleDrive,
       providerName: playback.providerName,
       streamUrl: playback.streamUrl,
       embedUrl: playback.embedUrl,
@@ -256,6 +260,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
     if (!video || !movie || !activeVideoSrc || effectiveSource.mode !== 'direct') return;
 
     setPlaybackError(null);
+    setIsBuffering(true);
     let hlsInstance: Hls | null = null;
     let dashInstance: ReturnType<ReturnType<typeof DashMediaPlayer>['create']> | null = null;
     let cancelled = false;
@@ -310,8 +315,41 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
       setDuration(video.duration || 0);
     };
 
-    const handleVideoError = () => {
+    const handleWaiting = () => {
+      if (!cancelled) setIsBuffering(true);
+    };
+
+    const handleCanPlay = () => {
+      if (!cancelled) setIsBuffering(false);
+    };
+
+    const handleVideoError = async () => {
       if (cancelled) return;
+      setIsBuffering(false);
+
+      if (activeVideoSrc.startsWith('/api/stream/drive')) {
+        try {
+          const errResp = await fetch(activeVideoSrc, {
+            headers: { Range: 'bytes=0-0' }
+          });
+          if (!errResp.ok && errResp.status !== 206) {
+            const payload = await errResp.json().catch(() => null);
+            if (!cancelled && payload?.message) {
+              handleFatalStreamFailure(payload.message);
+              return;
+            }
+          }
+        } catch {
+          // Fall back to generic Drive error below
+        }
+        if (!cancelled) {
+          handleFatalStreamFailure(
+            'Unable to stream this Google Drive video. Confirm sharing is set to "Anyone with the link can view", the file has finished processing, and quota limits have not been reached.'
+          );
+        }
+        return;
+      }
+
       handleFatalStreamFailure(
         'This video URL could not be played. It may be expired, blocked by CORS/hotlink rules, or an unsupported codec.'
       );
@@ -319,6 +357,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
 
     const handleEnded = () => {
       setIsPlaying(false);
+      setIsBuffering(false);
       if (movie.type === 'tv' && movie.seasons) {
         const season = movie.seasons[currentSeasonIdx];
         if (season && currentEpisodeIdx + 1 < season.episodes.length) {
@@ -333,12 +372,21 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
     };
 
     video.addEventListener('timeupdate', handleTimeUpdate);
+    video.addEventListener('waiting', handleWaiting);
+    video.addEventListener('loadstart', handleWaiting);
+    video.addEventListener('canplay', handleCanPlay);
+    video.addEventListener('playing', handleCanPlay);
     video.addEventListener('error', handleVideoError);
     video.addEventListener('ended', handleEnded);
 
     return () => {
       cancelled = true;
+      setIsBuffering(false);
       video.removeEventListener('timeupdate', handleTimeUpdate);
+      video.removeEventListener('waiting', handleWaiting);
+      video.removeEventListener('loadstart', handleWaiting);
+      video.removeEventListener('canplay', handleCanPlay);
+      video.removeEventListener('playing', handleCanPlay);
       video.removeEventListener('error', handleVideoError);
       video.removeEventListener('ended', handleEnded);
       if (hlsInstance) {
@@ -350,7 +398,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
       video.removeAttribute('src');
       video.load();
     };
-  }, [movie, activeVideoSrc, effectiveSource.mode, effectiveSource.streamType, currentSeasonIdx, currentEpisodeIdx, isTestPreview]);
+  }, [movie, activeVideoSrc, effectiveSource.mode, effectiveSource.streamType, currentSeasonIdx, currentEpisodeIdx, isTestPreview, retryToken]);
 
   // Periodic progress save (skipped in admin test preview or non-direct modes)
   useEffect(() => {
@@ -733,6 +781,15 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         )}
       </video>
 
+      {isBuffering && !playbackError && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/40 pointer-events-none">
+          <div className="w-10 h-10 rounded-full border-2 border-[#E50935] border-t-transparent animate-spin" />
+          <span className="text-xs font-mono text-white/85">
+            {effectiveSource.isGoogleDrive ? 'Loading Google Drive stream...' : 'Loading video stream...'}
+          </span>
+        </div>
+      )}
+
       {failoverNotice && !playbackError && (
         <div className="absolute top-20 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-xl bg-emerald-600/90 text-white text-xs font-semibold shadow-lg flex items-center gap-2 max-w-[90vw]">
           <RefreshCw className="w-3.5 h-3.5 shrink-0" />
@@ -747,6 +804,18 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
             <h3 className="text-base font-bold text-white">Playback Error</h3>
             <p className="text-xs text-[#B8B4BC] leading-relaxed">{playbackError}</p>
             <div className="flex items-center gap-3 flex-wrap justify-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setPlaybackError(null);
+                  setIsPlaying(true);
+                  setRetryToken(t => t + 1);
+                }}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#E50935] hover:bg-[#ff1b4b] text-white text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Retry</span>
+              </button>
               {playback.backupTarget && (
                 <button
                   type="button"
@@ -761,7 +830,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                   <span>{usingBackup ? 'Retry Primary' : `Try Backup (${playback.backupTarget.providerName})`}</span>
                 </button>
               )}
-              {activeVideoSrc && (
+              {activeVideoSrc && !effectiveSource.isGoogleDrive && !activeVideoSrc.startsWith('/api/stream/drive') && (
                 <a
                   href={activeVideoSrc}
                   target="_blank"

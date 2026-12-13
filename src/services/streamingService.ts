@@ -10,6 +10,7 @@ import {
 } from '../types/movie';
 import {
   classifyPlaybackLink,
+  extractGoogleDriveInfo,
   isTeraBoxHostname,
   refineClassificationWithHeaders,
   PlaybackLinkClassification
@@ -17,6 +18,7 @@ import {
 
 export {
   classifyPlaybackLink,
+  extractGoogleDriveInfo,
   isTeraBoxHostname,
   refineClassificationWithHeaders
 };
@@ -102,9 +104,21 @@ export function convertSrtToVtt(srtText: string): string {
 export interface ServerLinkInspectionResult {
   checkedOnServer: boolean;
   reachable: boolean;
+  playable?: boolean;
   status: number | null;
   expiredOrNotFound: boolean;
   accessRestricted: boolean;
+  quotaExceeded?: boolean;
+  stillProcessing?: boolean;
+  driveStatus?:
+    | 'accessible'
+    | 'restricted'
+    | 'not_found'
+    | 'processing'
+    | 'quota_exceeded'
+    | 'non_video'
+    | 'unverified';
+  externalFileId?: string;
   contentType: string;
   corsAllowed: boolean | null;
   acceptRanges: boolean;
@@ -126,9 +140,11 @@ export async function inspectPlaybackLinkOnServer(rawUrl: string): Promise<Serve
     return {
       checkedOnServer: false,
       reachable: false,
+      playable: false,
       status: null,
       expiredOrNotFound: false,
       accessRestricted: false,
+      externalFileId: baseClassification.externalFileId,
       contentType: '',
       corsAllowed: null,
       acceptRanges: false,
@@ -258,6 +274,8 @@ function resolveSaveFields(
 
   return {
     primaryUrl,
+    originalStreamUrl: primaryUrl,
+    externalFileId: classified.externalFileId,
     validQualities,
     resolvedType,
     embedUrl: resolvedType === 'embed' ? classified.embedUrl : undefined,
@@ -324,6 +342,8 @@ export async function saveMovieStreamingConfig(
     contentType: movie.type,
     providerName: primary.providerName,
     streamUrl: primary.primaryUrl,
+    originalStreamUrl: primary.originalStreamUrl,
+    externalFileId: primary.externalFileId,
     streamType: primary.resolvedType,
     embedUrl: primary.embedUrl,
     ...backup,
@@ -337,17 +357,25 @@ export async function saveMovieStreamingConfig(
 
   await setDoc(doc(db, STREAMING_COLLECTION, movie.id), configDoc, { merge: false });
 
-  await setDoc(
-    doc(db, 'movies', movie.id),
-    {
-      hasStreamingSource: configDoc.enabled && Boolean(configDoc.streamUrl || configDoc.qualities.length > 0),
-      streamingMode: primary.movieMode,
-      streamUrl: '',
-      videoSources: [],
-      updatedAt: now
-    },
-    { merge: true }
-  );
+  const movieRef = doc(db, 'movies', movie.id);
+  const movieSnap = await getDoc(movieRef).catch(() => null);
+  const movieSyncPatch: Record<string, any> = {
+    hasStreamingSource: configDoc.enabled && Boolean(configDoc.streamUrl || configDoc.qualities.length > 0),
+    streamingMode: primary.movieMode,
+    externalFileId: primary.externalFileId || null,
+    streamUrl: '',
+    videoSources: [],
+    updatedAt: now
+  };
+  if (!movieSnap?.exists()) {
+    movieSyncPatch.id = movie.id;
+    movieSyncPatch.title = movie.title;
+    movieSyncPatch.type = movie.type;
+    movieSyncPatch.releaseYear = movie.releaseYear || new Date().getFullYear();
+    movieSyncPatch.status = movie.status || 'published';
+    movieSyncPatch.publishingStatus = movie.publishingStatus || movie.status || 'published';
+  }
+  await setDoc(movieRef, movieSyncPatch, { merge: true });
 
   return configDoc;
 }
@@ -380,6 +408,8 @@ export async function saveEpisodeStreamingConfig(
       ...episodePayload,
       providerName: primary.providerName,
       streamUrl: primary.primaryUrl,
+      originalStreamUrl: primary.originalStreamUrl,
+      externalFileId: primary.externalFileId,
       streamType: primary.resolvedType,
       embedUrl: primary.embedUrl,
       backupStreamUrl: backup.backupStreamUrl,
@@ -412,15 +442,22 @@ export async function saveEpisodeStreamingConfig(
 
   await setDoc(doc(db, STREAMING_COLLECTION, series.id), configDoc, { merge: false });
 
-  await setDoc(
-    doc(db, 'movies', series.id),
-    {
-      hasStreamingSource: activeEpisodeKeys.length > 0,
-      streamingEpisodeKeys: activeEpisodeKeys,
-      updatedAt: now
-    },
-    { merge: true }
-  );
+  const seriesRef = doc(db, 'movies', series.id);
+  const seriesSnap = await getDoc(seriesRef).catch(() => null);
+  const seriesSyncPatch: Record<string, any> = {
+    hasStreamingSource: activeEpisodeKeys.length > 0,
+    streamingEpisodeKeys: activeEpisodeKeys,
+    updatedAt: now
+  };
+  if (!seriesSnap?.exists()) {
+    seriesSyncPatch.id = series.id;
+    seriesSyncPatch.title = series.title;
+    seriesSyncPatch.type = series.type;
+    seriesSyncPatch.releaseYear = series.releaseYear || new Date().getFullYear();
+    seriesSyncPatch.status = series.status || 'published';
+    seriesSyncPatch.publishingStatus = series.publishingStatus || series.status || 'published';
+  }
+  await setDoc(seriesRef, seriesSyncPatch, { merge: true });
 
   return configDoc;
 }
@@ -488,6 +525,9 @@ export interface BackupPlaybackTarget {
   mode: 'direct' | 'embed' | 'terabox_share' | 'external_share';
   streamType: StreamType;
   streamUrl: string;
+  originalUrl?: string;
+  externalFileId?: string;
+  isGoogleDrive?: boolean;
   embedUrl?: string;
   providerName: string;
   isTeraBox: boolean;
@@ -498,6 +538,9 @@ export interface ResolvedPlaybackTarget {
   mode: 'direct' | 'embed' | 'terabox_share' | 'external_share' | 'none';
   streamType?: StreamType;
   isTeraBox?: boolean;
+  isGoogleDrive?: boolean;
+  externalFileId?: string;
+  originalUrl?: string;
   providerName?: string;
   streamUrl?: string;
   embedUrl?: string;
@@ -528,10 +571,16 @@ function buildBackupTarget(
         : typeToUse === 'external_share'
           ? 'external_share'
           : 'direct';
+  const playbackUrl =
+    classified.playbackProxyUrl ||
+    (classified.externalFileId ? `/api/stream/drive?id=${classified.externalFileId}` : classified.normalizedUrl);
   return {
     mode: modeToUse,
     streamType: typeToUse,
-    streamUrl: classified.normalizedUrl,
+    streamUrl: playbackUrl,
+    originalUrl: classified.normalizedUrl,
+    externalFileId: classified.externalFileId,
+    isGoogleDrive: classified.providerKey === 'google_drive',
     embedUrl: modeToUse === 'embed' ? classified.embedUrl : undefined,
     providerName: explicitProvider || classified.providerName,
     isTeraBox: classified.isTeraBox || modeToUse === 'terabox_share'
@@ -540,8 +589,8 @@ function buildBackupTarget(
 
 /**
  * Resolves the effective playback config for a movie or specific TV episode,
- * classifying direct streams (MP4/WebM/HLS/DASH), official embeds (YouTube/Vimeo/Drive/etc.),
- * TeraBox share links, external share links, and backup failover links.
+ * classifying direct streams (MP4/WebM/HLS/DASH), Google Drive via /api/stream/drive,
+ * official embeds (YouTube/Vimeo/etc.), TeraBox share links, external share links, and backup failover links.
  */
 export function resolvePlaybackTarget(
   movie: MovieItem,
@@ -558,18 +607,28 @@ export function resolvePlaybackTarget(
     explicitEmbedUrl?: string,
     backupUrl?: string,
     backupExplicitType?: StreamType,
-    backupExplicitProvider?: string
+    backupExplicitProvider?: string,
+    savedExternalFileId?: string
   ): ResolvedPlaybackTarget => {
     const classified = classifyPlaybackLink(url);
     const backupTarget = buildBackupTarget(backupUrl, backupExplicitType, backupExplicitProvider);
+    const resolvedDriveId =
+      classified.externalFileId ||
+      (savedExternalFileId && /^[a-zA-Z0-9_-]{10,128}$/.test(savedExternalFileId)
+        ? savedExternalFileId
+        : undefined);
+    const isGoogleDrive = classified.providerKey === 'google_drive' || Boolean(resolvedDriveId);
 
-    if (!classified.valid || classified.mode === 'unsupported') {
+    if ((!classified.valid || classified.mode === 'unsupported') && !resolvedDriveId) {
       if (backupTarget) {
         return {
           hasSource: true,
           mode: backupTarget.mode,
           streamType: backupTarget.streamType,
           isTeraBox: backupTarget.isTeraBox,
+          isGoogleDrive: backupTarget.isGoogleDrive,
+          externalFileId: backupTarget.externalFileId,
+          originalUrl: backupTarget.originalUrl,
           providerName: backupTarget.providerName,
           streamUrl: backupTarget.streamUrl,
           embedUrl: backupTarget.embedUrl,
@@ -598,7 +657,10 @@ export function resolvePlaybackTarget(
     let effectiveMode: ResolvedPlaybackTarget['mode'];
     let effectiveType: StreamType;
 
-    if (classified.mode === 'terabox_share' || explicitType === 'terabox_share') {
+    if (isGoogleDrive && resolvedDriveId) {
+      effectiveMode = 'direct';
+      effectiveType = 'mp4';
+    } else if (classified.mode === 'terabox_share' || explicitType === 'terabox_share') {
       effectiveMode = 'terabox_share';
       effectiveType = 'terabox_share';
     } else if (classified.mode === 'embed' || explicitType === 'embed') {
@@ -613,14 +675,21 @@ export function resolvePlaybackTarget(
     }
 
     const canTrackInAppMedia = effectiveMode === 'direct';
+    const effectivePlaybackUrl =
+      isGoogleDrive && resolvedDriveId
+        ? `/api/stream/drive?id=${encodeURIComponent(resolvedDriveId)}`
+        : classified.normalizedUrl || url;
 
     return {
       hasSource: true,
       mode: effectiveMode,
       streamType: effectiveType,
       isTeraBox: classified.isTeraBox || effectiveMode === 'terabox_share',
+      isGoogleDrive,
+      externalFileId: resolvedDriveId,
+      originalUrl: classified.normalizedUrl || url,
       providerName: providerName || classified.providerName,
-      streamUrl: classified.normalizedUrl || url,
+      streamUrl: effectivePlaybackUrl,
       embedUrl: effectiveMode === 'embed' ? explicitEmbedUrl || classified.embedUrl : undefined,
       backupTarget,
       qualities: canTrackInAppMedia ? qualities : [],
@@ -631,8 +700,8 @@ export function resolvePlaybackTarget(
   if (movie.type === 'tv' && seasonNumber !== undefined && episodeNumber !== undefined) {
     const key = getEpisodeConfigKey(seasonNumber, episodeNumber);
     const epCfg = config?.episodes?.[key];
-    if (epCfg && (epCfg.streamUrl || epCfg.qualities?.length > 0 || epCfg.backupStreamUrl)) {
-      const targetUrl = epCfg.streamUrl || epCfg.qualities[0]?.url || epCfg.backupStreamUrl || '';
+    if (epCfg && (epCfg.streamUrl || epCfg.qualities?.length > 0 || epCfg.backupStreamUrl || epCfg.externalFileId)) {
+      const targetUrl = epCfg.originalStreamUrl || epCfg.streamUrl || epCfg.qualities[0]?.url || epCfg.backupStreamUrl || '';
       return finalize(
         targetUrl,
         epCfg.providerName,
@@ -642,22 +711,38 @@ export function resolvePlaybackTarget(
         epCfg.embedUrl,
         epCfg.backupStreamUrl,
         epCfg.backupStreamType,
-        epCfg.backupProviderName
+        epCfg.backupProviderName,
+        epCfg.externalFileId
       );
     }
 
     const seasonObj = movie.seasons?.find(s => s.seasonNumber === seasonNumber);
     const epObj = seasonObj?.episodes?.find(e => e.episodeNumber === episodeNumber);
-    if (epObj?.streamUrl) {
-      return finalize(epObj.streamUrl);
+    if (epObj?.streamUrl || epObj?.externalFileId) {
+      return finalize(
+        epObj.originalStreamUrl || epObj.streamUrl || '',
+        undefined,
+        [],
+        [],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        epObj.externalFileId
+      );
     }
 
     return { hasSource: false, mode: 'none', qualities: [], subtitles: [] };
   }
 
   // Movie playback resolution
-  if (config && config.enabled !== false && (config.streamUrl || config.qualities?.length > 0 || config.backupStreamUrl)) {
-    const targetUrl = config.streamUrl || config.qualities[0]?.url || config.backupStreamUrl || '';
+  if (
+    config &&
+    config.enabled !== false &&
+    (config.streamUrl || config.qualities?.length > 0 || config.backupStreamUrl || config.externalFileId)
+  ) {
+    const targetUrl = config.originalStreamUrl || config.streamUrl || config.qualities[0]?.url || config.backupStreamUrl || '';
     return finalize(
       targetUrl,
       config.providerName,
@@ -667,7 +752,8 @@ export function resolvePlaybackTarget(
       config.embedUrl,
       config.backupStreamUrl,
       config.backupStreamType,
-      config.backupProviderName
+      config.backupProviderName,
+      config.externalFileId
     );
   }
 
@@ -682,9 +768,20 @@ export function resolvePlaybackTarget(
     })
     .filter(q => Boolean(q.url));
 
-  const legacyUrl = movie.streamUrl || legacyQualities[0]?.url;
-  if (legacyUrl) {
-    return finalize(legacyUrl, undefined, legacyQualities);
+  const legacyUrl = movie.originalStreamUrl || movie.streamUrl || legacyQualities[0]?.url;
+  if (legacyUrl || movie.externalFileId) {
+    return finalize(
+      legacyUrl || '',
+      undefined,
+      legacyQualities,
+      [],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      movie.externalFileId
+    );
   }
 
   return { hasSource: false, mode: 'none', qualities: [], subtitles: [] };

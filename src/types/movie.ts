@@ -23,6 +23,8 @@ export interface Episode {
   thumbnail: string;
   thumbnailPublicId?: string;
   streamUrl?: string;
+  originalStreamUrl?: string;
+  externalFileId?: string;
   airDate?: string;
 }
 
@@ -59,6 +61,8 @@ export interface MovieItem {
   featured?: boolean;
   heroFeatured?: boolean;
   streamUrl?: string;
+  originalStreamUrl?: string;
+  externalFileId?: string;
   language?: string;
   popularity?: number;
   slug?: string;
@@ -134,6 +138,8 @@ export interface EpisodeStreamingConfig {
   episodeNumber: number;
   providerName: string;
   streamUrl: string;
+  originalStreamUrl?: string;
+  externalFileId?: string;
   streamType: StreamType;
   embedUrl?: string;
   backupStreamUrl?: string;
@@ -150,6 +156,8 @@ export interface StreamingConfig {
   contentType: ContentType;
   providerName: string;
   streamUrl: string;
+  originalStreamUrl?: string;
+  externalFileId?: string;
   streamType: StreamType;
   embedUrl?: string;
   backupStreamUrl?: string;

@@ -155,7 +155,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
       }).filter(q => Boolean(q.url));
 
       setProviderName(loadedConfig?.providerName || '');
-      setStreamUrl(loadedConfig?.streamUrl || selectedMovie.streamUrl || '');
+      setStreamUrl(loadedConfig?.originalStreamUrl || loadedConfig?.streamUrl || selectedMovie.originalStreamUrl || selectedMovie.streamUrl || '');
       setBackupStreamUrl(loadedConfig?.backupStreamUrl || '');
       setVerifiedStreamType(loadedConfig?.streamType);
       setQualities(loadedConfig?.qualities?.length ? loadedConfig.qualities : legacyQualities);
@@ -176,7 +176,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
       const epCfg = loadedConfig?.episodes?.[key];
 
       setProviderName(epCfg?.providerName || '');
-      setStreamUrl(epCfg?.streamUrl || episode.streamUrl || '');
+      setStreamUrl(epCfg?.originalStreamUrl || epCfg?.streamUrl || episode.originalStreamUrl || episode.streamUrl || '');
       setBackupStreamUrl(epCfg?.backupStreamUrl || '');
       setVerifiedStreamType(epCfg?.streamType);
       setQualities(epCfg?.qualities || []);
@@ -843,63 +843,105 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                       </div>
                     </div>
 
-                    {/* Auto-Detected Link Type Card */}
-                    {effectivePreviewClass && (
-                      <div
-                        className={`p-3 rounded-xl border text-xs flex flex-col gap-1.5 ${
-                          !effectivePreviewClass.valid
-                            ? 'bg-red-950/30 border-red-500/40 text-red-200'
+                    {/* Auto-Detected Link Type & Accessibility Card */}
+                    {effectivePreviewClass && (() => {
+                      const isDrive =
+                        effectivePreviewClass.providerKey === 'google_drive' ||
+                        Boolean(effectivePreviewClass.externalFileId);
+                      const driveChecked = Boolean(inspectionReport?.checkedOnServer);
+                      const driveFailed =
+                        driveChecked && inspectionReport?.playable === false;
+                      const driveProcessing =
+                        driveChecked && Boolean(inspectionReport?.stillProcessing);
+                      const driveNeedsCheck =
+                        isDrive && effectivePreviewClass.valid && !driveChecked;
+
+                      const cardTone =
+                        !effectivePreviewClass.valid || (driveFailed && !driveProcessing)
+                          ? 'bg-red-950/30 border-red-500/40 text-red-200'
+                          : driveProcessing || driveNeedsCheck
+                            ? 'bg-amber-950/30 border-amber-500/40 text-amber-200'
                             : effectivePreviewClass.mode === 'direct'
                               ? 'bg-emerald-950/30 border-emerald-500/35 text-emerald-200'
                               : effectivePreviewClass.mode === 'embed'
                                 ? 'bg-sky-950/30 border-sky-500/35 text-sky-200'
-                                : 'bg-pink-950/30 border-pink-500/35 text-pink-200'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <div className="flex items-center gap-2 font-bold">
-                            {effectivePreviewClass.valid ? (
-                              effectivePreviewClass.mode === 'direct' || effectivePreviewClass.mode === 'embed' ? (
-                                <Play className="w-3.5 h-3.5" />
+                                : 'bg-pink-950/30 border-pink-500/35 text-pink-200';
+
+                      const statusBadge = !effectivePreviewClass.valid
+                        ? 'Unsupported'
+                        : driveFailed
+                          ? inspectionReport?.driveStatus === 'restricted'
+                            ? 'Access Restricted'
+                            : inspectionReport?.driveStatus === 'not_found'
+                              ? 'File Not Found'
+                              : inspectionReport?.driveStatus === 'quota_exceeded'
+                                ? 'Quota Exceeded'
+                                : inspectionReport?.driveStatus === 'processing'
+                                  ? 'Still Processing'
+                                  : inspectionReport?.driveStatus === 'non_video'
+                                    ? 'Non-Video File'
+                                    : 'Unavailable'
+                          : driveNeedsCheck
+                            ? 'Format Valid · Check Link'
+                            : isDrive && driveChecked && inspectionReport?.playable
+                              ? 'Accessible · Cinverse Player'
+                              : effectivePreviewClass.mode === 'direct'
+                                ? 'Plays in CINEVERSE Player'
+                                : effectivePreviewClass.mode === 'embed'
+                                  ? 'Official Iframe Embed'
+                                  : effectivePreviewClass.mode === 'terabox_share' ||
+                                      effectivePreviewClass.mode === 'external_share'
+                                    ? 'Opens on Original Platform'
+                                    : 'Unsupported';
+
+                      return (
+                        <div className={`p-3 rounded-xl border text-xs flex flex-col gap-1.5 ${cardTone}`}>
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-2 font-bold">
+                              {effectivePreviewClass.valid && !driveFailed ? (
+                                effectivePreviewClass.mode === 'direct' || effectivePreviewClass.mode === 'embed' ? (
+                                  <Play className="w-3.5 h-3.5" />
+                                ) : (
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                )
                               ) : (
-                                <ExternalLink className="w-3.5 h-3.5" />
-                              )
-                            ) : (
-                              <AlertCircle className="w-3.5 h-3.5" />
-                            )}
-                            <span>
-                              Detected: {effectivePreviewClass.providerName} ·{' '}
-                              {effectivePreviewClass.type.toUpperCase().replace('_', ' ')}
+                                <AlertCircle className="w-3.5 h-3.5" />
+                              )}
+                              <span>
+                                Detected: {effectivePreviewClass.providerName} ·{' '}
+                                {isDrive ? 'GOOGLE DRIVE' : effectivePreviewClass.type.toUpperCase().replace('_', ' ')}
+                              </span>
+                            </div>
+                            <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-black/40">
+                              {statusBadge}
                             </span>
                           </div>
-                          <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-black/40">
-                            {effectivePreviewClass.mode === 'direct'
-                              ? 'Plays in CINEVERSE Player'
-                              : effectivePreviewClass.mode === 'embed'
-                                ? 'Official Iframe Embed'
-                                : effectivePreviewClass.mode === 'terabox_share' ||
-                                    effectivePreviewClass.mode === 'external_share'
-                                  ? 'Opens on Original Platform'
-                                  : 'Unsupported'}
-                          </span>
+                          {(effectivePreviewClass.externalFileId || inspectionReport?.externalFileId) && (
+                            <div className="text-[10px] font-mono opacity-90">
+                              Extracted File ID:{' '}
+                              <span className="font-bold select-all">
+                                {inspectionReport?.externalFileId || effectivePreviewClass.externalFileId}
+                              </span>
+                            </div>
+                          )}
+                          <p className="text-[11px] opacity-90">
+                            {inspectionReport?.message || effectivePreviewClass.error || effectivePreviewClass.note}
+                          </p>
+                          {inspectionReport?.checkedOnServer && (
+                            <div className="text-[10px] font-mono opacity-80 flex flex-wrap gap-3 pt-0.5">
+                              <span>HTTP: {inspectionReport.status ?? 'N/A'}</span>
+                              {inspectionReport.contentType && (
+                                <span>MIME: {inspectionReport.contentType}</span>
+                              )}
+                              {inspectionReport.corsAllowed !== null && (
+                                <span>CORS Header: {inspectionReport.corsAllowed ? 'Present' : 'Missing'}</span>
+                              )}
+                              {inspectionReport.acceptRanges && <span>Seekable: Yes</span>}
+                            </div>
+                          )}
                         </div>
-                        <p className="text-[11px] opacity-90">
-                          {inspectionReport?.message || effectivePreviewClass.error || effectivePreviewClass.note}
-                        </p>
-                        {inspectionReport?.checkedOnServer && (
-                          <div className="text-[10px] font-mono opacity-80 flex flex-wrap gap-3 pt-0.5">
-                            <span>HTTP: {inspectionReport.status ?? 'N/A'}</span>
-                            {inspectionReport.contentType && (
-                              <span>MIME: {inspectionReport.contentType}</span>
-                            )}
-                            {inspectionReport.corsAllowed !== null && (
-                              <span>CORS Header: {inspectionReport.corsAllowed ? 'Present' : 'Missing'}</span>
-                            )}
-                            {inspectionReport.acceptRanges && <span>Seekable: Yes</span>}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                      );
+                    })()}
 
                     {/* Optional Backup Link */}
                     <div className="flex flex-col gap-1.5 pt-2 border-t border-white/10">

@@ -277,9 +277,19 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
     try {
       const statusToSave = forceStatus || editingSeries.status || 'published';
       const cleanHeroBannerUrl = (editingSeries.heroBannerUrl || '').trim();
+      const seriesUrl = (editingSeries.streamUrl || '').trim();
+      const seriesLinkClass = seriesUrl ? classifyPlaybackLink(seriesUrl) : null;
+      if (seriesUrl && seriesLinkClass && !seriesLinkClass.valid) {
+        setErrorMessage(seriesLinkClass.error || 'Please enter a valid video or share link.');
+        return;
+      }
+
       const updatedSeries: MovieItem = {
         ...(editingSeries as MovieItem),
         slug: editingSeries.slug || editingSeries.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
+        streamUrl: seriesLinkClass?.normalizedUrl || seriesUrl,
+        originalStreamUrl: seriesLinkClass?.normalizedUrl || seriesUrl || undefined,
+        externalFileId: seriesLinkClass?.externalFileId,
         heroBannerUrl: cleanHeroBannerUrl,
         heroBannerPublicId: cleanHeroBannerUrl ? editingSeries.heroBannerPublicId : undefined,
         heroFeatured: Boolean(editingSeries.heroFeatured),
@@ -363,6 +373,14 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
     const targetSeason = { ...seasons[seasonIdx] };
     const episodes = [...targetSeason.episodes];
 
+    const epUrl = (episode.streamUrl || '').trim();
+    const epClass = epUrl ? classifyPlaybackLink(epUrl) : null;
+    if (epUrl && epClass && !epClass.valid) {
+      setErrorMessage(epClass.error || 'Please enter a valid episode video or share link.');
+      return;
+    }
+
+    const normalizedEpUrl = epClass?.normalizedUrl || epUrl;
     if (episodeIdx === null) {
       const newEpNumber = episodes.length + 1;
       episodes.push({
@@ -372,12 +390,17 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
         synopsis: episode.synopsis || '',
         thumbnail: episode.thumbnail || selectedSeries.backdropUrl,
         ...(episode.thumbnailPublicId ? { thumbnailPublicId: episode.thumbnailPublicId } : {}),
-        streamUrl: episode.streamUrl || ''
+        streamUrl: normalizedEpUrl,
+        ...(normalizedEpUrl ? { originalStreamUrl: normalizedEpUrl } : {}),
+        ...(epClass?.externalFileId ? { externalFileId: epClass.externalFileId } : {})
       });
     } else {
       episodes[episodeIdx] = {
         ...episodes[episodeIdx],
-        ...episode
+        ...episode,
+        streamUrl: normalizedEpUrl,
+        originalStreamUrl: normalizedEpUrl || undefined,
+        externalFileId: epClass?.externalFileId
       } as Episode;
     }
 
@@ -974,6 +997,16 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                   className="bg-[#090205] border border-red-500/20 rounded-xl px-4 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-[#e11d48]"
                   placeholder="https://.../stream.m3u8, YouTube/Vimeo/Drive, or TeraBox link (optional; or set per episode)"
                 />
+                {editingSeries.streamUrl?.trim() && (() => {
+                  const seriesLink = classifyPlaybackLink(editingSeries.streamUrl!);
+                  return (
+                    <span className={`text-[10px] font-mono ${!seriesLink.valid ? 'text-red-400' : seriesLink.providerKey === 'google_drive' ? 'text-amber-300' : 'text-emerald-300'}`}>
+                      {seriesLink.valid
+                        ? `${seriesLink.providerName}${seriesLink.externalFileId ? ` · File ID: ${seriesLink.externalFileId}` : ''} · ${seriesLink.note || seriesLink.type.toUpperCase()}`
+                        : seriesLink.error}
+                    </span>
+                  );
+                })()}
                 <span className="text-[10px] text-slate-400">
                   Metadata fetcher never modifies or deletes your Watch Links. Per-episode links can also be edited in the Seasons &amp; Episodes panel.
                 </span>
@@ -1147,9 +1180,9 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                 {editingEpisode.episode.streamUrl?.trim() && (() => {
                   const epClass = classifyPlaybackLink(editingEpisode.episode.streamUrl!);
                   return (
-                    <span className={`text-[10px] font-mono ${epClass.valid ? 'text-emerald-300' : 'text-red-400'}`}>
+                    <span className={`text-[10px] font-mono ${!epClass.valid ? 'text-red-400' : epClass.providerKey === 'google_drive' ? 'text-amber-300' : 'text-emerald-300'}`}>
                       {epClass.valid
-                        ? `${epClass.providerName} · ${epClass.type.toUpperCase()} (${epClass.playableInApp ? 'Plays in player' : 'Opens on original platform'})`
+                        ? `${epClass.providerName}${epClass.externalFileId ? ` · File ID: ${epClass.externalFileId}` : ''} · ${epClass.providerKey === 'google_drive' ? 'Validate accessibility in Video Streaming panel' : epClass.playableInApp ? 'Plays in player' : 'Opens on original platform'}`
                         : epClass.error}
                     </span>
                   );
