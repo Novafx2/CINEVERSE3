@@ -31,6 +31,7 @@ import {
 } from '../utils/seoImage';
 import { useRegionPreference } from '../utils/regionPreference';
 import { MovieCard } from './MovieCard';
+import { MovieSocialSection } from './MovieSocialSection';
 
 interface MovieDetailPageProps {
   movie: MovieItem | null;
@@ -670,6 +671,8 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = ({
             </div>
           </section>
         )}
+
+        <MovieSocialSection movieId={movie.id} />
 
         {relatedMovies.length > 0 && (
           <section className="flex flex-col gap-5 pt-6 border-t border-white/10">

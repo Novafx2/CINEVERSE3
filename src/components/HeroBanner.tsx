@@ -156,7 +156,18 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   }, [heroPool.length, isPaused, prefersReducedMotion]);
 
   const activeMovie = heroPool[activeIndex] || movie;
-  const titleParts = useMemo(() => splitDramaticTitle(activeMovie.title), [activeMovie.title]);
+  if (!activeMovie || !activeMovie.title) {
+    return (
+      <section className="relative w-full overflow-hidden bg-[#050509] min-h-[420px] flex items-center justify-center px-4 text-center">
+        <div className="flex flex-col items-center gap-3 max-w-md">
+          <Film className="w-12 h-12 text-[#E50935]/60" />
+          <h2 className="cine-section-heading text-2xl text-white">No featured content available yet.</h2>
+          <p className="text-xs text-[#B8B4BC]">Add or publish movies and TV series through your Admin Panel to showcase them here.</p>
+        </div>
+      </section>
+    );
+  }
+  const titleParts = useMemo(() => splitDramaticTitle(activeMovie.title || ''), [activeMovie.title]);
 
   const total = heroPool.length;
   const saved = isInWatchlist(activeMovie.id);

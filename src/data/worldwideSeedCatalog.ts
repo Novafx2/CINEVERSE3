@@ -1,6 +1,37 @@
 import { MovieItem } from '../types/movie';
 
-export const WORLDWIDE_SEED_TITLES: MovieItem[] = [
+const EXCLUDED_SEED_IDS = new Set([
+  'ww-fr-portrait-lady-fire',
+  'ww-fr-la-haine',
+  'ww-fr-trip-to-the-moon',
+  'ww-kr-parasite',
+  'ww-jp-spirited-away',
+  'ww-jp-seven-samurai',
+  'ww-tr-winter-sleep',
+  'ww-es-invisible-guest',
+  'ww-de-metropolis',
+  'ww-it-cinema-paradiso',
+  'ww-it-bicycle-thieves',
+  'ww-us-night-living-dead',
+  'ww-gb-charade',
+  'ww-cn-crouching-tiger',
+  'ww-br-city-of-god',
+  'ww-eg-blue-elephant',
+  'ww-id-the-raid',
+  'ww-th-bad-genius',
+  // The 16 requested featured cards
+  'ww-fr-lupin',
+  'ww-kr-squid-game',
+  'ww-kr-crash-landing-on-you',
+  'ww-jp-demon-slayer',
+  'ww-tr-ertugrul',
+  'ww-es-money-heist',
+  'ww-de-dark',
+  'ww-gb-peaky-blinders',
+  'ww-ng-king-of-boys'
+]);
+
+const RAW_WORLDWIDE_SEED_TITLES: MovieItem[] = [
   // ==========================================
   // FRANCE (FR)
   // ==========================================
@@ -1102,3 +1133,7 @@ export const WORLDWIDE_SEED_TITLES: MovieItem[] = [
     },
   },
 ];
+
+export const WORLDWIDE_SEED_TITLES: MovieItem[] = RAW_WORLDWIDE_SEED_TITLES.filter(
+  m => !EXCLUDED_SEED_IDS.has(m.id)
+);

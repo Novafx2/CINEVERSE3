@@ -679,6 +679,69 @@ async function startServer() {
     }
   });
 
+  // Google Drive Streaming Proxy with Range Request support
+  app.get('/api/stream/drive', async (req, res) => {
+    const fileId = typeof req.query.id === 'string' ? req.query.id.trim() : '';
+    if (!fileId || !/^[a-zA-Z0-9_-]{10,128}$/.test(fileId)) {
+      res.status(400).json({ error: 'INVALID_FILE_ID', message: 'Valid Google Drive file ID is required.' });
+      return;
+    }
+
+    const driveUrl = `https://drive.google.com/uc?export=download&confirm=t&id=${fileId}`;
+    try {
+      const upstreamHeaders: Record<string, string> = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CINEVERSE-DriveProxy/1.0'
+      };
+      if (req.headers.range) {
+        upstreamHeaders['Range'] = req.headers.range;
+      }
+
+      const upstream = await fetch(driveUrl, {
+        headers: upstreamHeaders,
+        redirect: 'follow'
+      });
+
+      if (!upstream.ok && upstream.status !== 206) {
+        res.status(upstream.status).json({
+          error: 'DRIVE_FETCH_FAILED',
+          message: `Google Drive returned HTTP ${upstream.status}. Ensure file sharing permission is set to "Anyone with the link can view".`
+        });
+        return;
+      }
+
+      res.status(upstream.status);
+      res.setHeader('Content-Type', upstream.headers.get('content-type') || 'video/mp4');
+      const contentLength = upstream.headers.get('content-length');
+      if (contentLength) res.setHeader('Content-Length', contentLength);
+      const contentRange = upstream.headers.get('content-range');
+      if (contentRange) res.setHeader('Content-Range', contentRange);
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+
+      if (upstream.body) {
+        const reader = upstream.body.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) {
+            res.end();
+            break;
+          }
+          res.write(value);
+        }
+      } else {
+        const buffer = await upstream.arrayBuffer();
+        res.send(Buffer.from(buffer));
+      }
+    } catch (err: any) {
+      if (!res.headersSent) {
+        res.status(500).json({
+          error: 'DRIVE_PROXY_FAILED',
+          message: err?.message || 'Failed to stream from Google Drive.'
+        });
+      }
+    }
+  });
+
   // Streaming configurations are stored separately in Firestore `streamingConfigs/{contentId}`
   // and must never be exposed via unauthenticated or placeholder public API routes.
   app.get('/api/stream/manifest/:movieId', (_req, res) => {

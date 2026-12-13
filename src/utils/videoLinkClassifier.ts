@@ -286,22 +286,6 @@ function detectOfficialEmbedUrl(parsed: URL): { embedUrl: string; providerName: 
     return null;
   }
 
-  // Google Drive File Preview (folders are NOT embeddable, only /file/d/{id} or /open?id=)
-  if (host === 'drive.google.com') {
-    if (path.includes('/drive/folders/')) {
-      return null;
-    }
-    const fileMatch = path.match(/^\/file\/d\/([a-zA-Z0-9_-]{10,})/);
-    const openId = path === '/open' ? parsed.searchParams.get('id') || '' : '';
-    const fileId = fileMatch?.[1] || (/^[a-zA-Z0-9_-]{10,}$/.test(openId) ? openId : '');
-    if (fileId) {
-      return {
-        embedUrl: `https://drive.google.com/file/d/${fileId}/preview`,
-        providerName: 'Google Drive'
-      };
-    }
-    return null;
-  }
 
   // Internet Archive
   if (host === 'archive.org' || host === 'www.archive.org') {
@@ -441,6 +425,26 @@ export function classifyPlaybackLink(rawUrl: string): PlaybackLinkClassification
             ? 'MPEG-DASH (.mpd) adaptive stream — plays inside CINEVERSE player.'
             : `Direct ${directMatch.type.toUpperCase()} media URL — plays directly inside CINEVERSE player.`
     };
+  }
+
+  // Google Drive file link detection -> route via backend proxy /api/stream/drive
+  if (host === 'drive.google.com' && !parsed.pathname.includes('/drive/folders/')) {
+    const fileMatch = parsed.pathname.match(/^\/file\/d\/([a-zA-Z0-9_-]{10,})/);
+    const openId = parsed.pathname === '/open' || parsed.pathname === '/uc' ? parsed.searchParams.get('id') || '' : '';
+    const fileId = fileMatch?.[1] || (/^[a-zA-Z0-9_-]{10,}$/.test(openId) ? openId : '');
+    if (fileId) {
+      return {
+        valid: true,
+        mode: 'direct',
+        type: 'mp4',
+        normalizedUrl: `/api/stream/drive?id=${fileId}`,
+        providerName: 'Google Drive (In-App Player)',
+        isTeraBox: false,
+        playableInApp: true,
+        requiresOriginalPlatform: false,
+        note: 'Google Drive video — streamed directly inside CINEVERSE HLS / HTML5 player with range requests and full controls.'
+      };
+    }
   }
 
   // 2. Reject obviously non-video file extensions (.pdf, .zip, .html, .jpg, etc.)

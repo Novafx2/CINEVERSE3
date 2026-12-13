@@ -368,9 +368,7 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-2 border-b border-white/10">
           {[
             { id: 'overview', label: 'Overview', icon: Globe },
-            { id: 'dramas', label: `Trending Dramas (${trendingDramas.length})`, icon: Tv },
             { id: 'channels', label: `Country TV Channels (${countryTvChannelsCount})`, icon: Radio },
-            { id: 'topics', label: `Trending Topics (${topics.length})`, icon: Hash },
             ...(isAdmin && pendingItems.length > 0
               ? [{ id: 'review', label: `Review Queue (${pendingItems.length})`, icon: Clock }]
               : [])
@@ -430,152 +428,19 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
               </div>
             )}
 
-            {/* Trending Dramas Section */}
+            {/* Country TV Channels Showcase */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Flame className="w-4 h-4 text-[#E50935]" />
-                  <h2 className="text-base sm:text-lg font-bold text-white">Trending Dramas &amp; Serials</h2>
-                </div>
-                <button
-                  onClick={() => setActiveTab('dramas')}
-                  className="text-xs text-[#E50935] hover:underline font-semibold"
-                >
-                  View All ({trendingDramas.length}) →
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-                {trendingDramas.slice(0, 4).map((drama) => (
-                  <div
-                    key={drama.id}
-                    className="group relative rounded-2xl overflow-hidden bg-[#141017] border border-white/10 hover:border-[#E50935]/60 transition-all flex flex-col"
-                  >
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-neutral-900">
-                      <img
-                        src={drama.thumbnailUrl}
-                        alt={drama.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        loading="lazy"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                      <div className="absolute top-2 right-2">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-black/70 backdrop-blur-md text-amber-400 border border-white/10 flex items-center gap-1">
-                          <Star className="w-2.5 h-2.5 fill-current" />
-                          <span>{drama.rating || '9.0'}</span>
-                        </span>
-                      </div>
-                      {drama.streamUrl && (
-                        <button
-                          onClick={() => handlePlayMedia(drama.title, drama.streamUrl)}
-                          className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/50"
-                        >
-                          <div className="w-10 h-10 rounded-full bg-[#E50935] text-white flex items-center justify-center shadow-lg">
-                            <Play className="w-4 h-4 fill-white ml-0.5" />
-                          </div>
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="p-3 flex-1 flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-center justify-between gap-1">
-                          <h3 className="text-xs font-bold text-white group-hover:text-[#E50935] transition-colors truncate">
-                            {drama.title}
-                          </h3>
-                        </div>
-                        {drama.originalTitle && (
-                          <p className="text-[11px] text-[#B8B4BC] truncate">{drama.originalTitle}</p>
-                        )}
-                        <p className="text-[11px] text-[#B8B4BC] line-clamp-2 mt-1">{drama.description}</p>
-                      </div>
-
-                      <div className="mt-2.5 pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-white/50">
-                        <span>{drama.duration || drama.sourceName}</span>
-                        {/* Admin-only In-Situ Edit & Delete */}
-                        {isAdmin && (
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setEditingItem(drama);
-                                setIsAddEditModalOpen(true);
-                              }}
-                              className="p-1 rounded hover:bg-white/10 text-white/70 hover:text-white"
-                              title="Edit record"
-                            >
-                              <Edit2 className="w-3 h-3" />
-                            </button>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeleteModalItem(drama);
-                              }}
-                              className="p-1 rounded hover:bg-white/10 text-red-400"
-                              title="Delete record"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Country TV Channels & Trending Topics */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Left: Country TV Channels Showcase */}
-              <div className="lg:col-span-8">
-                <CountryTvChannelsSection
-                  mode="country"
-                  compactPreview
-                  countrySlug={country.slug}
-                  countryCode={country.code}
-                  countryName={country.name}
-                  onViewAllCountryChannels={() => setActiveTab('channels')}
-                  onNavigateToWorldCinema={onNavigateToWorldCinema}
-                  onOpenAdminCountryTv={onOpenAdminCountryTv}
-                  onLoadedChannelCount={setCountryTvChannelsCount}
-                />
-              </div>
-
-              {/* Right: Trending Topics Sidebar */}
-              <div className="lg:col-span-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Hash className="w-4 h-4 text-[#8B5CF6]" />
-                    <h2 className="text-base sm:text-lg font-bold text-white">Trending in {country.name}</h2>
-                  </div>
-                  {isAdmin && (
-                    <button
-                      onClick={() => setIsTopicsModalOpen(true)}
-                      className="text-xs text-[#8B5CF6] hover:underline font-semibold"
-                    >
-                      Manage
-                    </button>
-                  )}
-                </div>
-
-                <div className="p-4 rounded-2xl bg-[#141017] border border-white/10 divide-y divide-white/5 space-y-3">
-                  {topics.slice(0, 5).map((topic, idx) => (
-                    <div key={topic.id} className="pt-2 first:pt-0 flex items-center justify-between">
-                      <div>
-                        <span className="text-[10px] text-[#B8B4BC] block">{idx + 1} • {topic.category}</span>
-                        <span className="text-xs font-bold text-white hover:text-[#8B5CF6] cursor-pointer transition-colors">
-                          {topic.topic}
-                        </span>
-                        <span className="text-[10px] text-white/50 block mt-0.5">{topic.volume}</span>
-                      </div>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/5 text-emerald-400">
-                        {topic.trendDirection === 'up' ? '▲ Trending' : '— Active'}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <CountryTvChannelsSection
+                mode="country"
+                compactPreview
+                countrySlug={country.slug}
+                countryCode={country.code}
+                countryName={country.name}
+                onViewAllCountryChannels={() => setActiveTab('channels')}
+                onNavigateToWorldCinema={onNavigateToWorldCinema}
+                onOpenAdminCountryTv={onOpenAdminCountryTv}
+                onLoadedChannelCount={setCountryTvChannelsCount}
+              />
             </div>
           </div>
         )}
