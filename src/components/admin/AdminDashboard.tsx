@@ -21,7 +21,8 @@ import {
   Video,
   Globe,
   Compass,
-  Radio
+  Radio,
+  Image as ImageIcon
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useFirestoreData } from '../../hooks/useFirestoreData';
@@ -30,6 +31,7 @@ import { AdminOverview, isWebSeriesItem } from './AdminOverview';
 import { AdminMovies } from './AdminMovies';
 import { AdminSeries } from './AdminSeries';
 import { AdminCardManagement } from './AdminCardManagement';
+import { AdminHeroBanners } from './AdminHeroBanners';
 import { AdminCategories } from './AdminCategories';
 import { AdminUsers } from './AdminUsers';
 import { AdminMedia } from './AdminMedia';
@@ -57,6 +59,7 @@ export type ContentSubTabId =
   | 'tv'
   | 'web'
   | 'add-new'
+  | 'hero-banners'
   | 'cards'
   | 'categories'
   | 'streaming'
@@ -77,7 +80,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onOpenWorldCinema
 }) => {
   const { user, isAdmin, openAuthModal, signOut } = useAuth();
-  const { movies, saveMovie, removeMovie, seedInitialData, reloadMovies } = useFirestoreData();
+  const { movies, isLoading: moviesLoading, saveMovie, removeMovie, seedInitialData, reloadMovies } = useFirestoreData();
 
   const [activeTab, setActiveTab] = useState<AdminSectionId>(initialTab || 'dashboard');
   const [contentSubTab, setContentSubTab] = useState<ContentSubTabId>(initialContentSubTab || 'movies');
@@ -254,6 +257,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     { id: 'tv', label: 'TV Series', icon: Tv },
     { id: 'web', label: 'Web Series', icon: Layers },
     { id: 'add-new', label: 'Add New Content', icon: Plus },
+    { id: 'hero-banners', label: 'Hero Banners', icon: ImageIcon },
     { id: 'cards', label: 'Card Manager', icon: LayoutGrid },
     { id: 'categories', label: 'Categories', icon: Compass },
     { id: 'streaming', label: 'Streaming & TeraBox', icon: Video },
@@ -641,6 +645,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </button>
                   </div>
                 </div>
+              )}
+
+              {contentSubTab === 'hero-banners' && (
+                <AdminHeroBanners
+                  movies={movies}
+                  moviesLoading={moviesLoading}
+                  onSaveMovie={saveMovie}
+                  onRefreshMovies={reloadMovies}
+                />
               )}
 
               {contentSubTab === 'cards' && (

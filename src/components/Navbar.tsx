@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Search, Bookmark, User as UserIcon, Film, LogIn, Menu, X,
   LogOut, Clock, ShieldCheck, Star, ArrowRight, Home, Tv,
-  Crown, Sun, Moon, Bell, BellOff, Clapperboard, LayoutGrid, Globe, ChevronDown, Check
+  Crown, Sun, Moon, Bell, BellOff, Clapperboard, LayoutGrid, Globe, ChevronDown, Check, Play
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -41,7 +41,7 @@ const NAV_ITEMS = [
   { id: 'home', href: '/', label: 'Home', icon: Home },
   { id: 'movies', href: '/movies', label: 'Movies', icon: Film },
   { id: 'tv', href: '/tv-series', label: 'TV Series', icon: Tv },
-  { id: 'web-series', href: '/tv-series?view=web-series', label: 'Web Series', icon: Clapperboard },
+  { id: 'web-series', href: '/tv-series?view=web-series', label: 'Web Series', icon: Play },
   { id: 'categories', href: '/categories', label: 'Browse', icon: LayoutGrid },
   { id: 'worldwide', href: '#worldwide', label: 'Worldwide Cinema', icon: Globe },
   { id: 'watchlist', href: '/watchlist', label: 'Watchlist', icon: Bookmark }
@@ -363,9 +363,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="fixed top-0 inset-x-0 z-40 px-2.5 sm:px-6 md:px-12 pt-2 sm:pt-2.5 pointer-events-none">
+    <header className="fixed top-0 inset-x-0 z-40 px-2.5 sm:px-6 md:px-12 pt-2.5 sm:pt-3 pointer-events-none">
       <div
-        className={`pointer-events-auto max-w-[1440px] 2xl:max-w-[1600px] mx-auto rounded-2xl transition-all duration-300 relative ${
+        className={`pointer-events-auto max-w-[1440px] 2xl:max-w-[1600px] mx-auto rounded-2xl sm:rounded-full transition-all duration-300 relative ${
           isLight
             ? isScrolled
               ? 'bg-white/86 backdrop-blur-2xl backdrop-saturate-150 border border-black/10 shadow-[0_12px_34px_rgba(15,15,25,0.14)]'
@@ -373,16 +373,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             : isScrolled
               ? 'cv-liquid-navbar-scrolled'
               : 'cv-liquid-navbar'
-        } px-3 sm:px-5 py-1.5 sm:py-2`}
+        } px-3.5 sm:px-6 py-2 sm:py-2.5`}
       >
         {/* Subtle Liquid Glass Top Specular Line */}
         {!isLight && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent"
+            className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent"
           />
         )}
-        <div className="flex items-center justify-between gap-2 sm:gap-3.5 relative z-10">
+        <div className="flex items-center justify-between gap-2 sm:gap-4 relative z-10">
           {/* Left: Official CINEVERSE MOVIES Logo + Bold CINEVERSE Wordmark */}
           <a
             href="/"
@@ -397,23 +397,24 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             className="flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 group focus:outline-none"
           >
+            {/* Official CINEVERSE MOVIES Logo */}
             <img
               src="/assets/aistudio/icon-192_0c55eb1d.png"
               alt="CINEVERSE MOVIES"
-              width={52}
-              height={52}
-              className="h-10 w-10 sm:h-12 sm:w-12 lg:h-[52px] lg:w-[52px] lg:-my-1.5 object-contain shrink-0 block transition-transform duration-200 group-hover:scale-105"
+              width={36}
+              height={36}
+              className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0 rounded-lg shadow-[0_0_14px_rgba(229,9,53,0.45)] transition-transform duration-200 group-hover:scale-105 select-none"
             />
-            <span className="text-[17px] sm:text-xl font-extrabold tracking-tight leading-none flex items-center select-none">
+            <span className="text-[17px] sm:text-xl font-black tracking-tight leading-none flex items-center select-none">
               <span className={isLight ? 'text-slate-950' : 'text-white'}>CINE</span>
-              <span className="text-[#E50935]">VERSE</span>
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#A855F7] via-[#C026D3] to-[#E8117F]">VERSE</span>
             </span>
           </a>
 
           {/* Center: Floating Glass Navigation Pills */}
           <nav
             aria-label="Main navigation"
-            className="hidden lg:flex items-center justify-center lg:gap-1 xl:gap-1.5 text-[12px] xl:text-[13px] font-semibold"
+            className="hidden lg:flex items-center justify-center lg:gap-1.5 xl:gap-2 text-[12px] xl:text-[13px] font-semibold"
           >
             {NAV_ITEMS.map(nav => {
               const Icon = nav.icon;
@@ -432,12 +433,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                       }
                     }
                   }}
-                  className={`lg:px-2.5 xl:px-3.5 py-1.5 rounded-full flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap shrink-0 ${
+                  className={`lg:px-3 xl:px-4 py-2 rounded-full flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap shrink-0 ${
                     active
                       ? 'cv-liquid-active text-white'
                       : isLight
                         ? 'text-slate-700 hover:text-slate-950 hover:bg-black/5 border border-black/10'
-                        : 'text-white/88 hover:text-white bg-white/[0.04] hover:bg-white/[0.11] border border-white/[0.14] hover:border-[#3B82F6]/55 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                        : 'text-white/80 hover:text-white bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 hover:border-[#8B5CF6]/50 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] hover:shadow-[0_0_16px_rgba(139,92,246,0.25)]'
                   }`}
                 >
                   <Icon
@@ -465,14 +466,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           </nav>
 
           {/* Right: Search Bar, Notification Bell & Purple Profile Avatar */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* Desktop / Tablet Live Search Pill */}
             <div className="relative hidden md:block" ref={desktopSearchRef}>
               <div
-                className={`flex items-center rounded-full border transition-all duration-200 w-44 lg:w-36 xl:w-52 2xl:w-64 pl-3.5 pr-1.5 backdrop-blur-xl ${
+                className={`flex items-center rounded-full border transition-all duration-200 w-44 lg:w-40 xl:w-56 2xl:w-64 pl-4 pr-2 py-1.5 backdrop-blur-xl ${
                   isLight
-                    ? 'bg-white/75 border-black/15 focus-within:border-[#E50935]/70'
-                    : 'bg-white/[0.06] hover:bg-white/[0.1] border-[#3B82F6]/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] focus-within:border-[#8B5CF6]/70 focus-within:bg-[#0B0B14]/90'
+                    ? 'bg-white/75 border-black/15 focus-within:border-[#8B5CF6]/70'
+                    : 'bg-[#12101F]/85 hover:bg-[#181528] border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] focus-within:border-[#8B5CF6]/70 focus-within:shadow-[0_0_18px_rgba(139,92,246,0.35)]'
                 }`}
               >
                 <input
@@ -485,10 +486,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }}
                   onKeyDown={handleKeyDown}
                   placeholder="Search movies, TV shows..."
-                  className={`w-full bg-transparent text-xs py-1.5 focus:outline-none ${
+                  className={`w-full bg-transparent text-xs focus:outline-none ${
                     isLight
                       ? 'text-slate-900 placeholder-slate-500'
-                      : 'text-white placeholder-white/55'
+                      : 'text-white placeholder-white/50'
                   }`}
                 />
 
@@ -569,17 +570,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }
               }}
               aria-label="Notifications and release alerts"
-              className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-all ${
+              className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all ${
                 notificationsOpen
                   ? 'cv-liquid-active text-white'
                   : isLight
                     ? 'bg-white/60 text-slate-700 hover:bg-white/90 border border-black/10'
-                    : 'cv-liquid-control text-white'
+                    : 'bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 hover:border-[#8B5CF6]/60 text-white/90 hover:text-white hover:shadow-[0_0_16px_rgba(139,92,246,0.3)]'
               }`}
             >
-              <Bell className="w-4 h-4 fill-white/90" />
+              <Bell className="w-4 h-4 fill-white/90 text-white/90" />
               {unreadNotificationCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#E50935] border border-[#090910] text-[10px] font-extrabold text-white flex items-center justify-center tabular-nums shadow-[0_2px_8px_rgba(229,9,53,0.8)]">
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#E50935] border-2 border-[#0B0914] text-[10px] font-extrabold text-white flex items-center justify-center tabular-nums shadow-[0_0_10px_rgba(229,9,53,0.85)]">
                   {unreadNotificationCount}
                 </span>
               )}
@@ -759,24 +760,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setNotificationsOpen(false);
               }}
               aria-label={user ? 'User Profile Menu' : 'Account and Preferences Menu'}
-              className="flex items-center gap-1 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+              className="flex items-center gap-1.5 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] group cursor-pointer"
             >
               {user?.avatar ? (
                 <img
                   src={user.avatar}
                   alt={`${user.name} profile avatar`}
-                  width={36}
-                  height={36}
+                  width={40}
+                  height={40}
                   decoding="async"
-                  className="w-9 h-9 rounded-full object-cover border-2 border-[#8B5CF6]/75 hover:border-[#E50935] shadow-[0_4px_14px_rgba(139,92,246,0.45)] transition-colors"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border-2 border-[#8B5CF6] hover:border-[#D946EF] shadow-[0_0_14px_rgba(139,92,246,0.5)] transition-all"
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#9333EA] to-[#6D28D9] border border-white/25 flex items-center justify-center text-xs font-bold text-white shadow-[0_4px_16px_rgba(139,92,246,0.48)] transition-all">
-                  {user ? (user.name?.[0] || user.email?.[0] || 'N').toUpperCase() : <UserIcon className="w-4 h-4" />}
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-[#7C3AED] to-[#A855F7] border border-white/30 flex items-center justify-center text-sm font-black text-white shadow-[0_0_16px_rgba(139,92,246,0.5)] transition-all group-hover:scale-105">
+                  {user ? (user.name?.[0] || user.email?.[0] || 'N').toUpperCase() : 'N'}
                 </div>
               )}
-              <ChevronDown className={`w-3.5 h-3.5 hidden sm:block ${isLight ? 'text-slate-700' : 'text-white/75'}`} />
+              <ChevronDown className={`w-3.5 h-3.5 ${isLight ? 'text-slate-700' : 'text-white/80'} group-hover:text-white transition-colors`} />
             </button>
 
             {profileDropdownOpen && (

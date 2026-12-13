@@ -6,6 +6,11 @@ import { MovieItem } from './types/movie';
 import { Navbar } from './components/Navbar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { HeroBanner } from './components/HeroBanner';
+import { HeroBannerMigrationState, HeroBannerRecord } from './types/heroBanner';
+import {
+  subscribeHeroBannerMigrationState,
+  subscribeHeroBanners
+} from './services/heroBannerService';
 import { MovieDetailsModal } from './components/MovieDetailsModal';
 import { VideoPlayerModal } from './components/VideoPlayerModal';
 import { AuthModal } from './components/AuthModal';
@@ -240,6 +245,24 @@ function MainAppContent() {
 
   const { movies, isLoading, saveMovie, reloadMovies } = useFirestoreData();
   const { watchProgress } = useAuth();
+  const [customHeroBanners, setCustomHeroBanners] = useState<HeroBannerRecord[]>([]);
+  const [heroMigrationState, setHeroMigrationState] = useState<HeroBannerMigrationState | null>(null);
+
+  useEffect(() => {
+    const unsubscribeBanners = subscribeHeroBanners(
+      false,
+      (banners) => setCustomHeroBanners(banners),
+      () => {}
+    );
+    const unsubscribeMigration = subscribeHeroBannerMigrationState(
+      (state) => setHeroMigrationState(state),
+      () => {}
+    );
+    return () => {
+      unsubscribeBanners();
+      unsubscribeMigration();
+    };
+  }, []);
 
   const publishedMovies = useMemo(
     () => movies.filter(isPublishedContent),
@@ -428,7 +451,19 @@ function MainAppContent() {
   const currentTab = isWebSeriesView ? 'web-series' : routeToNavTab(route);
 
   return (
-    <div className="min-h-screen bg-[#050509] text-white flex flex-col selection:bg-[#E50935] selection:text-white">
+    <div className="relative isolate min-h-screen bg-transparent text-white flex flex-col selection:bg-[#E50935] selection:text-white">
+      {/* Subtle Fixed Cinematic Midnight Navy & Purple/Blue Ambient Backdrop */}
+      <div
+        className="cv-ambient-backdrop pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+        aria-hidden="true"
+      >
+        <div className="absolute -top-36 left-[6%] w-[540px] h-[540px] rounded-full bg-indigo-700/10 blur-[150px]" />
+        <div className="absolute top-[20%] right-[4%] w-[500px] h-[500px] rounded-full bg-blue-700/10 blur-[155px]" />
+        <div className="absolute bottom-[-140px] left-[30%] w-[580px] h-[440px] rounded-full bg-purple-800/10 blur-[165px]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_55%_at_50%_0%,rgba(30,41,59,0.22),transparent_70%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.035)_1px,transparent_0)] [background-size:28px_28px] opacity-30" />
+      </div>
+
       <Navbar
         currentTab={currentTab}
         setCurrentTab={setCurrentTab}
@@ -456,8 +491,17 @@ function MainAppContent() {
             <HeroBanner
               movie={heroMovie}
               movies={publishedMovies.length > 0 ? publishedMovies : movies}
+              customHeroBanners={customHeroBanners}
+              migrationState={heroMigrationState}
               onPlay={(m) => handleStartPlay(m)}
               onDetails={handleOpenMoviePage}
+              onNavigatePath={(path) => navigateToPath(path)}
+              onSearchTitle={(title) => {
+                setSearchQuery(title);
+                setSearchGenre('All');
+                setSearchLanguage('All');
+                navigateToPath(`/search?q=${encodeURIComponent(title)}`);
+              }}
             />
 
             <DiscoverySections

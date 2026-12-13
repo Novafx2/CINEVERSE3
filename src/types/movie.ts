@@ -49,6 +49,8 @@ export interface MovieItem {
   posterPublicId?: string;
   backdropUrl: string;
   backdropPublicId?: string;
+  heroBannerUrl?: string;
+  heroBannerPublicId?: string;
   cast: CastMember[];
   director: string;
   reviews: Review[];

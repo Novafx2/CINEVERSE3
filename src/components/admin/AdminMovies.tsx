@@ -186,6 +186,7 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [posterUploadState, setPosterUploadState] = useState<ImageUploadState>({ uploading: false, error: null });
   const [backdropUploadState, setBackdropUploadState] = useState<ImageUploadState>({ uploading: false, error: null });
+  const [heroBannerUploadState, setHeroBannerUploadState] = useState<ImageUploadState>({ uploading: false, error: null });
   const originalPosterUrlRef = useRef<string>('');
 
   const featureMovies = movies.filter(m => m.type === 'movie');
@@ -233,10 +234,12 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
         aliases: [],
         posterUrl: initialAssistantDraft.posterUrl || '',
         backdropUrl: initialAssistantDraft.posterUrl || '',
+        heroBannerUrl: '',
         trailerUrl: '',
         streamUrl: '',
         videoSources: [],
         featured: false,
+        heroFeatured: false,
         trending: false,
         status: 'published',
         publishingStatus: 'published',
@@ -332,10 +335,12 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
       aliases: [],
       posterUrl: '',
       backdropUrl: '',
+      heroBannerUrl: '',
       trailerUrl: '',
       streamUrl: '',
       videoSources: [],
       featured: false,
+      heroFeatured: false,
       trending: false,
       status: 'published',
       publishingStatus: 'published',
@@ -386,22 +391,26 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
     setFormError(null);
     setPosterUploadState({ uploading: false, error: null });
     setBackdropUploadState({ uploading: false, error: null });
+    setHeroBannerUploadState({ uploading: false, error: null });
   };
 
-  const anyUploadInProgress = posterUploadState.uploading || backdropUploadState.uploading;
-  const anyUploadFailed = Boolean(posterUploadState.error || backdropUploadState.error);
+  const anyUploadInProgress =
+    posterUploadState.uploading || backdropUploadState.uploading || heroBannerUploadState.uploading;
+  const anyUploadFailed = Boolean(
+    posterUploadState.error || backdropUploadState.error || heroBannerUploadState.error
+  );
 
   const handleSaveForm = async (e: React.FormEvent, forceStatus?: 'published' | 'draft') => {
     e.preventDefault();
     if (!editingMovie || isSaving) return;
 
     if (anyUploadInProgress) {
-      setFormError('Please wait for the poster or backdrop upload to finish before publishing.');
+      setFormError('Please wait for the image upload to finish before publishing.');
       return;
     }
 
     if (anyUploadFailed) {
-      setFormError('Poster or backdrop upload failed. Click Retry Upload, Keep Previous Image, or Remove before saving.');
+      setFormError('Image upload failed. Click Retry Upload, Keep Previous Image, or Remove before saving.');
       return;
     }
 
@@ -480,6 +489,11 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
         aliases: (editingMovie.aliases || []).map(a => a.trim()).filter(Boolean),
         posterUrl: nextPosterUrl,
         backdropUrl: nextBackdropUrl,
+        heroBannerUrl: (editingMovie.heroBannerUrl || '').trim(),
+        heroBannerPublicId: (editingMovie.heroBannerUrl || '').trim()
+          ? editingMovie.heroBannerPublicId
+          : undefined,
+        heroFeatured: Boolean(editingMovie.heroFeatured),
         cast: editingMovie.cast || [],
         reviews: editingMovie.reviews || [],
         status: statusToSave,
@@ -1297,6 +1311,38 @@ export const AdminMovies: React.FC<AdminMoviesProps> = ({
                   onPublicIdChange={(pubId) => setEditingMovie(prev => (prev ? { ...prev, posterPublicId: pubId } : prev))}
                   onUploadStateChange={setPosterUploadState}
                   aspect="poster"
+                />
+              </div>
+
+              {/* 6b. Homepage Hero Banner Image Upload */}
+              <div className="flex flex-col gap-2.5 p-4 rounded-2xl bg-[#0d0910] border border-white/10">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label className="text-xs font-bold text-white uppercase tracking-wider">
+                    Hero Banner Image (Wide 3:1 · Optional)
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer text-xs text-white">
+                    <input
+                      type="checkbox"
+                      checked={editingMovie.heroFeatured || false}
+                      onChange={(e) => setEditingMovie({ ...editingMovie, heroFeatured: e.target.checked })}
+                      className="accent-[#E50935] rounded"
+                    />
+                    <span className="font-semibold text-[11px] text-amber-300">Pin to Hero Banner</span>
+                  </label>
+                </div>
+                <p className="text-[11px] text-[#B8B4BC]">
+                  Upload a dedicated wide landscape banner (recommended ~3:1 ratio, e.g. 1500×500) for the homepage Hero slider. Preview, replace, or remove anytime.
+                </p>
+                <ImageUploadField
+                  label="Custom Hero Banner (3:1 Landscape)"
+                  folder="hero_banners"
+                  contentId={editingMovie.id || 'movie'}
+                  value={editingMovie.heroBannerUrl || ''}
+                  publicId={editingMovie.heroBannerPublicId}
+                  onChange={(url) => setEditingMovie(prev => (prev ? { ...prev, heroBannerUrl: url } : prev))}
+                  onPublicIdChange={(pubId) => setEditingMovie(prev => (prev ? { ...prev, heroBannerPublicId: pubId } : prev))}
+                  onUploadStateChange={setHeroBannerUploadState}
+                  aspect="banner"
                 />
               </div>
 

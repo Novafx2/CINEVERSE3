@@ -6,24 +6,62 @@ import {
   ChevronRight,
   Bookmark,
   Check,
-  Film,
-  Calendar,
-  Clock,
   Star
 } from 'lucide-react';
 import { MovieItem } from '../types/movie';
+import {
+  HeroBannerMigrationState,
+  HeroBannerRecord,
+  resolveLanguageLabel,
+  sanitizeHeroRuntimeText
+} from '../types/heroBanner';
 import { useAuth } from '../context/AuthContext';
 import { getDescriptivePosterAlt, getOptimizedImageUrl } from '../utils/seoImage';
+import {
+  ArtworkMood,
+  analyzeImageArtworkMood,
+  detectHeroTheme
+} from '../utils/heroTheme';
 
 interface HeroBannerProps {
-  movie: MovieItem;
+  movie?: MovieItem | null;
   movies?: MovieItem[];
+  customHeroBanners?: HeroBannerRecord[];
+  migrationState?: HeroBannerMigrationState | null;
   onPlay: (movie: MovieItem) => void;
   onDetails: (movie: MovieItem) => void;
+  onSearchTitle?: (title: string) => void;
+  onNavigatePath?: (path: string) => void;
 }
 
-const AUTO_SLIDE_MS = 6000;
+interface HeroSlide {
+  id: string;
+  title: string;
+  genres: string[];
+  genreText?: string;
+  heroBannerUrl: string;
+  backdropUrl: string;
+  posterUrl: string;
+  releaseYear: number;
+  rating: string;
+  imdbRating: number;
+  runtimeDisplay: string;
+  language: string;
+  synopsis: string;
+  tagline: string;
+  watchUrl: string;
+  moreInfoUrl: string;
+  type: 'movie' | 'tv';
+  isCustomBanner: boolean;
+  sourceMovie: MovieItem | null;
+  themeInput: MovieItem;
+}
+
+const AUTO_SLIDE_MS = 5500;
 const MAX_HERO_SLIDES = 8;
+const LOCKED_HERO_FONT_FAMILY = "'Montserrat', 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif";
+const LOCKED_HERO_FONT_WEIGHT = 800;
+const LOCKED_HERO_LETTER_SPACING = '-0.015em';
 
 function getTimestampValue(value?: string): number {
   if (!value) return 0;
@@ -31,10 +69,11 @@ function getTimestampValue(value?: string): number {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
-function hasValidPoster(item?: MovieItem | null): item is MovieItem {
+function hasValidArtwork(item?: MovieItem | null): item is MovieItem {
   return Boolean(
     item &&
-      ((typeof item.backdropUrl === 'string' && item.backdropUrl.trim().length > 0) ||
+      ((typeof item.heroBannerUrl === 'string' && item.heroBannerUrl.trim().length > 0) ||
+        (typeof item.backdropUrl === 'string' && item.backdropUrl.trim().length > 0) ||
         (typeof item.posterUrl === 'string' && item.posterUrl.trim().length > 0))
   );
 }
@@ -48,28 +87,31 @@ function isPublishedItem(item: MovieItem): boolean {
   );
 }
 
-function splitDramaticTitle(rawTitle: string): { main: string; accent: string; suffix: string } {
+function formatMovieTitle(rawTitle: string): { main: string; subtitle?: string } {
   const trimmed = rawTitle.trim();
-  const suffixMatch = trimmed.match(/^(.*?)(\s*\([^)]+\))$/);
-  const core = (suffixMatch ? suffixMatch[1] : trimmed).trim();
-  const suffix = suffixMatch ? suffixMatch[2] : '';
-
-  const words = core.split(/\s+/).filter(Boolean);
-  if (words.length <= 1) {
-    return { main: core, accent: '', suffix };
+  const colonIndex = trimmed.indexOf(':');
+  if (colonIndex > 2 && colonIndex < trimmed.length - 2) {
+    return {
+      main: trimmed.slice(0, colonIndex).trim(),
+      subtitle: trimmed.slice(colonIndex + 1).trim()
+    };
   }
-  return {
-    main: words.slice(0, -1).join(' '),
-    accent: words[words.length - 1],
-    suffix
-  };
+  return { main: trimmed };
+}
+
+function isExternalHttpUrl(url?: string): boolean {
+  return Boolean(url && /^https?:\/\//i.test(url.trim()));
 }
 
 export const HeroBanner: React.FC<HeroBannerProps> = ({
   movie,
   movies = [],
+  customHeroBanners = [],
+  migrationState = null,
   onPlay,
-  onDetails
+  onDetails,
+  onSearchTitle,
+  onNavigatePath
 }) => {
   const { isInWatchlist, toggleWatchlist } = useAuth();
   const [activeIndex, setActiveIndex] = useState(0);
@@ -77,7 +119,9 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [portraitAspectByUrl, setPortraitAspectByUrl] = useState<Record<string, boolean>>({});
+  const [artworkMoods, setArtworkMoods] = useState<Record<string, ArtworkMood>>({});
   const touchStartX = useRef<number | null>(null);
+  const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -88,27 +132,143 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  const heroPool = useMemo(() => {
-    const sourceList = movies.length > 0 ? movies : [movie];
-    const seenIds = new Set<string>();
-    const eligible: MovieItem[] = [];
+  const heroPool = useMemo<HeroSlide[]>(() => {
+    const slides: HeroSlide[] = [];
+    const linkedMovieIdsCovered = new Set<string>();
 
-    for (const item of sourceList) {
-      if (!item || seenIds.has(item.id)) continue;
-      if (!isPublishedItem(item) || !hasValidPoster(item)) continue;
-      seenIds.add(item.id);
-      eligible.push(item);
+    // 1. Managed Hero Banners (featuredContent) synced live from Firestore
+    for (const banner of customHeroBanners) {
+      if (!banner || banner.status !== 'published') continue;
+      if (!banner.heroBannerUrl?.trim() || !banner.title?.trim()) continue;
+
+      const linked =
+        (banner.linkedMovieId
+          ? movies.find((m) => m.id === banner.linkedMovieId && isPublishedItem(m))
+          : undefined) ||
+        (banner.sourceMovieId
+          ? movies.find((m) => m.id === banner.sourceMovieId && isPublishedItem(m))
+          : undefined) ||
+        movies.find(
+          (m) =>
+            isPublishedItem(m) &&
+            m.title.trim().toLowerCase() === banner.title.trim().toLowerCase()
+        ) ||
+        null;
+
+      if (linked) {
+        linkedMovieIdsCovered.add(linked.id);
+      }
+      if (banner.linkedMovieId) linkedMovieIdsCovered.add(banner.linkedMovieId);
+      if (banner.sourceMovieId) linkedMovieIdsCovered.add(banner.sourceMovieId);
+
+      const resolvedGenres = banner.genres || [];
+      const resolvedReleaseYear = banner.releaseYear ?? (linked?.releaseYear || 0);
+      const resolvedAgeRating = (banner.ageRating ?? linked?.rating ?? '').trim();
+      const resolvedImdbRating =
+        banner.imdbRating ??
+        (typeof linked?.imdbRating === 'number' ? linked.imdbRating : 0);
+      const resolvedRuntime = sanitizeHeroRuntimeText(
+        banner.runtimeDisplay,
+        linked?.runtime || linked?.duration
+      );
+      const resolvedLanguage =
+        (banner.language || '').trim() ||
+        resolveLanguageLabel(linked?.language, linked?.originalLanguage);
+      const resolvedSynopsis =
+        banner.description !== undefined
+          ? banner.description.trim()
+          : (linked?.synopsis || '').trim();
+      const resolvedTagline =
+        banner.description !== undefined ? '' : (linked?.tagline || '').trim();
+      const resolvedType = banner.contentType || linked?.type || 'movie';
+      const resolvedBackdrop = (banner.backdropUrl || linked?.backdropUrl || '').trim();
+      const resolvedPoster = (banner.posterUrl || linked?.posterUrl || '').trim();
+
+      const syntheticItem: MovieItem = {
+        id: banner.id,
+        title: banner.title.trim(),
+        type: resolvedType,
+        genres: resolvedGenres,
+        releaseYear: resolvedReleaseYear,
+        rating: resolvedAgeRating,
+        imdbRating: resolvedImdbRating,
+        matchScore: 0,
+        duration: resolvedRuntime,
+        synopsis: resolvedSynopsis,
+        posterUrl: resolvedPoster,
+        backdropUrl: resolvedBackdrop,
+        heroBannerUrl: banner.heroBannerUrl.trim(),
+        cast: [],
+        director: '',
+        reviews: []
+      };
+
+      slides.push({
+        id: `custom_${banner.id}`,
+        title: banner.title.trim(),
+        genres: resolvedGenres,
+        genreText: banner.genreText,
+        heroBannerUrl: banner.heroBannerUrl.trim(),
+        backdropUrl: resolvedBackdrop,
+        posterUrl: resolvedPoster,
+        releaseYear: resolvedReleaseYear,
+        rating: resolvedAgeRating,
+        imdbRating: resolvedImdbRating,
+        runtimeDisplay: resolvedRuntime,
+        language: resolvedLanguage,
+        synopsis: resolvedSynopsis,
+        tagline: resolvedTagline,
+        watchUrl: (banner.watchUrl || '').trim(),
+        moreInfoUrl: (banner.moreInfoUrl || '').trim(),
+        type: resolvedType,
+        isCustomBanner: true,
+        sourceMovie: linked,
+        themeInput: syntheticItem
+      });
     }
 
-    if (eligible.length === 0 && hasValidPoster(movie)) {
-      return [movie];
+    // Once Admin Panel has auto-imported/taken over Hero Banner management,
+    // reflect Active/Inactive/Removed/Ordered banners strictly from featuredContent.
+    if (migrationState?.managed) {
+      return slides.slice(0, MAX_HERO_SLIDES);
+    }
+
+    // 2. Pre-migration catalog fallback (preserves public website banners prior to first Admin import)
+    const dismissedSet = new Set(migrationState?.dismissedMovieIds || []);
+    const sourceList = movies.length > 0 ? movies : movie ? [movie] : [];
+    const seenIds = new Set<string>();
+    const eligibleCatalog: MovieItem[] = [];
+
+    for (const item of sourceList) {
+      if (
+        !item ||
+        seenIds.has(item.id) ||
+        linkedMovieIdsCovered.has(item.id) ||
+        dismissedSet.has(item.id)
+      ) {
+        continue;
+      }
+      if (!isPublishedItem(item) || !hasValidArtwork(item)) continue;
+      seenIds.add(item.id);
+      eligibleCatalog.push(item);
+    }
+
+    if (
+      slides.length === 0 &&
+      eligibleCatalog.length === 0 &&
+      movie &&
+      hasValidArtwork(movie) &&
+      !dismissedSet.has(movie.id)
+    ) {
+      eligibleCatalog.push(movie);
     }
 
     const getTier = (item: MovieItem): number => {
-      const url = (item.backdropUrl || item.posterUrl || '').trim();
+      const url = (item.heroBannerUrl || item.backdropUrl || item.posterUrl || '').trim();
       const isCloudinary = url.includes('res.cloudinary.com');
       const isLocalPoster = url.startsWith('/src/') || url.startsWith('/');
       let tier = 0;
+      if (item.heroBannerUrl) tier += 5000;
       if (item.heroFeatured) tier += 4000;
       if (item.backdropUrl) tier += 1200;
       if (isCloudinary) tier += 3000;
@@ -119,7 +279,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       return tier;
     };
 
-    const sorted = [...eligible].sort((a, b) => {
+    const sortedCatalog = [...eligibleCatalog].sort((a, b) => {
       const tierDiff = getTier(b) - getTier(a);
       if (tierDiff !== 0) return tierDiff;
       const freshDiff =
@@ -128,8 +288,33 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       if (freshDiff !== 0) return freshDiff;
       return (b.popularity || 0) - (a.popularity || 0);
     });
-    return sorted.slice(0, MAX_HERO_SLIDES);
-  }, [movies, movie]);
+
+    for (const item of sortedCatalog) {
+      slides.push({
+        id: item.id,
+        title: item.title || '',
+        genres: Array.isArray(item.genres) ? item.genres : [],
+        heroBannerUrl: (item.heroBannerUrl || '').trim(),
+        backdropUrl: (item.backdropUrl || '').trim(),
+        posterUrl: (item.posterUrl || '').trim(),
+        releaseYear: item.releaseYear || 0,
+        rating: (item.rating || '').trim(),
+        imdbRating: typeof item.imdbRating === 'number' ? item.imdbRating : 0,
+        runtimeDisplay: sanitizeHeroRuntimeText(item.runtime, item.duration),
+        language: resolveLanguageLabel(item.language, item.originalLanguage),
+        synopsis: (item.synopsis || '').trim(),
+        tagline: (item.tagline || '').trim(),
+        watchUrl: '',
+        moreInfoUrl: '',
+        type: item.type || 'movie',
+        isCustomBanner: false,
+        sourceMovie: item,
+        themeInput: item
+      });
+    }
+
+    return slides.slice(0, MAX_HERO_SLIDES);
+  }, [customHeroBanners, migrationState, movies, movie]);
 
   useEffect(() => {
     if (heroPool.length > 0 && activeIndex >= heroPool.length) {
@@ -137,76 +322,153 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
     }
   }, [heroPool.length, activeIndex]);
 
+  const resetTimer = useCallback(() => {
+    if (timerRef.current) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (heroPool.length <= 1 || isPaused || prefersReducedMotion) return;
+    timerRef.current = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % heroPool.length);
+    }, AUTO_SLIDE_MS);
+  }, [heroPool.length, isPaused, prefersReducedMotion]);
+
+  useEffect(() => {
+    resetTimer();
+    return () => {
+      if (timerRef.current) {
+        window.clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [resetTimer]);
+
   const handleNext = useCallback(() => {
     if (heroPool.length <= 1) return;
-    setActiveIndex(prev => (prev + 1) % heroPool.length);
-  }, [heroPool.length]);
+    setActiveIndex((prev) => (prev + 1) % heroPool.length);
+    resetTimer();
+  }, [heroPool.length, resetTimer]);
 
   const handlePrev = useCallback(() => {
     if (heroPool.length <= 1) return;
-    setActiveIndex(prev => (prev - 1 + heroPool.length) % heroPool.length);
-  }, [heroPool.length]);
+    setActiveIndex((prev) => (prev - 1 + heroPool.length) % heroPool.length);
+    resetTimer();
+  }, [heroPool.length, resetTimer]);
 
   useEffect(() => {
-    if (heroPool.length <= 1 || isPaused || prefersReducedMotion) return;
-    const timer = window.setInterval(() => {
-      setActiveIndex(prev => (prev + 1) % heroPool.length);
-    }, AUTO_SLIDE_MS);
-    return () => window.clearInterval(timer);
-  }, [heroPool.length, isPaused, prefersReducedMotion]);
+    if (heroPool.length <= 1) return;
+    heroPool.forEach((slide) => {
+      const url = slide.heroBannerUrl || slide.backdropUrl || slide.posterUrl;
+      if (url) {
+        const pre = new Image();
+        pre.src = getOptimizedImageUrl(url, 1600);
+      }
+    });
+  }, [heroPool]);
 
-  const activeMovie = heroPool[activeIndex] || movie;
-  if (!activeMovie || !activeMovie.title) {
+  const activeSlide = heroPool[activeIndex] || null;
+
+  const formattedTitle = useMemo(() => {
+    return formatMovieTitle(activeSlide?.title || '');
+  }, [activeSlide?.title]);
+
+  const activeImageSource = useMemo(() => {
+    if (!activeSlide) return { url: '', kind: 'none' as const };
+    if (!failedImages[`hb_${activeSlide.id}`] && activeSlide.heroBannerUrl) {
+      return {
+        url: getOptimizedImageUrl(activeSlide.heroBannerUrl, 1800),
+        kind: 'heroBanner' as const
+      };
+    }
+    if (!failedImages[`bd_${activeSlide.id}`] && activeSlide.backdropUrl) {
+      return {
+        url: getOptimizedImageUrl(activeSlide.backdropUrl, 1600),
+        kind: 'backdrop' as const
+      };
+    }
+    if (!failedImages[`ps_${activeSlide.id}`] && activeSlide.posterUrl) {
+      return {
+        url: getOptimizedImageUrl(activeSlide.posterUrl, 1200),
+        kind: 'poster' as const
+      };
+    }
+    return { url: '', kind: 'none' as const };
+  }, [activeSlide, failedImages]);
+
+  const heroImageUrl = activeImageSource.url;
+  const isCustomHeroBanner = activeImageSource.kind === 'heroBanner';
+  const activeSlideId = activeSlide?.id || '';
+
+  useEffect(() => {
+    if (!activeSlideId || !heroImageUrl || artworkMoods[activeSlideId]) return;
+    let cancelled = false;
+    void analyzeImageArtworkMood(heroImageUrl).then((mood) => {
+      if (!cancelled && mood) {
+        setArtworkMoods((prev) =>
+          prev[activeSlideId] ? prev : { ...prev, [activeSlideId]: mood }
+        );
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSlideId, heroImageUrl, artworkMoods]);
+
+  const heroTheme = useMemo(() => {
+    return detectHeroTheme(
+      activeSlide?.themeInput || null,
+      activeSlide?.id ? artworkMoods[activeSlide.id] : null
+    );
+  }, [activeSlide, artworkMoods]);
+
+  if (!activeSlide || !activeSlide.title) {
     return (
-      <section className="relative w-full overflow-hidden bg-[#050509] min-h-[420px] flex items-center justify-center px-4 text-center">
+      <section className="relative w-full overflow-hidden bg-[#050509] min-h-[340px] flex items-center justify-center px-4 text-center">
         <div className="flex flex-col items-center gap-3 max-w-md">
-          <Film className="w-12 h-12 text-[#E50935]/60" />
-          <h2 className="cine-section-heading text-2xl text-white">No featured content available yet.</h2>
-          <p className="text-xs text-[#B8B4BC]">Add or publish movies and TV series through your Admin Panel to showcase them here.</p>
+          <div className="w-12 h-12 rounded-full bg-[#E50935]/15 border border-[#E50935]/30 flex items-center justify-center">
+            <Play className="w-5 h-5 text-[#E50935]" />
+          </div>
+          <h2 className="cine-section-heading text-xl sm:text-2xl text-white">No featured content available yet.</h2>
+          <p className="text-xs text-[#B8B4BC]">Add or activate Hero Banners through your Admin Panel to showcase them here.</p>
         </div>
       </section>
     );
   }
-  const titleParts = useMemo(() => splitDramaticTitle(activeMovie.title || ''), [activeMovie.title]);
 
   const total = heroPool.length;
-  const saved = isInWatchlist(activeMovie.id);
+  const linkedMovie = activeSlide.sourceMovie;
+  const saved = linkedMovie ? isInWatchlist(linkedMovie.id) : false;
   const hasStream = Boolean(
-    activeMovie.hasStreamingSource ||
-      activeMovie.streamUrl ||
-      (activeMovie.videoSources && activeMovie.videoSources.length > 0)
+    linkedMovie &&
+      (linkedMovie.hasStreamingSource ||
+        linkedMovie.streamUrl ||
+        (linkedMovie.videoSources && linkedMovie.videoSources.length > 0))
   );
 
-  const heroImageUrl = useMemo(() => {
-    if (!failedImages[`bd_${activeMovie.id}`] && activeMovie.backdropUrl) {
-      return getOptimizedImageUrl(activeMovie.backdropUrl, 1600);
-    }
-    if (!failedImages[`ps_${activeMovie.id}`] && activeMovie.posterUrl) {
-      return getOptimizedImageUrl(activeMovie.posterUrl, 1200);
-    }
-    return '';
-  }, [activeMovie, failedImages]);
-
   const isPortraitArtwork =
-    !activeMovie.backdropUrl ||
-    Boolean(failedImages[`bd_${activeMovie.id}`]) ||
-    Boolean(heroImageUrl && portraitAspectByUrl[heroImageUrl]);
+    !isCustomHeroBanner &&
+    (activeImageSource.kind === 'poster' ||
+      !activeSlide.backdropUrl ||
+      Boolean(failedImages[`bd_${activeSlide.id}`]) ||
+      Boolean(heroImageUrl && portraitAspectByUrl[heroImageUrl]));
 
   const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
     if (!heroImageUrl || img.naturalWidth <= 0 || img.naturalHeight <= 0) return;
-    const isPortraitOrSquare = img.naturalHeight > img.naturalWidth * 0.92;
-    setPortraitAspectByUrl(prev => {
+    const isPortraitOrSquare = img.naturalHeight > img.naturalWidth * 0.95;
+    setPortraitAspectByUrl((prev) => {
       if (prev[heroImageUrl] === isPortraitOrSquare) return prev;
       return { ...prev, [heroImageUrl]: isPortraitOrSquare };
     });
   };
 
   const handleImageError = () => {
-    if (activeMovie.backdropUrl && !failedImages[`bd_${activeMovie.id}`]) {
-      setFailedImages(prev => ({ ...prev, [`bd_${activeMovie.id}`]: true }));
-    } else if (activeMovie.posterUrl && !failedImages[`ps_${activeMovie.id}`]) {
-      setFailedImages(prev => ({ ...prev, [`ps_${activeMovie.id}`]: true }));
+    if (activeImageSource.kind === 'heroBanner' && !failedImages[`hb_${activeSlide.id}`]) {
+      setFailedImages((prev) => ({ ...prev, [`hb_${activeSlide.id}`]: true }));
+    } else if (activeSlide.backdropUrl && !failedImages[`bd_${activeSlide.id}`]) {
+      setFailedImages((prev) => ({ ...prev, [`bd_${activeSlide.id}`]: true }));
+    } else if (activeSlide.posterUrl && !failedImages[`ps_${activeSlide.id}`]) {
+      setFailedImages((prev) => ({ ...prev, [`ps_${activeSlide.id}`]: true }));
     }
   };
 
@@ -235,17 +497,69 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
     }
   };
 
-  const leadTalent =
-    activeMovie.cast?.[0]?.name ||
-    activeMovie.director ||
-    (activeMovie.type === 'tv' ? 'Featured Series' : 'Featured Premiere');
+  const handleSelectIndex = (idx: number) => {
+    setActiveIndex(idx);
+    resetTimer();
+  };
 
-  const topGenres = (activeMovie.genres || []).slice(0, 3);
-  const runtimeDisplay = (activeMovie.runtime || activeMovie.duration || '').trim();
+  const handlePrimaryWatch = () => {
+    const customWatch = activeSlide.watchUrl;
+    if (customWatch && customWatch.startsWith('/')) {
+      onNavigatePath?.(customWatch);
+      return;
+    }
+    if (linkedMovie) {
+      if (hasStream) onPlay(linkedMovie);
+      else onDetails(linkedMovie);
+    } else {
+      onSearchTitle?.(activeSlide.title);
+    }
+  };
+
+  const handleMoreInfo = () => {
+    const customInfo = activeSlide.moreInfoUrl;
+    if (customInfo && customInfo.startsWith('/')) {
+      onNavigatePath?.(customInfo);
+      return;
+    }
+    if (linkedMovie) {
+      onDetails(linkedMovie);
+    } else {
+      onSearchTitle?.(activeSlide.title);
+    }
+  };
+
+  const displayGenres = activeSlide.isCustomBanner
+    ? activeSlide.genres
+    : activeSlide.genres.slice(0, 3);
+
+  const showImdb = activeSlide.imdbRating > 0;
+  const showYear = activeSlide.releaseYear > 0;
+  const showRating = Boolean(activeSlide.rating);
+  const showRuntime = Boolean(activeSlide.runtimeDisplay);
+  const showLanguage = Boolean(activeSlide.language);
+
+  const hasPrecedingMetadata =
+    showImdb || showYear || showRating || showRuntime || showLanguage;
+
+  const kickerLabel = activeSlide.isCustomBanner
+    ? activeSlide.type === 'tv'
+      ? 'Featured Series'
+      : 'Featured'
+    : activeSlide.type === 'tv'
+      ? heroTheme.kickerText.replace('Movie', 'Series').replace('Premiere', 'Series')
+      : heroTheme.kickerText;
+
+  const watchIsExternal = isExternalHttpUrl(activeSlide.watchUrl);
+  const infoIsExternal = isExternalHttpUrl(activeSlide.moreInfoUrl);
+
+  const watchBtnClass = `px-4 sm:px-5 py-2 sm:py-2.5 rounded-full font-bold text-xs sm:text-[13px] text-white flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[42px] ${heroTheme.primaryButtonGradient} border ${heroTheme.primaryButtonBorder} transition-all duration-300 hover:brightness-110 hover:scale-[1.03] active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer`;
+  const infoBtnClass =
+    'px-4 py-2 sm:py-2.5 rounded-full text-white font-semibold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[42px] bg-[#12101F]/80 hover:bg-[#1C1832] border border-white/15 hover:border-white/40 backdrop-blur-md transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer';
 
   return (
     <section
-      aria-label="Featured movies showcase"
+      aria-label="Featured movie showcase"
       tabIndex={0}
       onKeyDown={handleKeyDown}
       onMouseEnter={() => setIsPaused(true)}
@@ -254,163 +568,265 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       onBlurCapture={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="relative w-full overflow-hidden bg-[#050509] min-h-[475px] sm:min-h-[520px] lg:min-h-[580px] xl:min-h-[620px] 2xl:min-h-[660px] flex items-end sm:items-center focus:outline-none"
+      className="relative w-full overflow-hidden bg-[#06050B] min-h-[340px] sm:min-h-[380px] md:aspect-[2.7/1] md:min-h-[380px] lg:aspect-[3/1] lg:min-h-[410px] lg:max-h-[500px] flex flex-col justify-end focus:outline-none"
     >
-      {/* Locked Cinematic Black + Red + Electric Blue + Purple Stage */}
+      {/* Full-Width 3:1 Cinematic Background Artwork & Dynamic Mood Atmospherics */}
       <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
-        {/* Ambient Electric Blue & Crimson/Purple Atmospheric Halos Behind Stage (never covering artwork face) */}
         <div
-          className="absolute -top-24 left-[18%] w-[460px] h-[460px] rounded-full blur-[130px] opacity-35"
-          style={{ backgroundColor: 'rgba(229, 9, 53, 0.45)' }}
+          className="absolute top-6 left-[8%] w-[420px] h-[420px] rounded-full blur-[130px] opacity-30 transition-all duration-700 pointer-events-none"
+          style={{ backgroundColor: heroTheme.nebulaLeft }}
         />
         <div
-          className="absolute top-6 right-[28%] w-[440px] h-[440px] rounded-full blur-[135px] opacity-35"
-          style={{ backgroundColor: 'rgba(59, 130, 246, 0.4)' }}
-        />
-        <div
-          className="absolute -bottom-16 right-[4%] w-[420px] h-[420px] rounded-full blur-[130px] opacity-30"
-          style={{ backgroundColor: 'rgba(139, 92, 246, 0.42)' }}
+          className="absolute top-4 right-[10%] w-[420px] h-[420px] rounded-full blur-[140px] opacity-30 transition-all duration-700 pointer-events-none"
+          style={{ backgroundColor: heroTheme.nebulaRight }}
         />
 
         {heroImageUrl ? (
-          <img
-            key={heroImageUrl}
-            src={heroImageUrl}
-            alt={getDescriptivePosterAlt(activeMovie)}
-            fetchPriority="high"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onLoad={handleImageLoad}
-            onError={handleImageError}
-            className={`absolute inset-y-0 right-0 h-full transition-opacity duration-500 ${
-              isPortraitArtwork
-                ? 'w-full sm:w-[62%] lg:w-[50%] xl:w-[46%] object-cover object-[center_14%] sm:object-[center_16%] lg:[mask-image:linear-gradient(to_left,black_64%,rgba(0,0,0,0.48)_84%,transparent_100%)]'
-                : 'w-full lg:w-[82%] xl:w-[78%] object-cover object-[center_14%] sm:object-[62%_18%] lg:[mask-image:linear-gradient(to_left,black_68%,rgba(0,0,0,0.52)_85%,transparent_100%)]'
-            }`}
-          />
+          isPortraitArtwork ? (
+            <>
+              <img
+                key={`${heroImageUrl}_bg`}
+                src={heroImageUrl}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover object-center blur-2xl scale-110 opacity-65 transition-opacity duration-700"
+              />
+              <div
+                className="absolute inset-y-0 right-0 sm:right-6 md:right-12 lg:right-20 w-[64%] sm:w-[44%] md:w-[38%] lg:w-[34%] h-full overflow-hidden"
+                style={{
+                  maskImage: 'linear-gradient(to right, transparent 0%, black 22%, black 88%, transparent 100%)',
+                  WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 22%, black 88%, transparent 100%)'
+                }}
+              >
+                <img
+                  key={heroImageUrl}
+                  src={heroImageUrl}
+                  alt={getDescriptivePosterAlt(activeSlide.themeInput)}
+                  fetchPriority="high"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  onLoad={handleImageLoad}
+                  onError={handleImageError}
+                  className="w-full h-full object-cover object-top transition-opacity duration-700 ease-out"
+                />
+              </div>
+            </>
+          ) : (
+            <img
+              key={heroImageUrl}
+              src={heroImageUrl}
+              alt={getDescriptivePosterAlt(activeSlide.themeInput)}
+              fetchPriority="high"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onLoad={handleImageLoad}
+              onError={handleImageError}
+              className="absolute inset-0 w-full h-full object-cover object-[center_24%] transition-opacity duration-700 ease-out"
+            />
+          )
         ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-[#1A0810] via-[#0C0B16] to-[#050509] flex items-center justify-end pr-20 opacity-40">
-            <Film className="w-40 h-40 text-[#E50935]/30" />
+          <div className="absolute inset-0 bg-gradient-to-br from-[#1A0B2E] via-[#0B0914] to-[#050509] flex items-center justify-end pr-20 opacity-40">
+            <Play className="w-32 h-32 text-[#8B5CF6]/20" />
           </div>
         )}
 
-        {/* Smooth Multi-Stop Dark Left Scrim for Crisp Text Contrast Without Altering Artwork Colors */}
-        <div className="hidden sm:block absolute inset-0 bg-gradient-to-r from-[#050509] via-[#050509]/72 lg:via-[#050509]/42 to-transparent" />
-        <div className="hidden lg:block absolute inset-y-0 left-0 w-[52%] bg-gradient-to-r from-[#050509] via-[#050509]/80 to-transparent" />
-        <div className="sm:hidden absolute inset-0 bg-gradient-to-t from-[#050509] via-[#050509]/70 to-[#050509]/25" />
-
-        {/* Top & Bottom Seamless Vignettes */}
-        <div className="absolute inset-x-0 bottom-0 h-36 sm:h-32 bg-gradient-to-t from-[#050509] via-[#050509]/85 sm:via-[#050509]/80 to-transparent" />
-        <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#050509]/75 to-transparent" />
+        {/* Targeted Scrims: Keep Full Artwork Bright & Sharp, Darken Only Behind Lower-Left Text */}
+        <div
+          className={`sm:hidden absolute inset-0 ${
+            heroTheme.scrimStrong
+              ? 'bg-[radial-gradient(ellipse_110%_75%_at_35%_95%,rgba(5,5,9,0.82)_0%,rgba(5,5,9,0.48)_48%,transparent_80%)]'
+              : 'bg-[radial-gradient(ellipse_110%_72%_at_35%_95%,rgba(5,5,9,0.72)_0%,rgba(5,5,9,0.36)_46%,transparent_76%)]'
+          }`}
+        />
+        <div
+          className={`hidden sm:block absolute inset-0 ${
+            heroTheme.scrimStrong
+              ? 'bg-[radial-gradient(ellipse_62%_78%_at_14%_92%,rgba(5,5,9,0.82)_0%,rgba(5,5,9,0.48)_46%,transparent_78%)]'
+              : 'bg-[radial-gradient(ellipse_58%_74%_at_14%_92%,rgba(5,5,9,0.72)_0%,rgba(5,5,9,0.36)_44%,transparent_75%)]'
+          }`}
+        />
+        <div className="absolute inset-x-0 bottom-0 h-16 sm:h-20 bg-gradient-to-t from-[#050509]/85 via-[#050509]/30 to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-10 sm:h-12 bg-gradient-to-b from-[#050509]/28 to-transparent" />
       </div>
 
-      {/* Left-Side Movie Information */}
-      <div className="relative z-10 max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full px-5 sm:px-12 md:px-12 pt-24 sm:pt-24 pb-16 sm:pb-20">
-        <div key={activeMovie.id} className="hero-text-fade max-w-xl flex flex-col items-start gap-2 sm:gap-2.5">
-          {leadTalent && (
-            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.34em] text-white/90 drop-shadow">
-              {leadTalent}
-            </span>
-          )}
-
-          {/* Condensed Cinematic Title (White Primary + Crimson Final Accent) */}
-          <h1
-            className="cv-hero-title uppercase text-white text-[clamp(2.25rem,9vw,3rem)] sm:text-[clamp(2.85rem,6.3vw,5.15rem)] leading-[0.9] sm:leading-[0.88] max-w-xl"
-            style={{ textShadow: '0 10px 30px rgba(0, 0, 0, 0.94), 0 2px 10px rgba(0, 0, 0, 0.85)' }}
+      {/* Lower-Left Movie Information & Action Buttons */}
+      <div className="relative z-10 max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full px-5 sm:px-10 md:px-12 pt-20 sm:pt-24 pb-11 sm:pb-12 lg:pb-14">
+        <div key={activeSlide.id} className="hero-text-fade max-w-lg lg:max-w-xl flex flex-col items-start gap-1.5 sm:gap-2">
+          {/* Dynamic Theme Kicker Badge */}
+          <div
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full ${heroTheme.badgeBg} border ${heroTheme.badgeBorder} backdrop-blur-md transition-all duration-500`}
+            style={{ boxShadow: heroTheme.badgeShadow }}
           >
-            <span>{titleParts.main}</span>
-            {titleParts.accent && (
-              <>
-                {' '}
-                <span className="text-[#E50935]">
-                  {titleParts.accent}
-                </span>
-              </>
-            )}
-            {titleParts.suffix && (
-              <span className="text-[0.54em] tracking-[0.08em] text-white/85 align-middle ml-2">
-                {titleParts.suffix}
+            <Star className={`w-3 h-3 ${heroTheme.badgeIconColor}`} />
+            <span className="text-[10px] sm:text-[11px] font-bold text-white tracking-wider uppercase">
+              {kickerLabel}
+            </span>
+          </div>
+
+          {/* Movie Title */}
+          <h1
+            className="text-xl sm:text-3xl lg:text-[38px] leading-[1.08] text-white [text-wrap:balance] drop-shadow-[0_4px_16px_rgba(0,0,0,0.95)] max-w-xl select-none transition-all duration-300"
+            style={{
+              fontFamily: LOCKED_HERO_FONT_FAMILY,
+              fontWeight: LOCKED_HERO_FONT_WEIGHT,
+              letterSpacing: LOCKED_HERO_LETTER_SPACING
+            }}
+          >
+            <span className="text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
+              {formattedTitle.main}
+            </span>
+            {formattedTitle.subtitle && (
+              <span
+                className="block text-base sm:text-xl lg:text-2xl font-bold mt-0.5 tracking-normal transition-colors duration-500"
+                style={{
+                  color: heroTheme.line2Color,
+                  textShadow: heroTheme.line2Glow
+                }}
+              >
+                {formattedTitle.subtitle}
               </span>
             )}
           </h1>
 
-          {/* Tagline */}
-          {activeMovie.tagline?.trim() && (
-            <p className="text-[11px] sm:text-sm font-semibold italic uppercase tracking-[0.22em] sm:tracking-[0.26em] text-white/90 drop-shadow">
-              {activeMovie.tagline.trim()}
-            </p>
+          {/* Clean Metadata & Genre Row */}
+          {(hasPrecedingMetadata || displayGenres.length > 0) && (
+            <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs font-medium text-white/95 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]">
+              {showImdb && (
+                <span className="inline-flex items-center gap-1 font-bold text-amber-400 tabular-nums">
+                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                  <span>{activeSlide.imdbRating.toFixed(1)}</span>
+                </span>
+              )}
+              {showYear && (
+                <>
+                  {showImdb && (
+                    <span className="text-white/30 select-none" aria-hidden="true">·</span>
+                  )}
+                  <span className="text-white/85 tabular-nums">{activeSlide.releaseYear}</span>
+                </>
+              )}
+              {showRating && (
+                <>
+                  {(showImdb || showYear) && (
+                    <span className="text-white/30 select-none" aria-hidden="true">·</span>
+                  )}
+                  <span className="px-1.5 py-0.5 rounded border border-white/20 bg-white/10 text-[10px] font-bold uppercase tracking-wider text-white/90">
+                    {activeSlide.rating}
+                  </span>
+                </>
+              )}
+              {showRuntime && (
+                <>
+                  {(showImdb || showYear || showRating) && (
+                    <span className="text-white/30 select-none" aria-hidden="true">·</span>
+                  )}
+                  <span className="text-white/75">{activeSlide.runtimeDisplay}</span>
+                </>
+              )}
+              {showLanguage && (
+                <>
+                  {(showImdb || showYear || showRating || showRuntime) && (
+                    <span className="text-white/30 select-none" aria-hidden="true">·</span>
+                  )}
+                  <span className="text-white/85">{activeSlide.language}</span>
+                </>
+              )}
+              {displayGenres.length > 0 && (
+                <>
+                  {hasPrecedingMetadata && (
+                    <span className="text-white/30 select-none" aria-hidden="true">·</span>
+                  )}
+                  <span
+                    className="font-semibold transition-colors duration-300"
+                    style={{ color: heroTheme.line2Color }}
+                  >
+                    {displayGenres.join(' · ')}
+                  </span>
+                </>
+              )}
+            </div>
           )}
 
-          {/* Metadata Strip + Rating + Rounded Genre Chips */}
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11.5px] sm:text-xs font-semibold text-white/88 pt-0.5">
-            {typeof activeMovie.imdbRating === 'number' && activeMovie.imdbRating > 0 && (
-              <span className="inline-flex items-center gap-1 text-amber-400 font-bold tabular-nums">
-                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                <span>{activeMovie.imdbRating.toFixed(1)}</span>
-              </span>
-            )}
-            {activeMovie.releaseYear > 0 && (
-              <span className="inline-flex items-center gap-1 tabular-nums">
-                <Calendar className="w-3.5 h-3.5 text-white/75" />
-                <span>{activeMovie.releaseYear}</span>
-              </span>
-            )}
-            {activeMovie.rating && (
-              <span className="px-1.5 py-0.5 rounded border border-white/30 bg-white/[0.06] text-[10px] font-bold uppercase leading-none">
-                {activeMovie.rating}
-              </span>
-            )}
-            {runtimeDisplay && (
-              <span className="hidden xs:inline-flex items-center gap-1 text-white/85">
-                <Clock className="w-3.5 h-3.5 text-white/75" />
-                <span>{runtimeDisplay}</span>
-              </span>
-            )}
-            {topGenres.map((genre, idx) => (
-              <span
-                key={genre}
-                className={`${idx >= 2 ? 'hidden sm:inline-flex' : 'inline-flex'} px-2 sm:px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-[#3B82F6]/30 text-[10.5px] sm:text-[11px] font-medium text-white/90 backdrop-blur-md`}
+          {/* Concise Synopsis / Description */}
+          {activeSlide.synopsis ? (
+            <p className="text-xs sm:text-[13px] text-white/80 line-clamp-1 sm:line-clamp-2 leading-relaxed max-w-md drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+              {activeSlide.synopsis}
+            </p>
+          ) : activeSlide.tagline ? (
+            <p className="text-xs sm:text-[13px] italic text-white/85 line-clamp-1 sm:line-clamp-2 max-w-md leading-relaxed drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+              &ldquo;{activeSlide.tagline}&rdquo;
+            </p>
+          ) : null}
+
+          {/* Lower-Left Action Buttons */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 pt-1">
+            {watchIsExternal ? (
+              <a
+                href={activeSlide.watchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={watchBtnClass}
+                style={{ boxShadow: heroTheme.primaryButtonShadow }}
               >
-                {genre}
-              </span>
-            ))}
-          </div>
+                <Play className="w-3.5 h-3.5 fill-white" />
+                <span>Watch Now</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={handlePrimaryWatch}
+                className={watchBtnClass}
+                style={{ boxShadow: heroTheme.primaryButtonShadow }}
+              >
+                <Play className="w-3.5 h-3.5 fill-white" />
+                <span>Watch Now</span>
+              </button>
+            )}
 
-          {activeMovie.synopsis && (
-            <p className="text-xs sm:text-[14px] text-white/82 max-w-lg line-clamp-2 sm:line-clamp-3 leading-relaxed drop-shadow mt-0.5">
-              {activeMovie.synopsis}
-            </p>
-          )}
+            {infoIsExternal ? (
+              <a
+                href={activeSlide.moreInfoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={infoBtnClass}
+              >
+                <Info className="w-3.5 h-3.5 text-white/90" />
+                <span>More Info</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={handleMoreInfo}
+                className={infoBtnClass}
+              >
+                <Info className="w-3.5 h-3.5 text-white/90" />
+                <span>More Info</span>
+              </button>
+            )}
 
-          {/* Primary Actions Matching Approved Screenshot */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 pt-1.5 sm:pt-2">
-            <button
-              type="button"
-              onClick={() => (hasStream ? onPlay(activeMovie) : onDetails(activeMovie))}
-              className="px-5 sm:px-6 py-2.5 rounded-full font-bold text-xs sm:text-sm text-white flex items-center justify-center gap-2 min-h-[42px] bg-gradient-to-r from-[#FF1744] via-[#E50935] to-[#C8102E] border border-[#FF7A98]/45 shadow-[0_0_24px_rgba(229,9,53,0.58),inset_0_1px_0_rgba(255,255,255,0.35)] transition-all duration-200 hover:brightness-110 hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
-            >
-              <Play className="w-4 h-4 fill-white" />
-              <span>Watch Now</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onDetails(activeMovie)}
-              className="cv-liquid-control px-4 sm:px-5 py-2.5 rounded-full text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 min-h-[42px] hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
-            >
-              <Info className="w-4 h-4" />
-              <span>More Info</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => toggleWatchlist(activeMovie.id)}
-              aria-label={saved ? `Remove ${activeMovie.title} from watchlist` : `Add ${activeMovie.title} to watchlist`}
-              title={saved ? 'In Watchlist' : 'Add to Watchlist'}
-              className="cv-liquid-control w-[42px] h-[42px] rounded-xl text-white flex items-center justify-center shrink-0"
-            >
-              {saved ? <Check className="w-4 h-4 text-emerald-400" /> : <Bookmark className="w-4 h-4" />}
-            </button>
+            {linkedMovie && (
+              <button
+                type="button"
+                onClick={() => toggleWatchlist(linkedMovie.id)}
+                aria-label={saved ? `Remove ${activeSlide.title} from watchlist` : `Add ${activeSlide.title} to watchlist`}
+                title={saved ? 'In Watchlist' : 'Add to Watchlist'}
+                className="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full text-white font-semibold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[42px] bg-[#12101F]/80 hover:bg-[#1C1832] border border-white/15 hover:border-white/40 backdrop-blur-md transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {saved ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="hidden md:inline">In Watchlist</span>
+                  </>
+                ) : (
+                  <>
+                    <Bookmark className="w-3.5 h-3.5 text-white/90" />
+                    <span className="hidden md:inline">Watchlist</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -422,7 +838,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             type="button"
             onClick={handlePrev}
             aria-label="Previous featured movie"
-            className="cv-liquid-control absolute left-2.5 sm:left-2.5 xl:left-[max(0.75rem,calc((100vw-1440px)/2+0.5rem))] 2xl:left-[max(1rem,calc((100vw-1600px)/2+0.5rem))] top-[34%] sm:top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full text-white flex items-center justify-center hover:scale-105 active:scale-95"
+            className="absolute left-2.5 sm:left-4 xl:left-6 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/45 hover:bg-black/75 border border-white/15 hover:border-white/40 backdrop-blur-md text-white flex items-center justify-center shadow-[0_4px_20px_rgba(0,0,0,0.6)] transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
@@ -431,14 +847,14 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             type="button"
             onClick={handleNext}
             aria-label="Next featured movie"
-            className="cv-liquid-control absolute right-2.5 sm:right-2.5 xl:right-[max(0.75rem,calc((100vw-1440px)/2+0.5rem))] 2xl:right-[max(1rem,calc((100vw-1600px)/2+0.5rem))] top-[34%] sm:top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full text-white flex items-center justify-center hover:scale-105 active:scale-95"
+            className="absolute right-2.5 sm:right-4 xl:right-6 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/45 hover:bg-black/75 border border-white/15 hover:border-white/40 backdrop-blur-md text-white flex items-center justify-center shadow-[0_4px_20px_rgba(0,0,0,0.6)] transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
           >
             <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
 
-          {/* Bottom-Right Slider Pagination Indicators */}
+          {/* Lower-Right Slide Indicators */}
           <div
-            className="absolute bottom-9 sm:bottom-10 right-4 sm:right-6 md:right-12 xl:right-[max(3rem,calc((100vw-1440px)/2+3rem))] 2xl:right-[max(3rem,calc((100vw-1600px)/2+3rem))] z-20 flex items-center gap-1.5"
+            className="absolute bottom-10 sm:bottom-12 right-5 sm:right-10 md:right-12 z-20 flex items-center gap-1.5 sm:gap-2"
             role="tablist"
             aria-label="Featured movie slides"
           >
@@ -450,16 +866,17 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                   type="button"
                   role="tab"
                   aria-selected={isActive}
-                  aria-label={`Show ${item.title}`}
-                  onClick={() => setActiveIndex(idx)}
-                  className="p-1 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#E50935] rounded"
+                  aria-label={`Slide ${idx + 1}: ${item.title}`}
+                  onClick={() => handleSelectIndex(idx)}
+                  className="p-1 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-white/50 rounded cursor-pointer"
                 >
                   <span
-                    className={`block h-2 rounded-full transition-all duration-300 ${
+                    className={`block h-1.5 sm:h-2 rounded-full transition-all duration-300 ${
                       isActive
-                        ? 'w-7 bg-[#E50935] shadow-[0_0_12px_rgba(229,9,53,0.9)]'
-                        : 'w-2 bg-white/40 hover:bg-white/75'
+                        ? `w-6 sm:w-8 ${heroTheme.activeIndicatorGradient}`
+                        : 'w-2 bg-white/35 hover:bg-white/70'
                     }`}
+                    style={isActive ? { boxShadow: heroTheme.activeIndicatorShadow } : undefined}
                   />
                 </button>
               );
@@ -470,4 +887,3 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
     </section>
   );
 };
-

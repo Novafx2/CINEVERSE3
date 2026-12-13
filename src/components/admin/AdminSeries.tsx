@@ -54,6 +54,7 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [posterUploadState, setPosterUploadState] = useState<ImageUploadState>({ uploading: false, error: null });
   const [backdropUploadState, setBackdropUploadState] = useState<ImageUploadState>({ uploading: false, error: null });
+  const [heroBannerUploadState, setHeroBannerUploadState] = useState<ImageUploadState>({ uploading: false, error: null });
   const [episodeUploadState, setEpisodeUploadState] = useState<ImageUploadState>({ uploading: false, error: null });
   const [isMetadataFetcherOpen, setIsMetadataFetcherOpen] = useState(false);
   const seriesDetailsRef = useRef<HTMLDivElement | null>(null);
@@ -152,10 +153,12 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
       director: '',
       posterUrl: '',
       backdropUrl: '',
+      heroBannerUrl: '',
       trailerUrl: '',
       status: 'published',
       publishingStatus: 'published',
       featured: false,
+      heroFeatured: false,
       trending: false,
       seasons: [
         {
@@ -209,10 +212,12 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
         director: initialAssistantDraft.director || '',
         posterUrl: initialAssistantDraft.posterUrl || '',
         backdropUrl: initialAssistantDraft.posterUrl || '',
+        heroBannerUrl: '',
         trailerUrl: '',
         status: 'published',
         publishingStatus: 'published',
         featured: false,
+        heroFeatured: false,
         trending: false,
         seasons: [
           {
@@ -251,26 +256,33 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
     setEditingSeries(JSON.parse(JSON.stringify(series)));
   };
 
-  const anySeriesUploadInProgress = posterUploadState.uploading || backdropUploadState.uploading;
-  const anySeriesUploadFailed = Boolean(posterUploadState.error || backdropUploadState.error);
+  const anySeriesUploadInProgress =
+    posterUploadState.uploading || backdropUploadState.uploading || heroBannerUploadState.uploading;
+  const anySeriesUploadFailed = Boolean(
+    posterUploadState.error || backdropUploadState.error || heroBannerUploadState.error
+  );
 
   const handleSaveSeries = async (e: React.FormEvent, forceStatus?: 'published' | 'draft') => {
     e.preventDefault();
     if (!editingSeries || !editingSeries.title) return;
     if (anySeriesUploadInProgress) {
-      setErrorMessage('Please wait for the series poster or backdrop upload to finish before saving.');
+      setErrorMessage('Please wait for the series image upload to finish before saving.');
       return;
     }
     if (anySeriesUploadFailed) {
-      setErrorMessage('Series poster or backdrop upload failed. Please retry or remove the failed image before saving.');
+      setErrorMessage('Series image upload failed. Please retry or remove the failed image before saving.');
       return;
     }
 
     try {
       const statusToSave = forceStatus || editingSeries.status || 'published';
+      const cleanHeroBannerUrl = (editingSeries.heroBannerUrl || '').trim();
       const updatedSeries: MovieItem = {
         ...(editingSeries as MovieItem),
         slug: editingSeries.slug || editingSeries.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
+        heroBannerUrl: cleanHeroBannerUrl,
+        heroBannerPublicId: cleanHeroBannerUrl ? editingSeries.heroBannerPublicId : undefined,
+        heroFeatured: Boolean(editingSeries.heroFeatured),
         status: statusToSave,
         publishingStatus: statusToSave,
         updatedAt: new Date().toISOString()
@@ -917,6 +929,34 @@ export const AdminSeries: React.FC<AdminSeriesProps> = ({
                   onPublicIdChange={(pubId) => setEditingSeries(prev => (prev ? { ...prev, backdropPublicId: pubId } : prev))}
                   onUploadStateChange={setBackdropUploadState}
                   aspect="backdrop"
+                />
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-[#16070d] border border-red-500/20 flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs font-bold text-slate-200 uppercase">
+                    Homepage Hero Banner (Optional 3:1 Wide)
+                  </span>
+                  <label className="flex items-center gap-2 cursor-pointer text-xs text-amber-300 font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={editingSeries.heroFeatured || false}
+                      onChange={(e) => setEditingSeries({ ...editingSeries, heroFeatured: e.target.checked })}
+                      className="accent-[#e11d48] rounded"
+                    />
+                    <span>Pin to Hero Banner</span>
+                  </label>
+                </div>
+                <ImageUploadField
+                  label="Custom Series Hero Banner (3:1 Wide)"
+                  folder="hero_banners"
+                  contentId={editingSeries.id || 'series'}
+                  value={editingSeries.heroBannerUrl || ''}
+                  publicId={editingSeries.heroBannerPublicId}
+                  onChange={(url) => setEditingSeries(prev => (prev ? { ...prev, heroBannerUrl: url } : prev))}
+                  onPublicIdChange={(pubId) => setEditingSeries(prev => (prev ? { ...prev, heroBannerPublicId: pubId } : prev))}
+                  onUploadStateChange={setHeroBannerUploadState}
+                  aspect="banner"
                 />
               </div>
 

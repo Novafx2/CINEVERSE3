@@ -24,13 +24,13 @@ export interface ImageUploadState {
 
 interface ImageUploadFieldProps {
   label: string;
-  folder: 'posters' | 'backdrops';
+  folder: 'posters' | 'backdrops' | 'hero_banners';
   contentId: string;
   value: string;
   publicId?: string;
   onChange: (url: string) => void;
   onPublicIdChange?: (publicId: string | undefined) => void;
-  aspect?: 'poster' | 'backdrop';
+  aspect?: 'poster' | 'backdrop' | 'banner';
   onUploadStateChange?: (state: ImageUploadState) => void;
 }
 
@@ -201,7 +201,9 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
   const previewClass =
     aspect === 'poster'
       ? 'w-24 h-36 rounded-xl'
-      : 'w-full sm:w-44 h-28 sm:h-24 rounded-xl';
+      : aspect === 'banner'
+        ? 'w-full sm:w-60 aspect-[3/1] rounded-xl'
+        : 'w-full sm:w-44 h-28 sm:h-24 rounded-xl';
 
   return (
     <div className="flex flex-col gap-2.5 p-3.5 sm:p-4 rounded-2xl bg-[#141017] border border-white/10">

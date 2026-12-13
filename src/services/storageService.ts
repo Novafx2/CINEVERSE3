@@ -14,7 +14,7 @@ export {
   CLOUDINARY_UPLOAD_URL
 };
 
-export type MediaFolder = 'posters' | 'backdrops' | 'subtitles';
+export type MediaFolder = 'posters' | 'backdrops' | 'hero_banners' | 'subtitles';
 
 const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 const ALLOWED_IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
@@ -162,7 +162,7 @@ async function verifyAdminUploadPermission(): Promise<void> {
  */
 export async function uploadImageToCloudinaryWithMetadata(
   file: File,
-  _folder: 'posters' | 'backdrops' = 'posters',
+  _folder: 'posters' | 'backdrops' | 'hero_banners' = 'posters',
   _contentId?: string,
   onProgress?: (percent: number) => void,
   options?: UploadMediaOptions
@@ -288,7 +288,7 @@ export async function uploadImageToCloudinaryWithMetadata(
  */
 export async function uploadImageToCloudinary(
   file: File,
-  folder: 'posters' | 'backdrops' = 'posters',
+  folder: 'posters' | 'backdrops' | 'hero_banners' = 'posters',
   contentId?: string,
   onProgress?: (percent: number) => void,
   options?: UploadMediaOptions
