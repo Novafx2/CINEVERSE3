@@ -23,7 +23,7 @@ import { WebFontFormat } from '../utils/heroFonts';
 
 const HERO_BANNERS_COLLECTION = 'featuredContent';
 const FONT_DOC_PREFIX = 'font_';
-export const HERO_MIGRATION_DOC_ID = '__hero_seed_state__';
+export const HERO_MIGRATION_DOC_ID = 'hero_seed_state_meta';
 export const MAX_HERO_BANNER_SLIDES = 8;
 
 enum OperationType {

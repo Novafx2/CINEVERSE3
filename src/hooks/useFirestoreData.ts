@@ -17,7 +17,7 @@ import { MovieItem } from '../types/movie';
 import { buildSearchKeywords, clearSearchCache } from '../services/searchService';
 
 const DELETED_SEED_DOC_COLLECTION = 'categories';
-const DELETED_SEED_DOC_ID = '__deleted_bundled_catalog__';
+const DELETED_SEED_DOC_ID = 'deleted_bundled_catalog_meta';
 const BUNDLED_MOVIE_IDS = new Set(initialWorldwideMovies.map(m => m.id));
 
 enum OperationType {
