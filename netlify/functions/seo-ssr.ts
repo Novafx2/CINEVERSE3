@@ -110,7 +110,7 @@ export default async function handler(req: Request): Promise<Response> {
 
   const headers: Record<string, string> = {
     'Content-Type': 'text/html; charset=utf-8',
-    'Cache-Control': 'public, max-age=120'
+    'Cache-Control': 'public, max-age=0, must-revalidate'
   };
 
   if (seo.robots && seo.robots.startsWith('noindex')) {

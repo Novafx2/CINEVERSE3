@@ -146,13 +146,29 @@ function RouteLoadingFallback() {
   const { theme } = useTheme();
   const isLight = theme === 'light';
   return (
-    <div className="min-h-[55vh] flex items-center justify-center px-4 py-16">
-      <div className="flex flex-col items-center gap-4 text-center">
-        <CinverseLogo variant="auto" alt="CINEVERSE" className="h-9 sm:h-10 w-auto" />
-        <div className="w-7 h-7 rounded-full border-2 border-[#8B5CF6]/30 border-t-[#8B5CF6] animate-spin" />
-        <span className={`text-xs font-medium tracking-wide ${isLight ? 'text-slate-600' : 'text-white/65'}`}>
-          Loading view…
-        </span>
+    <div
+      role="status"
+      aria-label="Loading view"
+      className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full px-4 sm:px-6 md:px-12 py-8 sm:py-10 flex flex-col gap-6 min-h-[60vh]"
+    >
+      <div className="flex items-center justify-between gap-4">
+        <div className="cine-skeleton h-8 w-44 sm:w-56 rounded-xl" />
+        <div className="w-6 h-6 rounded-full border-2 border-[#8B5CF6]/30 border-t-[#8B5CF6] animate-spin shrink-0" />
+      </div>
+      <div
+        className={`cine-skeleton w-full h-44 sm:h-64 rounded-2xl border ${
+          isLight ? 'border-slate-200/80' : 'border-white/10'
+        }`}
+      />
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 sm:gap-5">
+        {Array.from({ length: 6 }).map((_, idx) => (
+          <div
+            key={idx}
+            className={`cine-skeleton aspect-[2/3] w-full rounded-2xl border ${
+              isLight ? 'border-slate-200/70' : 'border-white/10'
+            }`}
+          />
+        ))}
       </div>
     </div>
   );
@@ -744,7 +760,9 @@ function MainAppContent() {
       >
         {route.kind !== 'watch' && (
           <>
-            <AnnouncementBar onNavigatePath={navigateToPath} />
+            <ErrorBoundary scope="widget" silent>
+              <AnnouncementBar onNavigatePath={navigateToPath} />
+            </ErrorBoundary>
             <Navbar
             currentTab={currentTab}
             setCurrentTab={setCurrentTab}
@@ -1204,32 +1222,42 @@ function MainAppContent() {
       />
       </div>
 
-      <LiveNotificationToast onNavigateUrl={(url) => navigateToPath(url)} />
+      <ErrorBoundary scope="widget" silent>
+        <LiveNotificationToast onNavigateUrl={(url) => navigateToPath(url)} />
+      </ErrorBoundary>
 
-      <NotificationPromptCard
-        isBlockedByOverlay={
-          isWelcomeNoticeOpen || route.kind === 'watch' || Boolean(modalMovie)
-        }
-      />
+      <ErrorBoundary scope="widget" silent>
+        <NotificationPromptCard
+          isBlockedByOverlay={
+            isWelcomeNoticeOpen || route.kind === 'watch' || Boolean(modalMovie)
+          }
+        />
+      </ErrorBoundary>
 
-      <MonetagInPagePush
-        isBlockedRoute={
-          route.kind === 'watch' || route.kind === 'after-dark-watch'
-        }
-      />
+      <ErrorBoundary scope="widget" silent>
+        <MonetagInPagePush
+          isBlockedRoute={
+            route.kind === 'watch' || route.kind === 'after-dark-watch'
+          }
+        />
+      </ErrorBoundary>
 
-      <CookieConsentBanner
-        onOpenPrivacyPolicy={() => navigateToPath('/privacy-policy')}
-        sidebarOffsetClass={
-          route.kind === 'watch'
-            ? 'md:left-4'
-            : sidebarCollapsed
-              ? 'md:left-[92px]'
-              : 'md:left-[260px]'
-        }
-      />
+      <ErrorBoundary scope="widget" silent>
+        <CookieConsentBanner
+          onOpenPrivacyPolicy={() => navigateToPath('/privacy-policy')}
+          sidebarOffsetClass={
+            route.kind === 'watch'
+              ? 'md:left-4'
+              : sidebarCollapsed
+                ? 'md:left-[92px]'
+                : 'md:left-[260px]'
+          }
+        />
+      </ErrorBoundary>
 
-      <SupportWidget onNavigatePath={(path) => navigateToPath(path)} />
+      <ErrorBoundary scope="widget" silent>
+        <SupportWidget onNavigatePath={(path) => navigateToPath(path)} />
+      </ErrorBoundary>
 
       <MobileBottomNav
         currentTab={currentTab}

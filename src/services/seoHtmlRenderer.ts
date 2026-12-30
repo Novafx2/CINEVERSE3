@@ -277,8 +277,10 @@ function renderCrawlableBodyHtml(
     mainContent = `<h1>${escapeHtml(seo.title)}</h1><p>${escapeHtml(seo.description)}</p>`;
   }
 
-  return `<div data-cineverse-ssr="true" style="background:#09090D;color:#E5E5EC;padding:24px;font-family:Inter,system-ui,sans-serif;max-width:1200px;margin:0 auto">${headerHtml}<main>${mainContent}</main><footer><a href="/privacy-policy">Privacy Policy</a> | <a href="/terms">Terms of Service</a></footer></div>`;
+  return `<div data-cineverse-seo="true"><h1>${escapeHtml(seo.title)}</h1>${headerHtml}<main>${mainContent}</main><footer><a href="/privacy-policy">Privacy Policy</a> | <a href="/terms">Terms of Service</a></footer></div>`;
 }
+
+const BRANDED_BOOT_SHELL_HTML = `<div id="cv-boot-loader" role="status" aria-label="Loading CINEVERSE"><div class="cv-boot-header"><img class="cv-boot-logo-dark" src="/assets/brand/cineverse-logo-dark.png" alt="CINEVERSE" width="955" height="236" /><img class="cv-boot-logo-light" src="/assets/brand/cineverse-logo-light.png" alt="CINEVERSE" width="989" height="222" /></div><div class="cv-boot-body"><div class="cv-boot-hero"></div><div class="cv-boot-spinner-row"><div class="cv-boot-spin"></div></div><div class="cv-boot-cards"><div class="cv-boot-card"></div><div class="cv-boot-card"></div><div class="cv-boot-card"></div><div class="cv-boot-card"></div></div></div></div>`;
 
 export function renderRouteSeoHtml(
   templateHtml: string,
@@ -383,23 +385,28 @@ export function renderRouteSeoHtml(
   const injectedHeadTags = `<link rel="canonical" href="${safeCanonical}" />\n    <meta property="og:url" content="${safeCanonical}" />\n    ${jsonLdScripts}\n  </head>`;
   updated = updated.replace(/<\/head>/i, injectedHeadTags);
 
-  const crawlableBody = `<!-- CINEVERSE_SSR_ROOT_START -->${renderCrawlableBodyHtml(
-    route,
-    seo,
-    activeCatalog,
-    resolvedMovie
-  )}<!-- CINEVERSE_SSR_ROOT_END -->`;
+  const bootShell = `<!-- CINEVERSE_SSR_ROOT_START -->${BRANDED_BOOT_SHELL_HTML}<!-- CINEVERSE_SSR_ROOT_END -->`;
 
   if (/<!-- CINEVERSE_SSR_ROOT_START -->[\s\S]*?<!-- CINEVERSE_SSR_ROOT_END -->/i.test(updated)) {
     updated = updated.replace(
       /<!-- CINEVERSE_SSR_ROOT_START -->[\s\S]*?<!-- CINEVERSE_SSR_ROOT_END -->/i,
-      crawlableBody
+      bootShell
     );
   } else {
     updated = updated.replace(
       /<div id="root"><\/div>/i,
-      `<div id="root">${crawlableBody}</div>`
+      `<div id="root">${bootShell}</div>`
     );
+  }
+
+  const noscriptSeoBody = `<noscript data-cineverse-seo-body="true">${renderCrawlableBodyHtml(
+    route,
+    seo,
+    activeCatalog,
+    resolvedMovie
+  )}</noscript>`;
+  if (/<\/body>/i.test(updated)) {
+    updated = updated.replace(/<\/body>/i, `${noscriptSeoBody}\n  </body>`);
   }
 
   const httpStatus = getSeoHttpStatus(route, activeCatalog);

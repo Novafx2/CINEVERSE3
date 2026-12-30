@@ -1,6 +1,15 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { attemptOneShotChunkReload } from './utils/lazyWithRetry';
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    if (attemptOneShotChunkReload()) {
+      event.preventDefault();
+    }
+  });
+}
 
 const rootEl = document.getElementById('root');
 

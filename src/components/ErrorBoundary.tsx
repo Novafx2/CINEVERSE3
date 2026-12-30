@@ -4,7 +4,8 @@ import { CinverseLogo } from './CinverseLogo';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
-  scope?: 'app' | 'route' | 'admin';
+  scope?: 'app' | 'route' | 'admin' | 'widget';
+  silent?: boolean;
   resetKey?: string | number;
   onNavigateHome?: () => void;
 }
@@ -73,6 +74,10 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   render(): React.ReactNode {
     if (!this.state.hasError) {
       return this.props.children;
+    }
+
+    if (this.props.silent) {
+      return null;
     }
 
     const message =
