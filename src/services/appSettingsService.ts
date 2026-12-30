@@ -15,7 +15,33 @@ export interface AnnouncementBarSettings {
   announcementButtonText: string;
 }
 
-export interface AppSettings extends AnnouncementBarSettings {
+export interface AdsterraSettings {
+  adsterraEnabled: boolean;
+  adsterraMobileEnabled: boolean;
+  adsterraDesktopEnabled: boolean;
+  adsterraNativeEnabled: boolean;
+  adsterraBanner320x50: boolean;
+  adsterraNativeBanner: boolean;
+  adsterraBanner300x250: boolean;
+  adsterraBanner468x60: boolean;
+  adsterraBanner160x600: boolean;
+  adsterraBanner728x90: boolean;
+}
+
+export const DEFAULT_ADSTERRA_SETTINGS: AdsterraSettings = {
+  adsterraEnabled: false,
+  adsterraMobileEnabled: false,
+  adsterraDesktopEnabled: false,
+  adsterraNativeEnabled: false,
+  adsterraBanner320x50: false,
+  adsterraNativeBanner: false,
+  adsterraBanner300x250: false,
+  adsterraBanner468x60: false,
+  adsterraBanner160x600: false,
+  adsterraBanner728x90: false
+};
+
+export interface AppSettings extends AnnouncementBarSettings, AdsterraSettings {
   id: 'global';
   downloadAppUrl: string;
   platformName: string;
@@ -42,6 +68,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   announcementUrl: '',
   announcementButtonText: ANNOUNCEMENT_LIMITS.defaultButtonText,
   monetagInPagePushEnabled: false,
+  ...DEFAULT_ADSTERRA_SETTINGS,
   updatedAtMs: 0
 };
 
@@ -135,6 +162,16 @@ function normalizeAppSettings(data: Record<string, unknown> | undefined): AppSet
     announcementUrl: isValidAnnouncementUrl(rawAnnouncementUrl) ? rawAnnouncementUrl : '',
     announcementButtonText: rawButtonText,
     monetagInPagePushEnabled: data.monetagInPagePushEnabled === true,
+    adsterraEnabled: data.adsterraEnabled === true,
+    adsterraMobileEnabled: data.adsterraMobileEnabled === true,
+    adsterraDesktopEnabled: data.adsterraDesktopEnabled === true,
+    adsterraNativeEnabled: data.adsterraNativeEnabled === true,
+    adsterraBanner320x50: data.adsterraBanner320x50 === true,
+    adsterraNativeBanner: data.adsterraNativeBanner === true,
+    adsterraBanner300x250: data.adsterraBanner300x250 === true,
+    adsterraBanner468x60: data.adsterraBanner468x60 === true,
+    adsterraBanner160x600: data.adsterraBanner160x600 === true,
+    adsterraBanner728x90: data.adsterraBanner728x90 === true,
     updatedAtMs: toMillis(data.updatedAt)
   };
 }
@@ -212,7 +249,7 @@ export async function saveAppSettings(input: {
   announcementUrl?: string;
   announcementButtonText?: string;
   monetagInPagePushEnabled?: boolean;
-}): Promise<void> {
+} & Partial<AdsterraSettings>): Promise<void> {
   const path = 'appSettings/global';
   const cleanUrl = (input.downloadAppUrl || '').trim().slice(0, 1000);
   if (cleanUrl && !isValidHttpUrl(cleanUrl)) {
@@ -250,6 +287,11 @@ export async function saveAppSettings(input: {
       ? input.monetagInPagePushEnabled
       : latestCachedSettings.monetagInPagePushEnabled === true;
 
+  const resolveAdsterraBool = (key: keyof AdsterraSettings): boolean =>
+    typeof input[key] === 'boolean'
+      ? (input[key] as boolean)
+      : latestCachedSettings[key] === true;
+
   const payload = {
     id: 'global',
     downloadAppUrl: cleanUrl,
@@ -260,6 +302,16 @@ export async function saveAppSettings(input: {
     announcementUrl: nextAnnouncementUrl,
     announcementButtonText: nextAnnouncementButtonText,
     monetagInPagePushEnabled: nextMonetagInPagePushEnabled,
+    adsterraEnabled: resolveAdsterraBool('adsterraEnabled'),
+    adsterraMobileEnabled: resolveAdsterraBool('adsterraMobileEnabled'),
+    adsterraDesktopEnabled: resolveAdsterraBool('adsterraDesktopEnabled'),
+    adsterraNativeEnabled: resolveAdsterraBool('adsterraNativeEnabled'),
+    adsterraBanner320x50: resolveAdsterraBool('adsterraBanner320x50'),
+    adsterraNativeBanner: resolveAdsterraBool('adsterraNativeBanner'),
+    adsterraBanner300x250: resolveAdsterraBool('adsterraBanner300x250'),
+    adsterraBanner468x60: resolveAdsterraBool('adsterraBanner468x60'),
+    adsterraBanner160x600: resolveAdsterraBool('adsterraBanner160x600'),
+    adsterraBanner728x90: resolveAdsterraBool('adsterraBanner728x90'),
     updatedAt: serverTimestamp()
   };
 
@@ -295,3 +347,27 @@ export async function saveMonetagSettings(enabled: boolean): Promise<void> {
     monetagInPagePushEnabled: Boolean(enabled)
   });
 }
+
+export async function saveAdsterraSettings(input: AdsterraSettings): Promise<void> {
+  await saveAppSettings({
+    downloadAppUrl: latestCachedSettings.downloadAppUrl,
+    platformName: latestCachedSettings.platformName,
+    hlsEndpoint: latestCachedSettings.hlsEndpoint,
+    announcementEnabled: latestCachedSettings.announcementEnabled,
+    announcementText: latestCachedSettings.announcementText,
+    announcementUrl: latestCachedSettings.announcementUrl,
+    announcementButtonText: latestCachedSettings.announcementButtonText,
+    monetagInPagePushEnabled: latestCachedSettings.monetagInPagePushEnabled === true,
+    adsterraEnabled: Boolean(input.adsterraEnabled),
+    adsterraMobileEnabled: Boolean(input.adsterraMobileEnabled),
+    adsterraDesktopEnabled: Boolean(input.adsterraDesktopEnabled),
+    adsterraNativeEnabled: Boolean(input.adsterraNativeEnabled),
+    adsterraBanner320x50: Boolean(input.adsterraBanner320x50),
+    adsterraNativeBanner: Boolean(input.adsterraNativeBanner),
+    adsterraBanner300x250: Boolean(input.adsterraBanner300x250),
+    adsterraBanner468x60: Boolean(input.adsterraBanner468x60),
+    adsterraBanner160x600: Boolean(input.adsterraBanner160x600),
+    adsterraBanner728x90: Boolean(input.adsterraBanner728x90)
+  });
+}
+

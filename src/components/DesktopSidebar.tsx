@@ -12,6 +12,7 @@ import {
 import { ThemePreference, useTheme } from '../context/ThemeContext';
 import { CinverseLogo } from './CinverseLogo';
 import { PRIMARY_NAV_ITEMS, SECONDARY_NAV_ITEMS, NavEntry } from './navigationConfig';
+import { AdsterraSlot } from './ads/AdsterraSlot';
 
 interface DesktopSidebarProps {
   collapsed: boolean;
@@ -203,6 +204,22 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         <div className="flex flex-col gap-1">
           {SECONDARY_NAV_ITEMS.map(renderNavLink)}
         </div>
+
+        {/* Adsterra: 160x600 Desktop Sidebar Skyscraper (expanded desktop rail only, default OFF) */}
+        {!collapsed && (
+          <AdsterraSlot
+            unitId="banner_160x600"
+            visibilityClassName="hidden lg:flex"
+            isBlockedRoute={
+              currentTab === 'watch' ||
+              currentTab === 'after-dark-watch' ||
+              currentTab === 'admin'
+            }
+            className={`mt-4 pt-3 border-t ${
+              isLight ? 'border-[#8B5CF6]/15' : 'border-white/[0.08]'
+            }`}
+          />
+        )}
       </nav>
 
       {/* Bottom Sticky Actions: Download CINEVERSE, Admin Panel, Theme Switcher */}

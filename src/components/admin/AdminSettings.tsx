@@ -14,13 +14,15 @@ import {
   ArrowRight,
   Download,
   AlertCircle,
-  Megaphone
+  Megaphone,
+  LayoutGrid
 } from 'lucide-react';
 import firebaseConfig from '@/firebase-applet-config.json';
 import { useAuth } from '../../context/AuthContext';
 import { MovieItem } from '../../types/movie';
 import { AdminPushManager } from './AdminPushManager';
 import { AdminAnnouncementSettings } from './AdminAnnouncementSettings';
+import { AdminAdsterraSettings } from './AdminAdsterraSettings';
 import {
   DEFAULT_APP_SETTINGS,
   isValidHttpUrl,
@@ -36,6 +38,7 @@ import {
 type SettingsTabKey =
   | 'general'
   | 'announcement'
+  | 'ads'
   | 'notifications'
   | 'devices'
   | 'vapid'
@@ -44,7 +47,7 @@ type SettingsTabKey =
 
 interface AdminSettingsProps {
   movies?: MovieItem[];
-  initialSubTab?: 'general' | 'notifications' | 'announcement';
+  initialSubTab?: 'general' | 'notifications' | 'announcement' | 'ads';
 }
 
 export const AdminSettings: React.FC<AdminSettingsProps> = ({
@@ -136,6 +139,7 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
   }> = [
     { id: 'general', label: 'Website & Status', icon: Globe },
     { id: 'announcement', label: 'Announcement Bar', icon: Megaphone },
+    { id: 'ads', label: 'Advertisement Management', icon: LayoutGrid },
     { id: 'notifications', label: 'Push Notifications', icon: Bell },
     { id: 'devices', label: 'Subscribed Devices', icon: Smartphone },
     { id: 'vapid', label: 'VAPID Config', icon: KeyRound },
@@ -143,7 +147,7 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
     { id: 'compose', label: 'Compose Notification', icon: Send }
   ];
 
-  const isPushView = subTab !== 'general' && subTab !== 'announcement';
+  const isPushView = subTab !== 'general' && subTab !== 'announcement' && subTab !== 'ads';
 
   return (
     <div className="flex flex-col gap-6">
@@ -194,6 +198,13 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
           onSavedToast={(msg) => {
             setToastMessage(msg);
             setTimeout(() => setToastMessage(null), 3500);
+          }}
+        />
+      ) : subTab === 'ads' ? (
+        <AdminAdsterraSettings
+          onSavedToast={(msg) => {
+            setToastMessage(msg);
+            setTimeout(() => setToastMessage(null), 4000);
           }}
         />
       ) : isPushView ? (

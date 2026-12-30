@@ -12,6 +12,7 @@ import { ContinueWatchingEntry } from '../services/watchProgressService';
 import { getOptimizedImageUrl } from '../utils/seoImage';
 import { CountrySelectorModal } from './CountrySelectorModal';
 import { CountryFlag } from './CountryFlag';
+import { AdsterraSlot } from './ads/AdsterraSlot';
 import {
   CINEVERSE_CATEGORIES,
   getEffectiveMovieCategories,
@@ -499,6 +500,12 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
         seeAllLabel="See All"
       />
 
+      {/* Adsterra: Mobile 320x50 & Wide Desktop 728x90 (mutually exclusive, default OFF) */}
+      <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full px-3 sm:px-6 md:px-12">
+        <AdsterraSlot unitId="banner_320x50" visibilityClassName="flex md:hidden" className="my-2" />
+        <AdsterraSlot unitId="banner_728x90" visibilityClassName="hidden lg:flex" className="my-3" />
+      </div>
+
       {/* Personalized Country Row */}
       {selectedCountry && personalizedCountryTitles.length > 0 && (
         <div className="relative pt-2">
@@ -548,6 +555,11 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
         onViewAll={() => navigateTo('/collections/latest-releases')}
       />
 
+      {/* Adsterra: Responsive Native Banner (default OFF) */}
+      <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full px-3 sm:px-6 md:px-12">
+        <AdsterraSlot unitId="native_banner" className="my-3" />
+      </div>
+
       {/* Dynamic Smart Category Sections (all 17 categories, empty sections automatically hidden) */}
       {dynamicCategorySections.map(({ category, items }) => {
         const categoryPath = getGenrePath(category);
@@ -584,6 +596,11 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
         viewAllHref="/movies"
         onViewAll={() => navigateTo('/movies')}
       />
+
+      {/* Adsterra: Desktop 468x60 Banner (default OFF) */}
+      <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full px-3 sm:px-6 md:px-12">
+        <AdsterraSlot unitId="banner_468x60" visibilityClassName="hidden md:flex" className="my-3" />
+      </div>
 
       {/* Browse by Category Grid (Only categories with > 0 titles) */}
       {activeCategoryBrowseCards.length > 0 && (

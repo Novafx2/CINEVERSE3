@@ -665,6 +665,16 @@
         "announcementUrl": { "type": "string", "maxLength": 1000 },
         "announcementButtonText": { "type": "string", "maxLength": 40 },
         "monetagInPagePushEnabled": { "type": "boolean" },
+        "adsterraEnabled": { "type": "boolean" },
+        "adsterraMobileEnabled": { "type": "boolean" },
+        "adsterraDesktopEnabled": { "type": "boolean" },
+        "adsterraNativeEnabled": { "type": "boolean" },
+        "adsterraBanner320x50": { "type": "boolean" },
+        "adsterraNativeBanner": { "type": "boolean" },
+        "adsterraBanner300x250": { "type": "boolean" },
+        "adsterraBanner468x60": { "type": "boolean" },
+        "adsterraBanner160x600": { "type": "boolean" },
+        "adsterraBanner728x90": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "downloadAppUrl", "platformName", "hlsEndpoint", "updatedAt"]

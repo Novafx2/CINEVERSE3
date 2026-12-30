@@ -23,6 +23,7 @@ import { useMembership } from '../context/MembershipContext';
 import { authorizeDownloadViaServer } from '../services/membershipService';
 import { isMovieUnreleased } from '../services/movieAvailabilityService';
 import { NotifyMeButton } from './NotifyMeButton';
+import { AdsterraSlot } from './ads/AdsterraSlot';
 import {
   fetchAuthorizedStreamingConfigResult,
   parseYoutubeEmbedUrl,
@@ -958,6 +959,12 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = ({
         {activeTab === 'reviews' && (
           <MovieReviewsSection movie={movie} onStatsUpdate={setReviewStats} />
         )}
+
+        {/* Adsterra: 300x250 Medium Rectangle below movie info/tabs (default OFF) */}
+        <AdsterraSlot
+          unitId="banner_300x250"
+          className="w-full py-2"
+        />
 
         {relatedMovies.length > 0 && (
           <section className="cv-mdp-related-divider flex flex-col gap-5 pt-6 border-t border-white/10">

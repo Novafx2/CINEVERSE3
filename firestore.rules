@@ -990,6 +990,9 @@ service cloud.firestore {
           'id', 'downloadAppUrl', 'platformName', 'hlsEndpoint',
           'announcementEnabled', 'announcementText', 'announcementUrl', 'announcementButtonText',
           'monetagInPagePushEnabled',
+          'adsterraEnabled', 'adsterraMobileEnabled', 'adsterraDesktopEnabled', 'adsterraNativeEnabled',
+          'adsterraBanner320x50', 'adsterraNativeBanner', 'adsterraBanner300x250',
+          'adsterraBanner468x60', 'adsterraBanner160x600', 'adsterraBanner728x90',
           'updatedAt'
         ])
         && data.id == 'global'
@@ -1003,6 +1006,16 @@ service cloud.firestore {
         && (!('announcementUrl' in data) || (data.announcementUrl is string && data.announcementUrl.size() <= 1000 && (data.announcementUrl == '' || data.announcementUrl.matches('^https?://.+') || data.announcementUrl.matches('^/[^/].*') || data.announcementUrl == '/')))
         && (!('announcementButtonText' in data) || (data.announcementButtonText is string && data.announcementButtonText.size() <= 40))
         && (!('monetagInPagePushEnabled' in data) || data.monetagInPagePushEnabled is bool)
+        && (!('adsterraEnabled' in data) || data.adsterraEnabled is bool)
+        && (!('adsterraMobileEnabled' in data) || data.adsterraMobileEnabled is bool)
+        && (!('adsterraDesktopEnabled' in data) || data.adsterraDesktopEnabled is bool)
+        && (!('adsterraNativeEnabled' in data) || data.adsterraNativeEnabled is bool)
+        && (!('adsterraBanner320x50' in data) || data.adsterraBanner320x50 is bool)
+        && (!('adsterraNativeBanner' in data) || data.adsterraNativeBanner is bool)
+        && (!('adsterraBanner300x250' in data) || data.adsterraBanner300x250 is bool)
+        && (!('adsterraBanner468x60' in data) || data.adsterraBanner468x60 is bool)
+        && (!('adsterraBanner160x600' in data) || data.adsterraBanner160x600 is bool)
+        && (!('adsterraBanner728x90' in data) || data.adsterraBanner728x90 is bool)
         && data.updatedAt is timestamp;
     }
 
@@ -1020,6 +1033,9 @@ service cloud.firestore {
           'downloadAppUrl', 'platformName', 'hlsEndpoint',
           'announcementEnabled', 'announcementText', 'announcementUrl', 'announcementButtonText',
           'monetagInPagePushEnabled',
+          'adsterraEnabled', 'adsterraMobileEnabled', 'adsterraDesktopEnabled', 'adsterraNativeEnabled',
+          'adsterraBanner320x50', 'adsterraNativeBanner', 'adsterraBanner300x250',
+          'adsterraBanner468x60', 'adsterraBanner160x600', 'adsterraBanner728x90',
           'updatedAt'
         ]);
       allow delete: if false;
