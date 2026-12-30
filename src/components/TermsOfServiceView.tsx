@@ -63,7 +63,7 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
       <div className="relative overflow-hidden border-b border-white/10 bg-[#141017]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[42rem] h-[22rem] rounded-full bg-[#E50935]/15 blur-[120px]"
+          className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[42rem] h-[22rem] rounded-full bg-[#7C3AED]/15 blur-[120px]"
         />
 
         <div className="relative max-w-5xl mx-auto px-4 sm:px-6 pt-8 sm:pt-10 pb-10 sm:pb-12 flex flex-col gap-6">
@@ -71,9 +71,9 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
             <button
               type="button"
               onClick={onBackHome}
-              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-[#E50935]/15 text-[#B8B4BC] hover:text-white border border-white/10 hover:border-[#E50935]/40 text-xs sm:text-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-[#7C3AED]/15 text-[#B8B4BC] hover:text-white border border-white/10 hover:border-[#7C3AED]/40 text-xs sm:text-sm font-semibold transition-colors"
             >
-              <ArrowLeft className="w-4 h-4 text-[#F04478]" />
+              <ArrowLeft className="w-4 h-4 text-[#A78BFA]" />
               <span>Back to Catalog</span>
             </button>
 
@@ -87,8 +87,8 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
           </div>
 
           <div className="flex flex-col gap-3 max-w-3xl">
-            <div className="flex items-center gap-2.5 text-xs font-semibold text-[#F04478] tracking-wide">
-              <Scale className="w-4 h-4 text-[#E50935] shrink-0" />
+            <div className="flex items-center gap-2.5 text-xs font-semibold text-[#A78BFA] tracking-wide">
+              <Scale className="w-4 h-4 text-[#7C3AED] shrink-0" />
               <span>CINEVERSE Legal Terms</span>
             </div>
             <h1 className="cine-section-heading text-4xl sm:text-6xl text-white text-balance">
@@ -118,7 +118,7 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
               <a
                 key={item.id}
                 href={`#${item.id}`}
-                className="px-3 py-1.5 rounded-lg text-xs text-[#B8B4BC] hover:text-white hover:bg-[#E50935]/15 transition-colors font-medium"
+                className="px-3 py-1.5 rounded-lg text-xs text-[#B8B4BC] hover:text-white hover:bg-[#7C3AED]/15 transition-colors font-medium"
               >
                 {item.label}
               </a>
@@ -131,7 +131,7 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
           {/* 01. Acceptance of Terms */}
           <section id="acceptance" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <FileText className="w-5 h-5 text-[#E50935] shrink-0" />
+              <FileText className="w-5 h-5 text-[#7C3AED] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">01. Acceptance of Terms</h2>
             </div>
             <p>
@@ -144,7 +144,7 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
           {/* 02. Website Purpose and Services */}
           <section id="purpose" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <Film className="w-5 h-5 text-[#F04478] shrink-0" />
+              <Film className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">02. Website Purpose and Services</h2>
             </div>
             <p>
@@ -162,7 +162,7 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
           {/* 03. User Accounts and Google Sign-In */}
           <section id="accounts" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <UserCheck className="w-5 h-5 text-[#F04478] shrink-0" />
+              <UserCheck className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">03. User Accounts and Google Sign-In</h2>
             </div>
             <p>
@@ -180,7 +180,7 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
           {/* 04. User Responsibilities and Prohibited Activities */}
           <section id="responsibilities" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <ShieldAlert className="w-5 h-5 text-[#F04478] shrink-0" />
+              <ShieldAlert className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">04. User Responsibilities and Prohibited Activities</h2>
             </div>
             <p>When using CINEVERSE, you agree to act lawfully and responsibly. You must not:</p>
@@ -209,15 +209,15 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
           </section>
 
           {/* 06. Third-Party Streaming Links (including TeraBox) */}
-          <section id="streaming-links" className="scroll-mt-24 rounded-2xl bg-[#19151B] border border-[#E50935]/30 p-6 flex flex-col gap-3">
+          <section id="streaming-links" className="scroll-mt-24 rounded-2xl bg-[#19151B] border border-[#7C3AED]/30 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <ExternalLink className="w-5 h-5 text-[#F04478] shrink-0" />
+              <ExternalLink className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">06. Third-Party Streaming Links (including TeraBox)</h2>
             </div>
             <p>
               CINEVERSE may provide links to external third-party streaming or cloud-sharing
               platforms, including <strong className="text-white">TeraBox</strong> (such as{' '}
-              <code className="text-[#F04478] font-mono text-xs">terabox.com</code> or related domains),
+              <code className="text-[#A78BFA] font-mono text-xs">terabox.com</code> or related domains),
               as well as other external video URLs configured for catalog titles.
             </p>
             <ul className="list-disc pl-5 space-y-1.5 text-[#B8B4BC]">
@@ -243,7 +243,7 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
           {/* 07. External Websites and Third-Party Services */}
           <section id="external-services" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <Globe className="w-5 h-5 text-[#F04478] shrink-0" />
+              <Globe className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">07. External Websites and Third-Party Services</h2>
             </div>
             <p>
@@ -262,7 +262,7 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
           {/* 08. Copyright and Intellectual Property */}
           <section id="copyright" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <Copyright className="w-5 h-5 text-[#F04478] shrink-0" />
+              <Copyright className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">08. Copyright and Intellectual Property</h2>
             </div>
             <p>
@@ -282,7 +282,7 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
           {/* 09. User Privacy and Data Protection */}
           <section id="privacy" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <ShieldCheck className="w-5 h-5 text-[#F04478] shrink-0" />
+              <ShieldCheck className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">09. User Privacy and Data Protection</h2>
             </div>
             <p>
@@ -290,7 +290,7 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
               <a
                 href="/privacy-policy"
                 onClick={handlePrivacyNavigation}
-                className="text-[#F04478] hover:text-pink-200 underline underline-offset-4 font-semibold"
+                className="text-[#A78BFA] hover:text-violet-200 underline underline-offset-4 font-semibold"
               >
                 Privacy Policy
               </a>
@@ -303,7 +303,7 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
           {/* 10. Account Suspension and Termination */}
           <section id="termination" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <Ban className="w-5 h-5 text-[#F04478] shrink-0" />
+              <Ban className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">10. Account Suspension and Termination</h2>
             </div>
             <p>
@@ -327,7 +327,7 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
           {/* 12. Disclaimer of Warranties */}
           <section id="warranties" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <AlertTriangle className="w-5 h-5 text-[#F04478] shrink-0" />
+              <AlertTriangle className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">12. Disclaimer of Warranties</h2>
             </div>
             <p>
@@ -376,7 +376,7 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
           {/* 16. Contact Information */}
           <section id="contact" className="scroll-mt-24 cine-card-glass rounded-2xl p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <Mail className="w-5 h-5 text-[#F04478] shrink-0" />
+              <Mail className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">16. Contact Information</h2>
             </div>
             <p>
@@ -384,7 +384,7 @@ export const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({
               or account inquiries, please contact CINEVERSE at{' '}
               <a
                 href="mailto:novafx22007@gmail.com"
-                className="text-[#F04478] hover:text-pink-200 underline underline-offset-4 font-semibold"
+                className="text-[#A78BFA] hover:text-violet-200 underline underline-offset-4 font-semibold"
               >
                 novafx22007@gmail.com
               </a>

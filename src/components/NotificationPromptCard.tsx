@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, X, Sparkles, ArrowRight, Film, CheckCircle2, AlertCircle } from 'lucide-react';
 import {
+  detectBrowserPushCapabilities,
   enablePushNotifications,
   getBrowserNotificationPermission,
   hasDismissedPushPrompt,
@@ -27,6 +28,8 @@ export const NotificationPromptCard: React.FC<NotificationPromptCardProps> = ({
     if (typeof window === 'undefined') return;
     if (isBlockedByOverlay) return;
     if (hasDismissedPushPrompt()) return;
+    const caps = detectBrowserPushCapabilities();
+    if (!caps.pushApiSupported && !caps.requiresPwaInstallForPush) return;
     const perm = getBrowserNotificationPermission();
     if (perm !== 'default') return;
 
@@ -50,6 +53,8 @@ export const NotificationPromptCard: React.FC<NotificationPromptCardProps> = ({
 
   if (!visible && !feedback) return null;
 
+  const caps = detectBrowserPushCapabilities();
+
   const handleEnable = async () => {
     setIsEnabling(true);
     try {
@@ -61,16 +66,16 @@ export const NotificationPromptCard: React.FC<NotificationPromptCardProps> = ({
           text: result.statusMessage || 'Release alerts enabled!'
         });
         setVisible(false);
-        setTimeout(() => setFeedback(null), 4500);
+        setTimeout(() => setFeedback(null), 5000);
       } else {
         setFeedback({
           type: 'info',
           text:
             result.statusMessage ||
-            'Browser notifications remain disabled. You can change this anytime in your browser settings.'
+            'Browser notifications remain disabled. You can change this anytime from the bell icon.'
         });
         setVisible(false);
-        setTimeout(() => setFeedback(null), 5000);
+        setTimeout(() => setFeedback(null), 6000);
       }
     } finally {
       setIsEnabling(false);
@@ -87,10 +92,10 @@ export const NotificationPromptCard: React.FC<NotificationPromptCardProps> = ({
       {visible && (
         <aside
           aria-label="Release notifications invitation"
-          className="fixed bottom-[136px] right-3 sm:right-6 lg:bottom-24 lg:right-6 z-40 w-[calc(100vw-1.5rem)] max-w-sm rounded-2xl p-4 bg-[#0B0C18]/92 backdrop-blur-2xl border border-[#8B5CF6]/45 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.95),0_0_28px_-8px_rgba(229,9,53,0.4)] text-white animate-in fade-in slide-in-from-bottom-4 duration-300"
+          className="fixed bottom-[136px] right-3 sm:right-6 lg:bottom-24 lg:right-6 z-40 w-[calc(100vw-1.5rem)] max-w-sm rounded-2xl p-4 bg-[#0B0C18]/92 backdrop-blur-2xl border border-[#8B5CF6]/45 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.95),0_0_28px_-8px_rgba(124,58,237,0.45)] text-white animate-in fade-in slide-in-from-bottom-4 duration-300"
         >
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#E50935] to-[#7C3AED] flex items-center justify-center shrink-0 shadow-[0_4px_16px_rgba(229,9,53,0.5)]">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#9333EA] flex items-center justify-center shrink-0 shadow-[0_4px_16px_rgba(124,58,237,0.5)]">
               <Bell className="w-5 h-5 text-white" />
             </div>
 
@@ -109,7 +114,9 @@ export const NotificationPromptCard: React.FC<NotificationPromptCardProps> = ({
                 </button>
               </div>
               <p className="text-xs text-[#B8B4BC] mt-1 leading-relaxed">
-                Get notified when new movies, TV Series and Web Series arrive on CINEVERSE.
+                {caps.requiresPwaInstallForPush
+                  ? 'Add Cinverse Movies to your iPhone/iPad Home Screen via Share to receive instant push notifications.'
+                  : 'Get instant alerts on your device when new movies, series, live TV channels, and news arrive — no login needed.'}
               </p>
 
               <div className="flex items-center gap-2 mt-3.5">
@@ -117,10 +124,16 @@ export const NotificationPromptCard: React.FC<NotificationPromptCardProps> = ({
                   type="button"
                   onClick={handleEnable}
                   disabled={isEnabling}
-                  className="px-3.5 py-2 rounded-full bg-gradient-to-r from-[#E50935] to-[#C8102E] hover:brightness-110 text-white text-xs font-bold flex items-center gap-1.5 shadow-[0_6px_18px_-4px_rgba(229,9,53,0.6)] transition-all disabled:opacity-60"
+                  className="px-3.5 py-2 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#6D28D9] hover:brightness-110 text-white text-xs font-bold flex items-center gap-1.5 shadow-[0_6px_18px_-4px_rgba(124,58,237,0.6)] transition-all disabled:opacity-60"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>{isEnabling ? 'Enabling...' : 'Enable Notifications'}</span>
+                  <span>
+                    {isEnabling
+                      ? 'Enabling...'
+                      : caps.requiresPwaInstallForPush
+                        ? 'How to Enable'
+                        : 'Enable Notifications'}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -192,7 +205,7 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
   return (
     <div
       role="alert"
-      className="fixed top-20 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm rounded-2xl p-3.5 bg-[#0A0B16]/95 backdrop-blur-2xl border border-[#E50935]/55 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.95),0_0_24px_-6px_rgba(139,92,246,0.45)] text-white flex items-start gap-3 animate-in fade-in slide-in-from-top-3 duration-200"
+      className="fixed top-20 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm rounded-2xl p-3.5 bg-[#0A0B16]/95 backdrop-blur-2xl border border-[#7C3AED]/55 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.95),0_0_24px_-6px_rgba(139,92,246,0.45)] text-white flex items-start gap-3 animate-in fade-in slide-in-from-top-3 duration-200"
     >
       {activeToast.posterUrl ? (
         <img
@@ -203,7 +216,7 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
         />
       ) : (
         <div className="w-11 h-16 rounded-lg bg-[#1A1022] border border-white/15 flex items-center justify-center shrink-0">
-          <Film className="w-5 h-5 text-[#E50935]" />
+          <Film className="w-5 h-5 text-[#A78BFA]" />
         </div>
       )}
 
@@ -231,7 +244,7 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
             setActiveToast(null);
             onNavigateUrl(url);
           }}
-          className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#F04478] hover:text-white transition-colors"
+          className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#A78BFA] hover:text-white transition-colors"
         >
           <span>Watch Now</span>
           <ArrowRight className="w-3 h-3" />

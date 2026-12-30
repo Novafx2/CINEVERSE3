@@ -1,10 +1,15 @@
 import React, { useMemo } from 'react';
 import { Compass, ArrowRight } from 'lucide-react';
 import { MovieItem } from '../types/movie';
-import { genresList } from '../data/mockMovies';
-import { MovieCard } from './MovieCard';
 import { isPublishedContent } from '../services/searchService';
 import { getGenrePath } from '../data/seoKeywords';
+import {
+  CINEVERSE_CATEGORIES,
+  getEffectiveMovieCategories,
+  getMoviesForCategory,
+  normalizeCategoryLabel
+} from '../utils/smartCategories';
+import { AdaptivePosterGrid } from './AdaptivePosterGrid';
 
 interface CategoriesViewProps {
   movies: MovieItem[];
@@ -21,10 +26,26 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
 }) => {
   const published = useMemo(() => movies.filter(isPublishedContent), [movies]);
 
-  const activeGenres = useMemo(() => {
-    const genreSet = new Set<string>(genresList.filter(g => g !== 'All'));
-    published.forEach(m => (m.genres || []).forEach(g => genreSet.add(g)));
-    return Array.from(genreSet);
+  const activeCategories = useMemo(() => {
+    const ordered: string[] = [...CINEVERSE_CATEGORIES];
+    const seen = new Set(ordered.map(c => c.toLowerCase()));
+
+    for (const item of published) {
+      for (const cat of [...getEffectiveMovieCategories(item), ...(item.genres || [])]) {
+        const norm = normalizeCategoryLabel(cat);
+        if (norm && !seen.has(norm.toLowerCase())) {
+          seen.add(norm.toLowerCase());
+          ordered.push(norm);
+        }
+      }
+    }
+
+    return ordered
+      .map(category => ({
+        category,
+        items: getMoviesForCategory(published, category)
+      }))
+      .filter(section => section.items.length > 0);
   }, [published]);
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
@@ -38,50 +59,47 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
     <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 py-8 sm:py-12 flex flex-col gap-10">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-3">
-          <div className="w-1.5 h-8 rounded-full bg-[#E50935]" />
+          <div className="w-1.5 h-8 rounded-full bg-[#7C3AED]" />
           <h1 className="cine-section-heading text-3xl sm:text-5xl text-white">Genres &amp; Categories</h1>
         </div>
         <p className="text-xs sm:text-sm text-[#B8B4BC]">
-          Explore curated cinematic worlds and TV genres across CINEVERSE
+          Explore curated cinematic worlds, regional industries, and TV categories across CINEVERSE
         </p>
       </div>
 
       <div className="flex flex-col gap-10 sm:gap-12">
-        {activeGenres.map(genre => {
-          const genreMovies = published.filter(m =>
-            (m.genres || []).some(g => g.toLowerCase() === genre.toLowerCase())
-          );
-          if (genreMovies.length === 0) return null;
-          const genreHref = getGenrePath(genre);
+        {activeCategories.map(({ category, items }) => {
+          const genreHref = getGenrePath(category);
 
           return (
-            <section key={genre} className="flex flex-col gap-4">
+            <section key={category} className="flex flex-col gap-4">
               <div className="flex items-center justify-between gap-4">
                 <h2 className="cine-section-heading text-2xl sm:text-3xl text-white flex items-center gap-2.5">
-                  <Compass className="w-5 h-5 text-[#E50935]" />
+                  <Compass className="w-5 h-5 text-[#7C3AED]" />
                   <a
                     href={genreHref}
                     onClick={(e) => handleLinkClick(e, genreHref)}
-                    className="hover:text-[#F04478] transition-colors"
+                    className="hover:text-[#7C3AED] transition-colors"
                   >
-                    {genre}
+                    {category}
                   </a>
                 </h2>
                 <a
                   href={genreHref}
                   onClick={(e) => handleLinkClick(e, genreHref)}
-                  className="text-xs text-[#F04478] hover:text-white font-semibold flex items-center gap-1 transition-colors shrink-0"
+                  className="text-xs text-[#7C3AED] dark:text-[#A78BFA] hover:opacity-80 font-semibold flex items-center gap-1 transition-opacity shrink-0"
                 >
-                  <span>{genreMovies.length} {genreMovies.length === 1 ? 'title' : 'titles'}</span>
+                  <span>{items.length} {items.length === 1 ? 'title' : 'titles'}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </a>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3.5 sm:gap-5 lg:gap-6">
-                {genreMovies.map(movie => (
-                  <MovieCard key={movie.id} movie={movie} fluid onSelect={onSelect} onPlay={onPlay} />
-                ))}
-              </div>
+              <AdaptivePosterGrid
+                movies={items}
+                onSelect={onSelect}
+                onPlay={onPlay}
+                categoryLabel={category}
+              />
             </section>
           );
         })}

@@ -5,10 +5,10 @@ import { isPublishedContent } from '../services/searchService';
 import {
   COLLECTION_DEFINITIONS,
   getGenrePath,
-  resolveGenreProfile,
-  slugifyText
+  resolveGenreProfile
 } from '../data/seoKeywords';
-import { MovieCard } from './MovieCard';
+import { getMoviesForCategory } from '../utils/smartCategories';
+import { AdaptivePosterGrid } from './AdaptivePosterGrid';
 
 interface GenreCollectionViewProps {
   mode: 'genre' | 'collection';
@@ -33,10 +33,7 @@ export const GenreCollectionView: React.FC<GenreCollectionViewProps> = ({
 
   const matchingTitles = useMemo(() => {
     if (mode === 'genre') {
-      const targetSlug = slugifyText(genreProfile.name);
-      return published.filter(m =>
-        (m.genres || []).some(g => slugifyText(g) === targetSlug)
-      );
+      return getMoviesForCategory(published, genreProfile.name);
     }
 
     if (collectionDef.slug === 'latest-releases') {
@@ -87,23 +84,23 @@ export const GenreCollectionView: React.FC<GenreCollectionViewProps> = ({
           {mode === 'genre' ? 'Genres' : 'Collections'}
         </a>
         <ChevronRight className="w-3.5 h-3.5 text-[#B8B4BC]/50" />
-        <span className="text-[#F04478] font-semibold">
+        <span className="text-[#7C3AED] dark:text-[#A78BFA] font-semibold">
           {mode === 'genre' ? `${genreProfile.name} Movies` : collectionDef.title}
         </span>
       </nav>
 
       <header className="cine-card-glass rounded-2xl p-5 sm:p-8 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#F04478]">
-            <Compass className="w-4 h-4 text-[#E50935]" />
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#7C3AED] dark:text-[#A78BFA]">
+            <Compass className="w-4 h-4 text-[#7C3AED]" />
             <span>{mode === 'genre' ? `${genreProfile.name} Catalog` : 'Curated Collection'}</span>
           </div>
           <a
             href="/movies"
             onClick={(e) => handleLinkClick(e, '/movies')}
-            className="inline-flex items-center gap-1.5 text-xs text-white hover:text-[#F04478] font-semibold"
+            className="inline-flex items-center gap-1.5 text-xs text-white hover:text-[#7C3AED] dark:hover:text-[#A78BFA] font-semibold"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-[#E50935]" />
+            <ArrowLeft className="w-3.5 h-3.5 text-[#7C3AED]" />
             <span>All Movies</span>
           </a>
         </div>
@@ -128,7 +125,7 @@ export const GenreCollectionView: React.FC<GenreCollectionViewProps> = ({
           <a
             href="/collections/free-movies"
             onClick={(e) => handleLinkClick(e, '/collections/free-movies')}
-            className="text-[#B8B4BC] hover:text-white underline underline-offset-4 decoration-[#E50935]/60"
+            className="text-[#B8B4BC] hover:text-white underline underline-offset-4 decoration-[#7C3AED]/60"
           >
             Free &amp; Authorized Movies
           </a>
@@ -136,7 +133,7 @@ export const GenreCollectionView: React.FC<GenreCollectionViewProps> = ({
           <a
             href="/collections/public-domain-classics"
             onClick={(e) => handleLinkClick(e, '/collections/public-domain-classics')}
-            className="text-[#B8B4BC] hover:text-white underline underline-offset-4 decoration-[#E50935]/60"
+            className="text-[#B8B4BC] hover:text-white underline underline-offset-4 decoration-[#7C3AED]/60"
           >
             Classic Cinema
           </a>
@@ -144,7 +141,7 @@ export const GenreCollectionView: React.FC<GenreCollectionViewProps> = ({
           <a
             href="/collections/latest-releases"
             onClick={(e) => handleLinkClick(e, '/collections/latest-releases')}
-            className="text-[#B8B4BC] hover:text-white underline underline-offset-4 decoration-[#E50935]/60"
+            className="text-[#B8B4BC] hover:text-white underline underline-offset-4 decoration-[#7C3AED]/60"
           >
             Latest Releases
           </a>
@@ -153,7 +150,7 @@ export const GenreCollectionView: React.FC<GenreCollectionViewProps> = ({
 
       {matchingTitles.length === 0 ? (
         <section className="cine-card-glass py-16 px-6 rounded-3xl text-center flex flex-col items-center gap-4">
-          <Sparkles className="w-10 h-10 text-[#E50935]" />
+          <Sparkles className="w-10 h-10 text-[#7C3AED]" />
           <h2 className="cine-section-heading text-2xl sm:text-3xl text-white">
             No {mode === 'genre' ? genreProfile.name : ''} Titles Published Yet
           </h2>
@@ -174,22 +171,19 @@ export const GenreCollectionView: React.FC<GenreCollectionViewProps> = ({
               onClick={(e) => handleLinkClick(e, '/tv-series')}
               className="cine-btn-secondary px-5 py-3 rounded-xl text-xs font-semibold flex items-center gap-2 min-h-[44px]"
             >
-              <Tv className="w-4 h-4 text-[#E50935]" />
+              <Tv className="w-4 h-4 text-[#7C3AED]" />
               <span>Browse TV Series</span>
             </a>
           </div>
         </section>
       ) : (
-        <section aria-label={`${title} titles`} className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3.5 sm:gap-5 lg:gap-6">
-          {matchingTitles.map(movie => (
-            <MovieCard
-              key={movie.id}
-              movie={movie}
-              fluid
-              onSelect={onSelectMovie}
-              onPlay={onPlayMovie}
-            />
-          ))}
+        <section aria-label={`${title} titles`}>
+          <AdaptivePosterGrid
+            movies={matchingTitles}
+            onSelect={onSelectMovie}
+            onPlay={onPlayMovie}
+            categoryLabel={mode === 'genre' ? genreProfile.name : collectionDef.title}
+          />
         </section>
       )}
 

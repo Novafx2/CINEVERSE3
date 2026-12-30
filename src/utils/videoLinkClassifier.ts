@@ -22,7 +22,7 @@ export interface PlaybackLinkClassification {
   normalizedUrl?: string;
   playbackProxyUrl?: string;
   externalFileId?: string;
-  providerKey?: 'google_drive' | string;
+  providerKey?: 'google_drive' | 'filehost' | string;
   embedUrl?: string;
   providerName: string;
   isTeraBox: boolean;
@@ -50,14 +50,15 @@ const TERABOX_DOMAINS = [
   'dubox.com'
 ];
 
-const EXTERNAL_SHARE_PROVIDERS: Array<{ domains: string[]; label: string }> = [
-  { domains: ['mega.nz', 'mega.co.nz'], label: 'MEGA' },
-  { domains: ['mediafire.com'], label: 'MediaFire' },
-  { domains: ['1fichier.com'], label: '1fichier' },
-  { domains: ['pixeldrain.com'], label: 'Pixeldrain' },
-  { domains: ['gofile.io'], label: 'Gofile' },
-  { domains: ['krakenfiles.com'], label: 'Krakenfiles' },
-  { domains: ['dropbox.com', 'dropboxusercontent.com'], label: 'Dropbox' }
+const EXTERNAL_SHARE_PROVIDERS: Array<{ domains: string[]; label: string; providerKey: string }> = [
+  { domains: ['mega.nz', 'mega.co.nz'], label: 'MEGA', providerKey: 'mega' },
+  { domains: ['pcloud.link', 'pcloud.com', 'pc.cd'], label: 'pCloud', providerKey: 'pcloud' },
+  { domains: ['mediafire.com'], label: 'MediaFire', providerKey: 'mediafire' },
+  { domains: ['1fichier.com'], label: '1fichier', providerKey: '1fichier' },
+  { domains: ['pixeldrain.com'], label: 'Pixeldrain', providerKey: 'pixeldrain' },
+  { domains: ['gofile.io'], label: 'Gofile', providerKey: 'gofile' },
+  { domains: ['krakenfiles.com'], label: 'Krakenfiles', providerKey: 'krakenfiles' },
+  { domains: ['dropbox.com', 'dropboxusercontent.com'], label: 'Dropbox', providerKey: 'dropbox' }
 ];
 
 const NON_VIDEO_EXTENSIONS = [
@@ -185,8 +186,8 @@ export function extractGoogleDriveInfo(rawUrl: string): GoogleDriveLinkInfo {
     return { isGoogleDrive: true, isFolder: true, fileId: null };
   }
 
-  // /file/d/<FILE_ID>/... or /u/0/file/d/<FILE_ID>/... or /a/domain/file/d/<FILE_ID>/...
-  const filePathMatch = path.match(/\/file\/d\/([a-zA-Z0-9_-]{10,128})(?:\/|$)/);
+  // /file/d/<FILE_ID>/..., /u/0/file/d/<FILE_ID>/..., /a/domain/file/d/<FILE_ID>/..., or /file/u/0/d/<FILE_ID>/...
+  const filePathMatch = path.match(/\/file\/(?:u\/\d+\/)?d\/([a-zA-Z0-9_-]{10,128})(?:\/|$)/);
   if (filePathMatch?.[1]) {
     return {
       isGoogleDrive: true,
@@ -197,22 +198,82 @@ export function extractGoogleDriveInfo(rawUrl: string): GoogleDriveLinkInfo {
   }
 
   // /open?id=<FILE_ID>, /uc?id=<FILE_ID>, /uc?export=download&id=<FILE_ID>, /download?id=<FILE_ID>
-  if (
-    /^\/(open|uc|download|file)\/?$/i.test(path) ||
-    host === 'drive.usercontent.google.com'
-  ) {
-    const idParam = (parsed.searchParams.get('id') || '').trim();
-    if (/^[a-zA-Z0-9_-]{10,128}$/.test(idParam)) {
-      return {
-        isGoogleDrive: true,
-        isFolder: false,
-        fileId: idParam,
-        canonicalUrl: parsed.toString()
-      };
-    }
+  const idParam = (parsed.searchParams.get('id') || '').trim();
+  if (/^[a-zA-Z0-9_-]{10,128}$/.test(idParam)) {
+    return {
+      isGoogleDrive: true,
+      isFolder: false,
+      fileId: idParam,
+      canonicalUrl: parsed.toString()
+    };
   }
 
   return { isGoogleDrive: true, isFolder: false, fileId: null };
+}
+
+export interface FileHostLinkInfo {
+  isFileHost: boolean;
+  isNonVideoPath: boolean;
+  code: string | null;
+  canonicalUrl?: string;
+  embedUrl?: string;
+}
+
+/**
+ * Parses official FileHost.net video URLs documented at https://filehost.net/api-docs:
+ * - Watch URL: https://filehost.net/v/{code}
+ * - Embed URL: https://filehost.net/e/{code}
+ * Preserves authorized query parameters (e.g. signed-link params exp/sig, c_poster, c1_file, subtitle_json, autoplay).
+ * Explicitly rejects non-video download/folder routes (/d/, /f/, /fd/).
+ */
+export function extractFileHostInfo(rawUrl: string): FileHostLinkInfo {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) {
+    return { isFileHost: false, isNonVideoPath: false, code: null };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { isFileHost: false, isNonVideoPath: false, code: null };
+  }
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return { isFileHost: false, isNonVideoPath: false, code: null };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const isFileHostDomain = host === 'filehost.net' || host === 'www.filehost.net';
+  if (!isFileHostDomain) {
+    return { isFileHost: false, isNonVideoPath: false, code: null };
+  }
+
+  const path = parsed.pathname;
+
+  // Non-video FileHost paths documented in robots.txt & API docs (/d/ download file, /f/ and /fd/ shared folders/files)
+  if (/^\/(?:d|f|fd)(?:\/|$)/i.test(path)) {
+    return { isFileHost: true, isNonVideoPath: true, code: null };
+  }
+
+  // Official video routes: /v/{code} or /e/{code}
+  const match = path.match(/^\/(?:v|e)\/([a-zA-Z0-9_-]{3,64})(?:\/|$)/i);
+  if (match?.[1]) {
+    const code = match[1];
+    const embed = new URL(`https://filehost.net/e/${encodeURIComponent(code)}`);
+    parsed.searchParams.forEach((value, key) => {
+      embed.searchParams.append(key, value);
+    });
+    return {
+      isFileHost: true,
+      isNonVideoPath: false,
+      code,
+      canonicalUrl: trimmed,
+      embedUrl: embed.toString()
+    };
+  }
+
+  return { isFileHost: true, isNonVideoPath: false, code: null };
 }
 
 export function isDisallowedHost(hostname: string): boolean {
@@ -267,14 +328,24 @@ function detectDirectStreamFromUrl(parsed: URL): {
 } | null {
   const rawPath = parsed.pathname.toLowerCase();
   const decodedPath = safeDecode(parsed.pathname).toLowerCase();
-  const fullLower = parsed.toString().toLowerCase();
   const host = parsed.hostname.toLowerCase();
+  const formatParam = (parsed.searchParams.get('format') || parsed.searchParams.get('type') || '').toLowerCase();
+  const mediaParamCandidates = [
+    parsed.searchParams.get('file') || '',
+    parsed.searchParams.get('src') || '',
+    parsed.searchParams.get('url') || '',
+    parsed.searchParams.get('stream') || '',
+    parsed.searchParams.get('video') || '',
+    parsed.searchParams.get('playlist') || ''
+  ]
+    .map(v => safeDecode(v).toLowerCase())
+    .filter(Boolean);
 
   // Check HLS (.m3u8)
-  const formatParam = (parsed.searchParams.get('format') || parsed.searchParams.get('type') || '').toLowerCase();
   if (
-    /\.m3u8($|[?#&/])/i.test(rawPath) ||
-    /\.m3u8($|[?#&/])/i.test(decodedPath) ||
+    /\.m3u8($|[?#&/;])/i.test(rawPath) ||
+    /\.m3u8($|[?#&/;])/i.test(decodedPath) ||
+    mediaParamCandidates.some(v => /\.m3u8($|[?#&/;])/i.test(v)) ||
     formatParam === 'hls' ||
     formatParam === 'm3u8' ||
     (host.includes('stream.mux.com') && !rawPath.endsWith('.mp4')) ||
@@ -292,8 +363,9 @@ function detectDirectStreamFromUrl(parsed: URL): {
 
   // Check DASH (.mpd)
   if (
-    /\.mpd($|[?#&/])/i.test(rawPath) ||
-    /\.mpd($|[?#&/])/i.test(decodedPath) ||
+    /\.mpd($|[?#&/;])/i.test(rawPath) ||
+    /\.mpd($|[?#&/;])/i.test(decodedPath) ||
+    mediaParamCandidates.some(v => /\.mpd($|[?#&/;])/i.test(v)) ||
     formatParam === 'dash' ||
     formatParam === 'mpd'
   ) {
@@ -310,12 +382,20 @@ function detectDirectStreamFromUrl(parsed: URL): {
   }
 
   // Check WebM
-  if (/\.webm($|[?#&])/i.test(rawPath) || /\.webm($|[?#&])/i.test(decodedPath)) {
+  if (
+    /\.webm($|[?#&/;])/i.test(rawPath) ||
+    /\.webm($|[?#&/;])/i.test(decodedPath) ||
+    mediaParamCandidates.some(v => /\.webm($|[?#&/;])/i.test(v))
+  ) {
     return { type: 'webm', providerName: 'Direct WebM' };
   }
 
   // Check MP4 / M4V / MOV
-  if (/\.(mp4|m4v|mov)($|[?#&])/i.test(rawPath) || /\.(mp4|m4v|mov)($|[?#&])/i.test(decodedPath)) {
+  if (
+    /\.(mp4|m4v|mov)($|[?#&/;])/i.test(rawPath) ||
+    /\.(mp4|m4v|mov)($|[?#&/;])/i.test(decodedPath) ||
+    mediaParamCandidates.some(v => /\.(mp4|m4v|mov)($|[?#&/;])/i.test(v))
+  ) {
     return { type: 'mp4', providerName: 'Direct Video' };
   }
 
@@ -469,23 +549,22 @@ export function classifyPlaybackLink(rawUrl: string): PlaybackLinkClassification
     };
   }
 
-  // Support legacy saved relative Google Drive proxy paths (/api/stream/drive?id=...)
+  // Legacy relative Google Drive proxy paths (/api/stream/drive?id=...) -> upgrade to official preview embed
   const earlyDrive = extractGoogleDriveInfo(trimmed);
-  if (earlyDrive.isGoogleDrive && trimmed.startsWith('/api/stream/drive') && earlyDrive.fileId) {
+  if (earlyDrive.isGoogleDrive && earlyDrive.fileId && trimmed.startsWith('/api/stream/drive')) {
     return {
       valid: true,
-      mode: 'direct',
-      type: 'mp4',
-      normalizedUrl: earlyDrive.canonicalUrl!,
-      playbackProxyUrl: `/api/stream/drive?id=${earlyDrive.fileId}`,
+      mode: 'embed',
+      type: 'embed',
+      normalizedUrl: earlyDrive.canonicalUrl || `https://drive.google.com/file/d/${earlyDrive.fileId}/view`,
+      embedUrl: `https://drive.google.com/file/d/${earlyDrive.fileId}/preview`,
       externalFileId: earlyDrive.fileId,
       providerKey: 'google_drive',
       providerName: 'Google Drive',
       isTeraBox: false,
       playableInApp: true,
       requiresOriginalPlatform: false,
-      needsServerProbe: true,
-      note: `Google Drive File ID detected (${earlyDrive.fileId}). Click "Check Link" to verify sharing permissions and playback availability.`
+      note: 'Google Drive file detected — plays inside CINEVERSE embedded player via official preview.'
     };
   }
 
@@ -531,10 +610,111 @@ export function classifyPlaybackLink(rawUrl: string): PlaybackLinkClassification
     };
   }
 
-  const normalizedUrl = parsed.toString();
+  // Preserve exact trimmed URL so signed tokens / query strings saved in Admin Panel pass verbatim
+  const normalizedUrl = trimmed;
   const host = parsed.hostname.toLowerCase();
   const isTeraBox = isTeraBoxHostname(host);
   const decodedPathLower = safeDecode(parsed.pathname).toLowerCase();
+
+  // Google Drive sharing link detection -> construct official preview embed URL before any extension/direct rejection
+  const driveInfo = extractGoogleDriveInfo(normalizedUrl);
+  if (driveInfo.isGoogleDrive) {
+    if (driveInfo.isFolder) {
+      return {
+        valid: false,
+        mode: 'unsupported',
+        type: 'unsupported',
+        normalizedUrl,
+        providerKey: 'google_drive',
+        providerName: 'Google Drive Folder',
+        isTeraBox: false,
+        playableInApp: false,
+        requiresOriginalPlatform: false,
+        error: 'Google Drive folder links cannot be embedded as a video. Paste an individual Google Drive file link.'
+      };
+    }
+
+    if (!driveInfo.fileId) {
+      return {
+        valid: false,
+        mode: 'unsupported',
+        type: 'unsupported',
+        normalizedUrl,
+        providerKey: 'google_drive',
+        providerName: 'Google Drive',
+        isTeraBox: false,
+        playableInApp: false,
+        requiresOriginalPlatform: false,
+        error:
+          'Could not extract a Google Drive file ID from this link. Paste a link like https://drive.google.com/file/d/FILE_ID/view or https://drive.google.com/open?id=FILE_ID.'
+      };
+    }
+
+    return {
+      valid: true,
+      mode: 'embed',
+      type: 'embed',
+      normalizedUrl,
+      embedUrl: `https://drive.google.com/file/d/${driveInfo.fileId}/preview`,
+      externalFileId: driveInfo.fileId,
+      providerKey: 'google_drive',
+      providerName: 'Google Drive',
+      isTeraBox: false,
+      playableInApp: true,
+      requiresOriginalPlatform: false,
+      note: 'Google Drive file detected — plays inside CINEVERSE embedded player via official preview.'
+    };
+  }
+
+  // FileHost.net official video embed detection (/v/CODE or /e/CODE -> https://filehost.net/e/CODE)
+  const fileHostInfo = extractFileHostInfo(normalizedUrl);
+  if (fileHostInfo.isFileHost) {
+    if (fileHostInfo.isNonVideoPath) {
+      return {
+        valid: false,
+        mode: 'unsupported',
+        type: 'unsupported',
+        normalizedUrl,
+        providerKey: 'filehost',
+        providerName: 'FileHost',
+        isTeraBox: false,
+        playableInApp: false,
+        requiresOriginalPlatform: false,
+        error:
+          'FileHost file download and folder links (/d/, /f/, /fd/) cannot be embedded as a video player. Paste a FileHost video link such as https://filehost.net/v/VIDEO_CODE or https://filehost.net/e/VIDEO_CODE.'
+      };
+    }
+
+    if (!fileHostInfo.code || !fileHostInfo.embedUrl) {
+      return {
+        valid: false,
+        mode: 'unsupported',
+        type: 'unsupported',
+        normalizedUrl,
+        providerKey: 'filehost',
+        providerName: 'FileHost',
+        isTeraBox: false,
+        playableInApp: false,
+        requiresOriginalPlatform: false,
+        error:
+          'Could not extract a FileHost video code from this link. Paste a video link like https://filehost.net/v/VIDEO_CODE or https://filehost.net/e/VIDEO_CODE.'
+      };
+    }
+
+    return {
+      valid: true,
+      mode: 'embed',
+      type: 'embed',
+      normalizedUrl,
+      embedUrl: fileHostInfo.embedUrl,
+      providerKey: 'filehost',
+      providerName: 'FileHost',
+      isTeraBox: false,
+      playableInApp: true,
+      requiresOriginalPlatform: false,
+      note: 'FileHost video detected — plays inside CINEVERSE embedded player via official /e/ embed. Click Check Link to verify availability and framing headers.'
+    };
+  }
 
   // 1. Direct media stream detection (.m3u8, .mpd, .webm, .mp4, .mov, .m4v)
   const directMatch = detectDirectStreamFromUrl(parsed);
@@ -554,54 +734,6 @@ export function classifyPlaybackLink(rawUrl: string): PlaybackLinkClassification
           : directMatch.type === 'dash'
             ? 'MPEG-DASH (.mpd) adaptive stream — plays inside CINEVERSE player.'
             : `Direct ${directMatch.type.toUpperCase()} media URL — plays directly inside CINEVERSE player.`
-    };
-  }
-
-  // Google Drive file link detection -> preserve original URL & extract fileId, play via /api/stream/drive
-  const driveInfo = extractGoogleDriveInfo(normalizedUrl);
-  if (driveInfo.isGoogleDrive) {
-    if (driveInfo.isFolder) {
-      return {
-        valid: false,
-        mode: 'unsupported',
-        type: 'unsupported',
-        normalizedUrl,
-        providerKey: 'google_drive',
-        providerName: 'Google Drive Folder',
-        isTeraBox: false,
-        playableInApp: false,
-        requiresOriginalPlatform: false,
-        error: 'Google Drive folder links cannot be played as a single video. Paste a Google Drive file URL (/file/d/FILE_ID/view, /open?id=FILE_ID, or /uc?id=FILE_ID).'
-      };
-    }
-    if (!driveInfo.fileId) {
-      return {
-        valid: false,
-        mode: 'unsupported',
-        type: 'unsupported',
-        normalizedUrl,
-        providerKey: 'google_drive',
-        providerName: 'Google Drive',
-        isTeraBox: false,
-        playableInApp: false,
-        requiresOriginalPlatform: false,
-        error: 'Could not extract a Google Drive File ID. Use /file/d/FILE_ID/view, /open?id=FILE_ID, or /uc?id=FILE_ID.'
-      };
-    }
-    return {
-      valid: true,
-      mode: 'direct',
-      type: 'mp4',
-      normalizedUrl: driveInfo.canonicalUrl || normalizedUrl,
-      playbackProxyUrl: `/api/stream/drive?id=${driveInfo.fileId}`,
-      externalFileId: driveInfo.fileId,
-      providerKey: 'google_drive',
-      providerName: 'Google Drive',
-      isTeraBox: false,
-      playableInApp: true,
-      requiresOriginalPlatform: false,
-      needsServerProbe: true,
-      note: `Google Drive format valid (File ID: ${driveInfo.fileId}). Click "Check Link" to verify sharing permissions and playback accessibility.`
     };
   }
 
@@ -646,6 +778,7 @@ export function classifyPlaybackLink(rawUrl: string): PlaybackLinkClassification
       mode: 'terabox_share',
       type: 'terabox_share',
       normalizedUrl,
+      providerKey: 'terabox',
       providerName: 'TeraBox',
       isTeraBox: true,
       playableInApp: false,
@@ -671,7 +804,7 @@ export function classifyPlaybackLink(rawUrl: string): PlaybackLinkClassification
     };
   }
 
-  // 5. Known external share portals (MEGA, MediaFire, Dropbox share pages, Google Drive folders, etc.)
+  // 5. Known external share portals (MEGA, pCloud, MediaFire, Dropbox share pages, etc.)
   for (const portal of EXTERNAL_SHARE_PROVIDERS) {
     if (portal.domains.some(d => host === d || host.endsWith(`.${d}`))) {
       return {
@@ -679,11 +812,19 @@ export function classifyPlaybackLink(rawUrl: string): PlaybackLinkClassification
         mode: 'external_share',
         type: 'external_share',
         normalizedUrl,
+        providerKey: portal.providerKey,
         providerName: portal.label,
         isTeraBox: false,
         playableInApp: false,
         requiresOriginalPlatform: true,
-        note: `${portal.label} share page detected — viewers will see an "Open on ${portal.label}" button.`
+        note:
+          portal.providerKey === 'dropbox'
+            ? 'Dropbox share link detected — saved as-is and verified for direct in-player streaming at playback time.'
+            : portal.providerKey === 'pcloud'
+              ? 'pCloud share link detected — saved as-is and resolved via pCloud’s official public link API at playback time.'
+              : portal.providerKey === 'mega'
+                ? 'MEGA share link detected — MEGA uses end-to-end encryption, so viewers receive an "Open on MEGA" button.'
+                : `${portal.label} share page detected — viewers will see an "Open on ${portal.label}" button.`
       };
     }
   }

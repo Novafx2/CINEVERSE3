@@ -5,12 +5,13 @@ import {
 } from 'lucide-react';
 import { MovieItem } from '../types/movie';
 import { genresList, languagesList } from '../data/mockMovies';
-import { MovieCard } from './MovieCard';
 import {
   executeSmartSearchAsync,
   isPublishedContent,
   SortOption
 } from '../services/searchService';
+import { getEffectiveMovieCategories } from '../utils/smartCategories';
+import { AdaptivePosterGrid } from './AdaptivePosterGrid';
 
 interface SearchViewProps {
   movies: MovieItem[];
@@ -149,7 +150,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
     const all = Array.from(
       new Set([
         ...genresList.filter(g => g !== 'All'),
-        ...published.flatMap(m => m.genres || [])
+        ...published.flatMap(m => [...getEffectiveMovieCategories(m), ...(m.genres || [])])
       ])
     ).sort();
     return ['All', ...all];
@@ -224,7 +225,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
       {/* Header */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-3">
-          <div className="w-1.5 h-8 rounded-full bg-[#E50935]" />
+          <div className="w-1.5 h-8 rounded-full bg-[#7C3AED]" />
           <h1 className="cine-section-heading text-3xl sm:text-5xl text-white">
             Search &amp; Discovery
           </h1>
@@ -235,36 +236,68 @@ export const SearchView: React.FC<SearchViewProps> = ({
       </div>
 
       {/* Main Search Input */}
-      <div className="relative flex items-center">
-        <SearchIcon className="absolute left-4 sm:left-5 w-5 h-5 text-[#E50935] pointer-events-none" />
+      <div className="cv-red-search-bar relative flex items-center w-full rounded-full bg-[#09090C] border border-[#7C3AED] hover:border-[#8B5CF6] focus-within:border-[#A855F7] p-[3px] h-[50px] sm:h-[56px] transition-colors duration-150 overflow-hidden">
+        <SearchIcon
+          className="w-4 h-4 sm:w-5 sm:h-5 text-white ml-4 sm:ml-5 mr-2.5 sm:mr-3.5 shrink-0 pointer-events-none"
+          strokeWidth={2.4}
+          aria-hidden="true"
+        />
         <input
           ref={inputRef}
-          type="search"
+          type="text"
+          inputMode="search"
+          enterKeyHint="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search movies, genres (e.g. Action 2024), cast, or year..."
-          className="w-full bg-[#141017] border border-white/15 rounded-2xl py-3.5 sm:py-4 pl-12 sm:pl-14 pr-14 text-base text-white placeholder-[#B8B4BC]/65 focus:outline-none focus:border-[#E50935] focus:ring-2 focus:ring-[#E50935]/30 shadow-lg transition-all min-h-[52px]"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              setDebouncedQuery(query);
+              setPage(1);
+              inputRef.current?.blur();
+            }
+          }}
+          placeholder="Search Movies, TV Shows..."
+          aria-label="Search Movies, TV Shows"
+          className="w-full min-w-0 flex-1 bg-transparent text-base text-white placeholder-[#9B9CA3] pr-2 focus:outline-none"
         />
-        <div className="absolute right-3 flex items-center gap-1.5">
-          {isSearching && (
-            <Loader2 className="w-4 h-4 text-[#F04478] animate-spin mr-1" aria-label="Searching" />
-          )}
-          {query && (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('');
-                setDebouncedQuery('');
-                setPage(1);
-                inputRef.current?.focus();
-              }}
-              className="p-2 rounded-full bg-white/10 text-[#B8B4BC] hover:text-white transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center"
-              aria-label="Clear Search"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+        {isSearching && (
+          <Loader2
+            className="w-4 h-4 text-white/80 animate-spin mr-1.5 shrink-0"
+            aria-label="Searching"
+          />
+        )}
+        {query && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              setDebouncedQuery('');
+              setPage(1);
+              inputRef.current?.focus();
+            }}
+            className="p-2 rounded-full text-[#9B9CA3] hover:text-white transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center shrink-0 mr-1 cursor-pointer"
+            aria-label="Clear Search"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+        <span
+          aria-hidden="true"
+          className="w-px self-stretch my-2 bg-white/20 mr-[3px] shrink-0"
+        />
+        <button
+          type="button"
+          onClick={() => {
+            setDebouncedQuery(query);
+            setPage(1);
+            inputRef.current?.focus();
+          }}
+          aria-label="Search Movies and TV Shows"
+          className="h-full min-w-[54px] sm:min-w-[68px] px-4 sm:px-6 rounded-l-[6px] rounded-r-full bg-[#7C3AED] hover:bg-[#6D28D9] active:bg-[#5B21B6] text-white transition-colors duration-150 shrink-0 flex items-center justify-center cursor-pointer"
+        >
+          <SearchIcon className="w-4 h-4 sm:w-5 sm:h-5 text-white" strokeWidth={2.5} />
+        </button>
       </div>
 
       {/* Quick Genre Filter Strip */}
@@ -278,7 +311,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
               className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all shrink-0 min-h-[40px] ${
                 selectedGenre === g
                   ? 'cine-btn-primary text-white'
-                  : 'bg-[#141017] text-[#B8B4BC] border border-white/10 hover:border-[#E50935]/50 hover:text-white'
+                  : 'bg-[#141017] text-[#B8B4BC] border border-white/10 hover:border-[#7C3AED]/50 hover:text-white'
               }`}
             >
               {g === 'All' ? 'All Genres' : g}
@@ -290,7 +323,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
         {!query.trim() && quickSuggestionTitles.length > 0 && (
           <div className="flex items-center gap-2 flex-wrap text-xs text-[#B8B4BC]">
             <span className="inline-flex items-center gap-1 text-white font-semibold mr-1">
-              <Sparkles className="w-3.5 h-3.5 text-[#F04478]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#7C3AED] dark:text-[#A78BFA]" />
               <span>Popular Searches:</span>
             </span>
             {quickSuggestionTitles.map(item => (
@@ -298,7 +331,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => setQuery(item.title)}
-                className="px-3 py-1.5 rounded-lg bg-[#141017] hover:bg-[#E50935]/20 text-[#B8B4BC] hover:text-white border border-white/10 hover:border-[#E50935]/40 transition-colors min-h-[34px]"
+                className="px-3 py-1.5 rounded-lg bg-[#141017] hover:bg-[#7C3AED]/20 text-[#B8B4BC] hover:text-white border border-white/10 hover:border-[#7C3AED]/40 transition-colors min-h-[34px]"
               >
                 {item.title}
               </button>
@@ -314,7 +347,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
           onClick={() => setShowFiltersMobile(!showFiltersMobile)}
           className="px-4 py-2.5 rounded-xl bg-[#141017] border border-white/15 text-xs font-semibold text-white flex items-center gap-2 min-h-[44px]"
         >
-          <SlidersHorizontal className="w-4 h-4 text-[#E50935]" />
+          <SlidersHorizontal className="w-4 h-4 text-[#7C3AED]" />
           <span>{showFiltersMobile ? 'Hide Filters' : 'More Filters & Sort'}</span>
           <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showFiltersMobile ? 'rotate-180' : ''}`} />
         </button>
@@ -323,7 +356,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
           <button
             type="button"
             onClick={handleResetFilters}
-            className="text-xs text-[#F04478] hover:text-white font-semibold px-3 py-2 min-h-[44px]"
+            className="text-xs text-[#7C3AED] dark:text-[#A78BFA] hover:opacity-80 font-semibold px-3 py-2 min-h-[44px]"
           >
             Reset All
           </button>
@@ -365,7 +398,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                   onClick={() => { setSortBy(sort.id); setPage(1); }}
                   className={`px-3 py-2 rounded-xl text-xs font-semibold transition-all min-h-[38px] ${
                     sortBy === sort.id
-                      ? 'bg-[#E50935] text-white shadow-md shadow-[#E50935]/25'
+                      ? 'bg-[#7C3AED] text-white shadow-md shadow-[#7C3AED]/25'
                       : 'bg-[#09090D] text-[#B8B4BC] border border-white/10 hover:text-white'
                   }`}
                 >
@@ -382,7 +415,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
             <select
               value={selectedYear}
               onChange={(e) => { setSelectedYear(e.target.value); setPage(1); }}
-              className="bg-[#09090D] border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#E50935] min-h-[42px]"
+              className="bg-[#09090D] border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#7C3AED] min-h-[42px]"
             >
               <option value="All">All Years</option>
               {availableYears.map(yr => (
@@ -396,7 +429,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
             <select
               value={selectedLanguage}
               onChange={(e) => { setSelectedLanguage(e.target.value); setPage(1); }}
-              className="bg-[#09090D] border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#E50935] min-h-[42px]"
+              className="bg-[#09090D] border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#7C3AED] min-h-[42px]"
             >
               {availableLanguages.map(l => (
                 <option key={l} value={l}>{l}</option>
@@ -409,7 +442,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
             <select
               value={selectedRating}
               onChange={(e) => { setSelectedRating(e.target.value); setPage(1); }}
-              className="bg-[#09090D] border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#E50935] min-h-[42px]"
+              className="bg-[#09090D] border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#7C3AED] min-h-[42px]"
             >
               {ratingOptions.map(r => (
                 <option key={r} value={r}>{r}</option>
@@ -425,7 +458,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 type="checkbox"
                 checked={featuredOnly}
                 onChange={(e) => { setFeaturedOnly(e.target.checked); setPage(1); }}
-                className="accent-[#E50935] rounded"
+                className="accent-[#7C3AED] rounded"
               />
               <span>Featured Only</span>
             </label>
@@ -435,7 +468,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 type="checkbox"
                 checked={trendingOnly}
                 onChange={(e) => { setTrendingOnly(e.target.checked); setPage(1); }}
-                className="accent-[#E50935] rounded"
+                className="accent-[#7C3AED] rounded"
               />
               <span>Trending Only</span>
             </label>
@@ -445,7 +478,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
             <button
               type="button"
               onClick={handleResetFilters}
-              className="text-xs text-[#F04478] hover:text-white font-semibold flex items-center gap-1.5 min-h-[36px]"
+              className="text-xs text-[#7C3AED] dark:text-[#A78BFA] hover:opacity-80 font-semibold flex items-center gap-1.5 min-h-[36px]"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset All Filters</span>
@@ -456,15 +489,15 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
       {/* Error State Banner */}
       {searchError && (
-        <div className="p-4 rounded-2xl bg-[#E50935]/15 border border-[#E50935]/35 text-white text-xs sm:text-sm flex items-center justify-between gap-3">
+        <div className="p-4 rounded-2xl bg-[#7C3AED]/15 border border-[#7C3AED]/35 text-white text-xs sm:text-sm flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-4 h-4 text-[#E50935] shrink-0" />
+            <AlertCircle className="w-4 h-4 text-[#A78BFA] shrink-0" />
             <span>{searchError}</span>
           </div>
           <button
             type="button"
             onClick={() => setRetryTick(t => t + 1)}
-            className="px-3 py-1.5 rounded-lg bg-[#E50935] hover:bg-[#C8102E] text-white text-xs font-bold shrink-0"
+            className="px-3 py-1.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold shrink-0"
           >
             Retry
           </button>
@@ -483,7 +516,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
             )}
           </h2>
           {usedFuzzy && totalCount > 0 && (
-            <p className="text-xs text-[#F04478]">
+            <p className="text-xs text-[#7C3AED] dark:text-[#A78BFA]">
               Showing closest matches including minor spelling variations.
             </p>
           )}
@@ -496,7 +529,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
       {/* Results Grid or Empty State */}
       {displayedMovies.length === 0 ? (
         <div className="cine-card-glass py-16 sm:py-20 px-6 flex flex-col items-center justify-center text-center gap-4 rounded-3xl">
-          <div className="w-16 h-16 rounded-2xl bg-[#E50935]/15 border border-[#E50935]/35 flex items-center justify-center text-[#E50935]">
+          <div className="w-16 h-16 rounded-2xl bg-[#7C3AED]/15 border border-[#7C3AED]/35 flex items-center justify-center text-[#7C3AED] dark:text-[#A78BFA]">
             <SearchIcon className="w-8 h-8" />
           </div>
           <h3 className="cine-section-heading text-2xl sm:text-3xl text-white">
@@ -516,11 +549,12 @@ export const SearchView: React.FC<SearchViewProps> = ({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3.5 sm:gap-5 lg:gap-6">
-          {displayedMovies.map(movie => (
-            <MovieCard key={movie.id} movie={movie} fluid onSelect={onSelect} onPlay={onPlay} />
-          ))}
-        </div>
+        <AdaptivePosterGrid
+          movies={displayedMovies}
+          onSelect={onSelect}
+          onPlay={onPlay}
+          categoryLabel={selectedGenre !== 'All' ? selectedGenre : undefined}
+        />
       )}
 
       {/* Pagination */}

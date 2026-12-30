@@ -257,7 +257,7 @@ Return ONLY valid JSON matching:
 {
   "conceptSummary": "2 sentences describing the original poster scene.",
   "focalComposition": "Specific framing and foreground/background composition for 2:3 vertical poster.",
-  "colorPalette": ["#0B0C14", "#E50935", "#F5B041"],
+  "colorPalette": ["#0B0C14", "#7C3AED", "#F5B041"],
   "typographyDirection": "Title placement and font treatment recommendation.",
   "lightingAndMood": "Atmosphere and lighting setup."
 }`;
@@ -275,7 +275,7 @@ Return ONLY valid JSON matching:
     focalComposition: cleanNullableString(parsed.focalComposition) || 'Centered silhouette with atmospheric horizon depth.',
     colorPalette: Array.isArray(parsed.colorPalette)
       ? parsed.colorPalette.filter((c): c is string => typeof c === 'string').slice(0, 5)
-      : ['#09090D', '#E50935', '#E2E8F0'],
+      : ['#09090D', '#7C3AED', '#E2E8F0'],
     typographyDirection: cleanNullableString(parsed.typographyDirection) || 'Bold high-contrast serif display title at lower third.',
     lightingAndMood: cleanNullableString(parsed.lightingAndMood) || 'Moody rim-lighting with deep theatrical shadows.'
   };

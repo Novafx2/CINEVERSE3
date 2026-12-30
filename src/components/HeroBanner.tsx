@@ -17,11 +17,14 @@ import {
 } from '../types/heroBanner';
 import { useAuth } from '../context/AuthContext';
 import { getDescriptivePosterAlt, getOptimizedImageUrl } from '../utils/seoImage';
+import { getMovieCanonicalPath, getWatchCanonicalPath } from '../data/seoKeywords';
 import {
   ArtworkMood,
   analyzeImageArtworkMood,
   detectHeroTheme
 } from '../utils/heroTheme';
+import { isMovieUnreleased } from '../services/movieAvailabilityService';
+import { NotifyMeButton } from './NotifyMeButton';
 
 interface HeroBannerProps {
   movie?: MovieItem | null;
@@ -58,7 +61,7 @@ interface HeroSlide {
 }
 
 const AUTO_SLIDE_MS = 5500;
-const MAX_HERO_SLIDES = 8;
+const MAX_FALLBACK_CATALOG_SLIDES = 8;
 const LOCKED_HERO_FONT_FAMILY = "'Montserrat', 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif";
 const LOCKED_HERO_FONT_WEIGHT = 800;
 const LOCKED_HERO_LETTER_SPACING = '-0.015em';
@@ -122,6 +125,10 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   const [artworkMoods, setArtworkMoods] = useState<Record<string, ArtworkMood>>({});
   const touchStartX = useRef<number | null>(null);
   const timerRef = useRef<number | null>(null);
+  const preloadedSlideUrlsRef = useRef<Set<string>>(new Set());
+  const attemptedArtworkMoodKeysRef = useRef<Set<string>>(new Set());
+  const mobileDotsRef = useRef<HTMLDivElement | null>(null);
+  const desktopDotsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -228,9 +235,9 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
     }
 
     // Once Admin Panel has auto-imported/taken over Hero Banner management,
-    // reflect Active/Inactive/Removed/Ordered banners strictly from featuredContent.
+    // reflect ALL Active banners strictly from featuredContent in exact Admin order.
     if (migrationState?.managed) {
-      return slides.slice(0, MAX_HERO_SLIDES);
+      return slides;
     }
 
     // 2. Pre-migration catalog fallback (preserves public website banners prior to first Admin import)
@@ -289,7 +296,8 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       return (b.popularity || 0) - (a.popularity || 0);
     });
 
-    for (const item of sortedCatalog) {
+    const remainingFallbackSlots = Math.max(0, MAX_FALLBACK_CATALOG_SLIDES - slides.length);
+    for (const item of sortedCatalog.slice(0, remainingFallbackSlots)) {
       slides.push({
         id: item.id,
         title: item.title || '',
@@ -313,7 +321,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       });
     }
 
-    return slides.slice(0, MAX_HERO_SLIDES);
+    return slides;
   }, [customHeroBanners, migrationState, movies, movie]);
 
   useEffect(() => {
@@ -321,6 +329,22 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       setActiveIndex(0);
     }
   }, [heroPool.length, activeIndex]);
+
+  // Keep the active indicator dot visible inside horizontally scrollable dot rails (for 9+ banners)
+  useEffect(() => {
+    if (heroPool.length <= 8) return;
+    [mobileDotsRef.current, desktopDotsRef.current].forEach((container) => {
+      if (!container) return;
+      const activeBtn = container.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (!activeBtn) return;
+      const targetLeft =
+        activeBtn.offsetLeft - container.clientWidth / 2 + activeBtn.offsetWidth / 2;
+      container.scrollTo({
+        left: Math.max(0, targetLeft),
+        behavior: prefersReducedMotion ? 'auto' : 'smooth'
+      });
+    });
+  }, [activeIndex, heroPool.length, prefersReducedMotion]);
 
   const resetTimer = useCallback(() => {
     if (timerRef.current) {
@@ -357,14 +381,16 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
 
   useEffect(() => {
     if (heroPool.length <= 1) return;
-    heroPool.forEach((slide) => {
-      const url = slide.heroBannerUrl || slide.backdropUrl || slide.posterUrl;
-      if (url) {
-        const pre = new Image();
-        pre.src = getOptimizedImageUrl(url, 1600);
-      }
-    });
-  }, [heroPool]);
+    const nextSlide = heroPool[(activeIndex + 1) % heroPool.length];
+    const url = nextSlide?.heroBannerUrl || nextSlide?.backdropUrl || nextSlide?.posterUrl;
+    if (!url) return;
+    const optimized = getOptimizedImageUrl(url, 1600);
+    if (!optimized || preloadedSlideUrlsRef.current.has(optimized)) return;
+    preloadedSlideUrlsRef.current.add(optimized);
+    const pre = new Image();
+    pre.referrerPolicy = 'no-referrer';
+    pre.src = optimized;
+  }, [heroPool, activeIndex]);
 
   const activeSlide = heroPool[activeIndex] || null;
 
@@ -400,7 +426,11 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   const activeSlideId = activeSlide?.id || '';
 
   useEffect(() => {
-    if (!activeSlideId || !heroImageUrl || artworkMoods[activeSlideId]) return;
+    if (!activeSlideId || !heroImageUrl) return;
+    const attemptKey = `${activeSlideId}::${heroImageUrl}`;
+    if (attemptedArtworkMoodKeysRef.current.has(attemptKey)) return;
+    attemptedArtworkMoodKeysRef.current.add(attemptKey);
+
     let cancelled = false;
     void analyzeImageArtworkMood(heroImageUrl).then((mood) => {
       if (!cancelled && mood) {
@@ -412,7 +442,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [activeSlideId, heroImageUrl, artworkMoods]);
+  }, [activeSlideId, heroImageUrl]);
 
   const heroTheme = useMemo(() => {
     return detectHeroTheme(
@@ -425,8 +455,8 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
     return (
       <section className="relative w-full overflow-hidden bg-[#050509] min-h-[340px] flex items-center justify-center px-4 text-center">
         <div className="flex flex-col items-center gap-3 max-w-md">
-          <div className="w-12 h-12 rounded-full bg-[#E50935]/15 border border-[#E50935]/30 flex items-center justify-center">
-            <Play className="w-5 h-5 text-[#E50935]" />
+          <div className="w-12 h-12 rounded-full bg-[#7C3AED]/15 border border-[#7C3AED]/30 flex items-center justify-center">
+            <Play className="w-5 h-5 text-[#7C3AED]" />
           </div>
           <h2 className="cine-section-heading text-xl sm:text-2xl text-white">No featured content available yet.</h2>
           <p className="text-xs text-[#B8B4BC]">Add or activate Hero Banners through your Admin Panel to showcase them here.</p>
@@ -552,12 +582,27 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
 
   const watchIsExternal = isExternalHttpUrl(activeSlide.watchUrl);
   const infoIsExternal = isExternalHttpUrl(activeSlide.moreInfoUrl);
+  const internalWatchHref =
+    activeSlide.watchUrl && activeSlide.watchUrl.startsWith('/')
+      ? activeSlide.watchUrl
+      : linkedMovie
+        ? hasStream
+          ? getWatchCanonicalPath(linkedMovie)
+          : getMovieCanonicalPath(linkedMovie)
+        : `/search?q=${encodeURIComponent(activeSlide.title)}`;
+  const internalInfoHref =
+    activeSlide.moreInfoUrl && activeSlide.moreInfoUrl.startsWith('/')
+      ? activeSlide.moreInfoUrl
+      : linkedMovie
+        ? getMovieCanonicalPath(linkedMovie)
+        : `/search?q=${encodeURIComponent(activeSlide.title)}`;
 
-  const watchBtnClass = `px-4 sm:px-5 py-2 sm:py-2.5 rounded-full font-bold text-xs sm:text-[13px] text-white flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[42px] ${heroTheme.primaryButtonGradient} border ${heroTheme.primaryButtonBorder} transition-all duration-300 hover:brightness-110 hover:scale-[1.03] active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer`;
+  const watchBtnClass = `cv-mobile-hero-watch-btn flex-1 lg:flex-none px-4 sm:px-5 py-2.5 rounded-full font-bold text-[12.5px] sm:text-[13px] text-white flex items-center justify-center gap-1.5 min-h-[42px] ${heroTheme.primaryButtonGradient} border ${heroTheme.primaryButtonBorder} transition-all duration-300 hover:brightness-110 hover:scale-[1.03] active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer`;
   const infoBtnClass =
-    'px-4 py-2 sm:py-2.5 rounded-full text-white font-semibold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[42px] bg-[#12101F]/80 hover:bg-[#1C1832] border border-white/15 hover:border-white/40 backdrop-blur-md transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer';
+    'flex-1 lg:flex-none px-4 py-2.5 rounded-full text-white font-semibold text-[12.5px] sm:text-[13px] flex items-center justify-center gap-1.5 min-h-[42px] bg-[#12101F]/80 hover:bg-[#1C1832] border border-white/20 hover:border-white/40 backdrop-blur-md transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer';
 
   return (
+    <div className="px-3 pt-2.5 pb-1 md:p-0 w-full">
     <section
       aria-label="Featured movie showcase"
       tabIndex={0}
@@ -568,7 +613,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       onBlurCapture={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="relative w-full overflow-hidden bg-[#06050B] min-h-[340px] sm:min-h-[380px] md:aspect-[2.7/1] md:min-h-[380px] lg:aspect-[3/1] lg:min-h-[410px] lg:max-h-[500px] flex flex-col justify-end focus:outline-none"
+      className="relative w-full overflow-hidden rounded-[20px] md:rounded-none shadow-[0_14px_32px_-14px_rgba(30,27,75,0.45)] md:shadow-none bg-[#06050B] min-h-[360px] sm:min-h-[395px] md:aspect-[2.7/1] md:min-h-[380px] lg:aspect-[3/1] lg:min-h-[410px] lg:max-h-[500px] flex flex-col justify-end focus:outline-none"
     >
       {/* Full-Width 3:1 Cinematic Background Artwork & Dynamic Mood Atmospherics */}
       <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
@@ -632,28 +677,24 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
           </div>
         )}
 
-        {/* Targeted Scrims: Keep Full Artwork Bright & Sharp, Darken Only Behind Lower-Left Text */}
+        {/* Targeted Scrims: Strong lower gradient on mobile for crisp readability, targeted lower-left on desktop */}
         <div
-          className={`sm:hidden absolute inset-0 ${
-            heroTheme.scrimStrong
-              ? 'bg-[radial-gradient(ellipse_110%_75%_at_35%_95%,rgba(5,5,9,0.82)_0%,rgba(5,5,9,0.48)_48%,transparent_80%)]'
-              : 'bg-[radial-gradient(ellipse_110%_72%_at_35%_95%,rgba(5,5,9,0.72)_0%,rgba(5,5,9,0.36)_46%,transparent_76%)]'
-          }`}
+          className="md:hidden absolute inset-0 bg-gradient-to-t from-[#05040A]/95 via-[#05040A]/58 to-[#05040A]/12"
         />
         <div
-          className={`hidden sm:block absolute inset-0 ${
+          className={`hidden md:block absolute inset-0 ${
             heroTheme.scrimStrong
               ? 'bg-[radial-gradient(ellipse_62%_78%_at_14%_92%,rgba(5,5,9,0.82)_0%,rgba(5,5,9,0.48)_46%,transparent_78%)]'
               : 'bg-[radial-gradient(ellipse_58%_74%_at_14%_92%,rgba(5,5,9,0.72)_0%,rgba(5,5,9,0.36)_44%,transparent_75%)]'
           }`}
         />
-        <div className="absolute inset-x-0 bottom-0 h-16 sm:h-20 bg-gradient-to-t from-[#050509]/85 via-[#050509]/30 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#050509]/90 via-[#050509]/35 to-transparent" />
         <div className="absolute inset-x-0 top-0 h-10 sm:h-12 bg-gradient-to-b from-[#050509]/28 to-transparent" />
       </div>
 
       {/* Lower-Left Movie Information & Action Buttons */}
-      <div className="relative z-10 max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full px-5 sm:px-10 md:px-12 pt-20 sm:pt-24 pb-11 sm:pb-12 lg:pb-14">
-        <div key={activeSlide.id} className="hero-text-fade max-w-lg lg:max-w-xl flex flex-col items-start gap-1.5 sm:gap-2">
+      <div className="relative z-10 max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full px-4 sm:px-7 lg:px-12 pt-20 sm:pt-24 pb-3.5 lg:pb-14">
+        <div key={activeSlide.id} className="hero-text-fade w-full lg:max-w-xl flex flex-col items-start gap-1.5 sm:gap-2">
           {/* Dynamic Theme Kicker Badge */}
           <div
             className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full ${heroTheme.badgeBg} border ${heroTheme.badgeBorder} backdrop-blur-md transition-all duration-500`}
@@ -761,8 +802,15 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
           ) : null}
 
           {/* Lower-Left Action Buttons */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 pt-1">
-            {watchIsExternal ? (
+          <div className="flex w-full lg:w-auto items-center gap-2 sm:gap-2.5 pt-1.5">
+            {linkedMovie && isMovieUnreleased(linkedMovie) ? (
+              <NotifyMeButton
+                movie={linkedMovie}
+                size="hero"
+                showConfirmation={false}
+                className="flex-1 lg:flex-none"
+              />
+            ) : watchIsExternal ? (
               <a
                 href={activeSlide.watchUrl}
                 target="_blank"
@@ -774,15 +822,20 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                 <span>Watch Now</span>
               </a>
             ) : (
-              <button
-                type="button"
-                onClick={handlePrimaryWatch}
+              <a
+                href={internalWatchHref}
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                    e.preventDefault();
+                    handlePrimaryWatch();
+                  }
+                }}
                 className={watchBtnClass}
                 style={{ boxShadow: heroTheme.primaryButtonShadow }}
               >
                 <Play className="w-3.5 h-3.5 fill-white" />
                 <span>Watch Now</span>
-              </button>
+              </a>
             )}
 
             {infoIsExternal ? (
@@ -796,14 +849,19 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                 <span>More Info</span>
               </a>
             ) : (
-              <button
-                type="button"
-                onClick={handleMoreInfo}
+              <a
+                href={internalInfoHref}
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                    e.preventDefault();
+                    handleMoreInfo();
+                  }
+                }}
                 className={infoBtnClass}
               >
                 <Info className="w-3.5 h-3.5 text-white/90" />
                 <span>More Info</span>
-              </button>
+              </a>
             )}
 
             {linkedMovie && (
@@ -812,78 +870,133 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                 onClick={() => toggleWatchlist(linkedMovie.id)}
                 aria-label={saved ? `Remove ${activeSlide.title} from watchlist` : `Add ${activeSlide.title} to watchlist`}
                 title={saved ? 'In Watchlist' : 'Add to Watchlist'}
-                className="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full text-white font-semibold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[42px] bg-[#12101F]/80 hover:bg-[#1C1832] border border-white/15 hover:border-white/40 backdrop-blur-md transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
+                className="w-[42px] lg:w-auto px-0 lg:px-4 py-2.5 rounded-full text-white font-semibold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 min-h-[42px] bg-[#12101F]/80 hover:bg-[#1C1832] border border-white/20 hover:border-white/40 backdrop-blur-md transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {saved ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="hidden md:inline">In Watchlist</span>
+                    <Check className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-emerald-400" />
+                    <span className="hidden lg:inline">In Watchlist</span>
                   </>
                 ) : (
                   <>
-                    <Bookmark className="w-3.5 h-3.5 text-white/90" />
-                    <span className="hidden md:inline">Watchlist</span>
+                    <Bookmark className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-white/90" />
+                    <span className="hidden lg:inline">Watchlist</span>
                   </>
                 )}
               </button>
             )}
           </div>
+
+          {/* Mobile & Portrait Tablet Centered Slide Indicators below action buttons (zero overlap) */}
+          {total > 1 && (
+            <div className="flex lg:hidden items-center justify-center gap-2 w-full pt-2 max-w-full">
+              <div
+                ref={mobileDotsRef}
+                className={`flex items-center gap-1 min-w-0 max-w-full ${
+                  total > 8
+                    ? 'overflow-x-auto scrollbar-none scroll-smooth px-1'
+                    : 'justify-center'
+                }`}
+                role="tablist"
+                aria-label="Featured movie slides"
+              >
+                {heroPool.map((item, idx) => {
+                  const isActive = idx === activeIndex;
+                  return (
+                    <button
+                      key={`m_${item.id}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-label={`Slide ${idx + 1} of ${total}: ${item.title}`}
+                      onClick={() => handleSelectIndex(idx)}
+                      className="p-1 flex items-center justify-center shrink-0 focus-visible:outline-2 focus-visible:outline-white/50 rounded cursor-pointer"
+                    >
+                      <span
+                        className={`block h-1.5 rounded-full transition-all duration-300 ${
+                          isActive
+                            ? 'w-5 cv-mobile-hero-dot-active bg-[#8B5CF6]'
+                            : 'w-1.5 bg-white/40'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              {total > 8 && (
+                <span className="text-[10px] font-semibold text-white/80 tabular-nums shrink-0 whitespace-nowrap drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                  {activeIndex + 1}/{total}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Previous & Next Slider Arrows */}
+      {/* Previous & Next Slider Arrows (Desktop only — mobile/portrait tablet use swipe & dots so titles are never covered) */}
       {total > 1 && (
         <>
           <button
             type="button"
             onClick={handlePrev}
             aria-label="Previous featured movie"
-            className="absolute left-2.5 sm:left-4 xl:left-6 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/45 hover:bg-black/75 border border-white/15 hover:border-white/40 backdrop-blur-md text-white flex items-center justify-center shadow-[0_4px_20px_rgba(0,0,0,0.6)] transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
+            className="hidden lg:flex absolute left-4 xl:left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/45 hover:bg-black/75 border border-white/15 hover:border-white/40 backdrop-blur-md text-white items-center justify-center shadow-[0_4px_20px_rgba(0,0,0,0.6)] transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
           >
-            <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+            <ChevronLeft className="w-5 h-5" />
           </button>
 
           <button
             type="button"
             onClick={handleNext}
             aria-label="Next featured movie"
-            className="absolute right-2.5 sm:right-4 xl:right-6 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/45 hover:bg-black/75 border border-white/15 hover:border-white/40 backdrop-blur-md text-white flex items-center justify-center shadow-[0_4px_20px_rgba(0,0,0,0.6)] transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
+            className="hidden lg:flex absolute right-4 xl:right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/45 hover:bg-black/75 border border-white/15 hover:border-white/40 backdrop-blur-md text-white items-center justify-center shadow-[0_4px_20px_rgba(0,0,0,0.6)] transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
           >
-            <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
+            <ChevronRight className="w-5 h-5" />
           </button>
 
-          {/* Lower-Right Slide Indicators */}
-          <div
-            className="absolute bottom-10 sm:bottom-12 right-5 sm:right-10 md:right-12 z-20 flex items-center gap-1.5 sm:gap-2"
-            role="tablist"
-            aria-label="Featured movie slides"
-          >
-            {heroPool.map((item, idx) => {
-              const isActive = idx === activeIndex;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-label={`Slide ${idx + 1}: ${item.title}`}
-                  onClick={() => handleSelectIndex(idx)}
-                  className="p-1 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-white/50 rounded cursor-pointer"
-                >
-                  <span
-                    className={`block h-1.5 sm:h-2 rounded-full transition-all duration-300 ${
-                      isActive
-                        ? `w-6 sm:w-8 ${heroTheme.activeIndicatorGradient}`
-                        : 'w-2 bg-white/35 hover:bg-white/70'
-                    }`}
-                    style={isActive ? { boxShadow: heroTheme.activeIndicatorShadow } : undefined}
-                  />
-                </button>
-              );
-            })}
+          {/* Desktop Lower-Right Slide Indicators */}
+          <div className="hidden lg:flex absolute bottom-12 right-12 z-20 items-center gap-2.5 max-w-[44%] xl:max-w-[48%]">
+            <div
+              ref={desktopDotsRef}
+              className={`flex items-center gap-2 min-w-0 max-w-full ${
+                total > 8 ? 'overflow-x-auto scrollbar-none scroll-smooth py-0.5 px-0.5' : ''
+              }`}
+              role="tablist"
+              aria-label="Featured movie slides"
+            >
+              {heroPool.map((item, idx) => {
+                const isActive = idx === activeIndex;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`Slide ${idx + 1} of ${total}: ${item.title}`}
+                    onClick={() => handleSelectIndex(idx)}
+                    className="p-1 flex items-center justify-center shrink-0 focus-visible:outline-2 focus-visible:outline-white/50 rounded cursor-pointer"
+                  >
+                    <span
+                      className={`block h-2 rounded-full transition-all duration-300 ${
+                        isActive
+                          ? `w-8 ${heroTheme.activeIndicatorGradient}`
+                          : 'w-2 bg-white/35 hover:bg-white/70'
+                      }`}
+                      style={isActive ? { boxShadow: heroTheme.activeIndicatorShadow } : undefined}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+            {total > 8 && (
+              <span className="text-[11px] font-semibold text-white/80 tabular-nums shrink-0 whitespace-nowrap drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+                {activeIndex + 1} / {total}
+              </span>
+            )}
           </div>
         </>
       )}
     </section>
+    </div>
   );
 };

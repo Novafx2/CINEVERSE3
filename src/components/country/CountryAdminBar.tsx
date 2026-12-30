@@ -35,15 +35,15 @@ export const CountryAdminBar: React.FC<CountryAdminBarProps> = ({
 }) => {
   return (
     <div className="w-full relative z-30 mb-6">
-      <div className="rounded-2xl bg-gradient-to-r from-[#170e22] via-[#0f1224] to-[#1e0d16] border border-[#3B82F6]/40 p-4 sm:p-5 shadow-[0_8px_32px_rgba(59,130,246,0.15)] relative overflow-hidden backdrop-blur-xl">
+      <div className="rounded-2xl bg-gradient-to-r from-[#170e22] via-[#0f1224] to-[#1b1030] border border-[#3B82F6]/40 p-4 sm:p-5 shadow-[0_8px_32px_rgba(59,130,246,0.15)] relative overflow-hidden backdrop-blur-xl">
         {/* Ambient Glows */}
-        <div className="pointer-events-none absolute -top-12 -left-12 w-48 h-32 rounded-full bg-[#E50935]/20 blur-2xl" />
+        <div className="pointer-events-none absolute -top-12 -left-12 w-48 h-32 rounded-full bg-[#7C3AED]/25 blur-2xl" />
         <div className="pointer-events-none absolute -bottom-12 right-12 w-48 h-32 rounded-full bg-[#3B82F6]/20 blur-2xl" />
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           {/* Left Title & Status */}
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#E50935] to-[#8B5CF6] flex items-center justify-center shadow-md shadow-[#E50935]/30 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#7C3AED] to-[#A78BFA] flex items-center justify-center shadow-md shadow-[#7C3AED]/30 shrink-0">
               <ShieldCheck className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -94,7 +94,7 @@ export const CountryAdminBar: React.FC<CountryAdminBarProps> = ({
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               onClick={onOpenAddModal}
-              className="px-3.5 py-2 rounded-xl cine-btn-primary text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-[#E50935]/25 transition-all"
+              className="px-3.5 py-2 rounded-xl cine-btn-primary text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-[#7C3AED]/25 transition-all"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Content</span>

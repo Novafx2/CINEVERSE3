@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ExternalLink, Play, Tv } from 'lucide-react';
 import { TvChannel, TvCountry } from '../../types/tvChannel';
 import { resolveTvChannelDestination } from '../../utils/tvChannelLinks';
+import { useTheme } from '../../context/ThemeContext';
 
 interface TvChannelCardProps {
   channel: TvChannel;
@@ -18,6 +19,8 @@ export const TvChannelCard: React.FC<TvChannelCardProps> = ({
   onWatchChannel,
   isPreview = false
 }) => {
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
   const [logoFailed, setLogoFailed] = useState(false);
 
   useEffect(() => {
@@ -43,22 +46,28 @@ export const TvChannelCard: React.FC<TvChannelCardProps> = ({
 
   return (
     <article
-      className={`cv-tv-glass-surface cv-tv-glass-card rounded-2xl overflow-hidden flex flex-col justify-between group min-w-0 ${
+      className={`cv-tv-glass-card rounded-2xl overflow-hidden flex flex-col justify-between group min-w-0 ${
         !isPreview && destination.canEmbedInApp ? 'cursor-pointer' : ''
       }`}
       onClick={!isPreview && destination.canEmbedInApp ? handleCardAction : undefined}
     >
       {/* Top Broadcast Banner & Logo Frame */}
       <div>
-        <div className="relative h-24 sm:h-28 w-full px-3 pt-3 pb-2 flex items-center justify-between gap-2.5 overflow-hidden bg-gradient-to-br from-[#0B234D]/80 via-[#071530]/90 to-[#040D20]/95 border-b border-sky-400/15">
-          {/* Subtle Ambient Radial Highlight */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-8 -right-8 w-28 h-28 rounded-full bg-sky-400/20 blur-2xl group-hover:bg-sky-400/30 transition-colors"
-          />
-
+        <div
+          className={`relative h-24 sm:h-28 w-full px-3 pt-3 pb-2 flex items-center justify-between gap-2.5 overflow-hidden border-b ${
+            isLight
+              ? 'bg-[#F5F2FF] border-[#7C3AED]/15'
+              : 'bg-[#0D0D12] border-white/10'
+          }`}
+        >
           {/* Framed Channel Logo (object-contain so wide/square logos never clip) */}
-          <div className="relative z-10 w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-xl bg-[#040B1B]/95 border border-sky-300/25 p-2 flex items-center justify-center shrink-0 shadow-[0_6px_18px_-6px_rgba(2,132,199,0.5)]">
+          <div
+            className={`relative z-10 w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-xl border p-2 flex items-center justify-center shrink-0 ${
+              isLight
+                ? 'bg-white border-[#7C3AED]/20 shadow-sm'
+                : 'bg-[#14141B] border-white/15'
+            }`}
+          >
             {channel.logoUrl && !logoFailed ? (
               <img
                 src={channel.logoUrl}
@@ -69,8 +78,12 @@ export const TvChannelCard: React.FC<TvChannelCardProps> = ({
                 onError={() => setLogoFailed(true)}
               />
             ) : (
-              <div className="w-full h-full rounded-lg bg-gradient-to-br from-sky-500/25 to-blue-700/25 flex flex-col items-center justify-center text-sky-200">
-                <Tv className="w-5 h-5 mb-0.5 text-sky-300" />
+              <div
+                className={`w-full h-full rounded-lg flex flex-col items-center justify-center ${
+                  isLight ? 'bg-[#F5F2FF] text-[#111216]' : 'bg-[#1A1A22] text-white'
+                }`}
+              >
+                <Tv className={`w-5 h-5 mb-0.5 ${isLight ? 'text-[#7C3AED]' : 'text-[#8B5CF6]'}`} />
                 <span className="text-[10px] font-extrabold tracking-wider">{monogram}</span>
               </div>
             )}
@@ -79,7 +92,13 @@ export const TvChannelCard: React.FC<TvChannelCardProps> = ({
           {/* Right Status Slot: Live Verified Badge ONLY when verified */}
           <div className="relative z-10 self-start flex flex-col items-end gap-1 min-w-0">
             {showLiveIndicator && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-300 text-[10px] font-bold tracking-wide shadow-sm">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-bold tracking-wide ${
+                  isLight
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                    : 'bg-emerald-500/20 border-emerald-400/45 text-emerald-300'
+                }`}
+              >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 <span>Live</span>
               </span>
@@ -89,16 +108,30 @@ export const TvChannelCard: React.FC<TvChannelCardProps> = ({
 
         {/* Channel Metadata */}
         <div className="p-3 sm:p-3.5 space-y-1.5 min-w-0">
-          <h3 className="text-xs sm:text-sm font-bold text-white group-hover:text-sky-300 transition-colors truncate">
+          <h3
+            className={`text-xs sm:text-sm font-bold transition-colors truncate ${
+              isLight
+                ? 'text-[#111216] group-hover:text-[#6D28D9]'
+                : 'text-white group-hover:text-[#A78BFA]'
+            }`}
+          >
             {channel.name || 'Untitled Channel'}
           </h3>
 
-          <div className="text-[11px] font-medium text-sky-300/85 truncate">
+          <div
+            className={`text-[11px] font-medium truncate ${
+              isLight ? 'text-[#565B68]' : 'text-white/65'
+            }`}
+          >
             {resolvedCountryName}
             {channel.category ? ` • ${channel.category}` : ''}
           </div>
 
-          <p className="text-[11px] sm:text-xs text-slate-300/90 line-clamp-2 leading-relaxed min-h-[2.25rem]">
+          <p
+            className={`text-[11px] sm:text-xs line-clamp-2 leading-relaxed min-h-[2.25rem] ${
+              isLight ? 'text-[#4B505C]' : 'text-white/70'
+            }`}
+          >
             {channel.description || `Official television programming and live coverage from ${resolvedCountryName}.`}
           </p>
         </div>
@@ -136,7 +169,7 @@ export const TvChannelCard: React.FC<TvChannelCardProps> = ({
             <ExternalLink className="w-3 h-3 opacity-85 shrink-0" />
           </a>
         ) : (
-          <div className="min-h-[44px] w-full rounded-xl px-3 py-2 text-[11px] font-semibold text-slate-400 bg-white/5 border border-white/10 flex items-center justify-center text-center">
+          <div className="min-h-[44px] w-full rounded-xl px-3 py-2 text-[11px] font-semibold text-white/50 bg-[#1A1A22] border border-white/10 flex items-center justify-center text-center">
             Channel Link Pending
           </div>
         )}

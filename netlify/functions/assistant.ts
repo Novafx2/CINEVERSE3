@@ -36,7 +36,9 @@ async function verifyNetlifyAdmin(
       decoded.email?.toLowerCase() === PRIMARY_OWNER_ADMIN_EMAIL && decoded.email_verified === true;
 
     if (!isAuthorized) {
-      const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
+      const dbId =
+        (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId ||
+        'ai-studio-cineverse-3f134967-5e9f-46c9-a48b-ceeffbb9e0be';
       const adminDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
         firebaseConfig.projectId
       )}/databases/${encodeURIComponent(dbId)}/documents/admins/${encodeURIComponent(decoded.uid)}`;

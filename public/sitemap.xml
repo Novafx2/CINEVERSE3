@@ -2,451 +2,817 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://cinversemovies.netlify.app/</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/movies</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/tv-series</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/trending</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/categories</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/subscription</loc>
-    <lastmod>2026-12-11</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
+    <loc>https://cinversemovies.netlify.app/world-cinema</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/about</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/contact</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/privacy-policy</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/terms</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/collections/free-movies</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/collections/public-domain-classics</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/collections/latest-releases</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/pakistan</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/india</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/france</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/south-korea</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/japan</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/united-states</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/united-kingdom</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/turkey</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/spain</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/germany</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/italy</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/china</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/brazil</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/mexico</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/canada</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/australia</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/egypt</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/nigeria</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/thailand</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/country/indonesia</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/genre/action</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/genre/adventure</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/genre/animation</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/genre/arabian-nights</loc>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/genre/classic</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/genre/biography</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/genre/bollywood</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/genre/cinema</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/genre/comedy</loc>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/genre/crime</loc>
-    <lastmod>2026-12-11</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://cinversemovies.netlify.app/genre/cyberpunk</loc>
-    <lastmod>2026-12-11</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://cinversemovies.netlify.app/genre/dark-fantasy</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/genre/documentary</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/genre/drama</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/genre/family</loc>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/genre/fantasy</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/genre/historical</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/genre/hollywood</loc>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/genre/movies</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/genre/horror</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/genre/musical</loc>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/genre/mystery</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/genre/nature</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/genre/public-domain</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/genre/or-traditional</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/genre/pakistani-cinema</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/genre/romance</loc>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/genre/sci-fi</loc>
-    <lastmod>2026-12-11</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://cinversemovies.netlify.app/genre/space</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/genre/thriller</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://cinversemovies.netlify.app/genre/tv-series</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/genre/war</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/avengers-age-of-ultron</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/drishyam-the-conclusion</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/seven-samurai</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://cinversemovies.netlify.app/movie/pushpa-2-reloaded-hindi</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/movie/the-shattered-blade</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/movie/childs-play-2</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/movie/neon-dynasty</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/movie/zombeid</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/bad-genius</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/the-nun-ii</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/the-raid-redemption</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/house-full-4-hindi</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/the-jungle-book</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/ghost-rider-spirit-of-vengeance</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/baaghi-2</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/metropolis</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/movie/puspa-the-raj-part-1-hindi</loc>
-    <lastmod>2026-12-04</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://cinversemovies.netlify.app/movie/fithy-shades-darker-hindi</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/movie/dhunrandhar</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/the-kashmir-files</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/dhamaal-4</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/jailer-2</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/portrait-of-a-lady-on-fire</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/now-you-see-me-2</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/nayyi-navelli</loc>
+    <lastmod>2026-12-28</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/liger</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/awarapan-2</loc>
+    <lastmod>2026-12-28</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/ghost-rider</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/movie/murder-3</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/toxic</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/a-trip-to-the-moon</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/movie/dilwale-srk-kajol</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/movie/abyssal-deep</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/movie/doctor-dolittle</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/movie/stellaris-edge-of-the-universe</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/movie/the-avengers</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/avengers-infinity-war</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/great-grand-masti-2-2013</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/fifty-shades-darker-2-hindi</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/housefull-3</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/border-2</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/movie/pushpa-the-raj-part-2-hindi</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/movie/silicon-shadows</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/movie/bicycle-thieves</loc>
+    <lastmod>2026-12-27</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/movie/chronos-protocol</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/movie/king</loc>
+    <lastmod>2026-12-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/movie/wa-allah-ki-apne-bandon-se-muhabbat-junaid-jamshed-uk-20-2015</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/movie/avengers-doomsday</loc>
+    <lastmod>2026-12-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/movie/solar-winds</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/movie/the-invisible-guest</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/dangal</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/1920-london</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/cinema-paradiso</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/tiger-3</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/hanuman-ansh</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/dhurandhar-the-revenge</loc>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/movie/hostel-part-2-hindi</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/movie/shadow-syndicate</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/movie/spirited-away</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/la-haine</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/fast-furious</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/k-g-f-chapter-2</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/cerita-lila</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/shaapit-the-cursed</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/student-of-the-year-2</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/movie/aksar-2</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/spartacus-house-of-ashur</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/mirzapur</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/1920</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/avengers-endgame</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/parasite</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/gunmaaster-g9</loc>
+    <lastmod>2026-12-28</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/doomsday-avengers</loc>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/obsession</loc>
+    <lastmod>2026-12-28</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/alladin-2019-hindi</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/welcome-to-the-jungle</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/farzi</loc>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/movie/fithy-shades-of-grey</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/movie/300-sparta</loc>
-    <lastmod>2026-12-10</lastmod>
+    <loc>https://cinversemovies.netlify.app/movie/city-of-god</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/movie/night-blaze</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/movie/money-heist</loc>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/winter-sleep</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/1920-evil-returns</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/salaar-1</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/grand-masti-1-2004</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/movie/animal</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://cinversemovies.netlify.app/movie/the-alchemist-secret</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://cinversemovies.netlify.app/movie/saiyaara</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/the-blue-elephant</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://cinversemovies.netlify.app/movie/fifthy-shades-of-freed-hindi</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://cinversemovies.netlify.app/movie/violent-night</loc>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

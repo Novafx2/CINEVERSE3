@@ -5,7 +5,6 @@ import {
   deleteField,
   doc,
   getDoc,
-  limit,
   onSnapshot,
   query,
   setDoc,
@@ -252,7 +251,7 @@ export function subscribeHeroBanners(
   onData: (banners: HeroBannerRecord[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const q = query(collection(db, HERO_BANNERS_COLLECTION), limit(80));
+  const q = query(collection(db, HERO_BANNERS_COLLECTION));
 
   const unsubscribe = onSnapshot(
     q,

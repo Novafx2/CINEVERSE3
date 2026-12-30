@@ -55,23 +55,23 @@ const THEME_PROFILES: Record<HeroGenreArchetype, HeroTheme> = {
     textTransform: 'none',
     fontWeight: '800',
     line1Color: '#FFFFFF',
-    line2Color: '#F87171',
-    line2Glow: '0 0 34px rgba(239, 68, 68, 0.72)',
+    line2Color: '#C4B5FD',
+    line2Glow: '0 0 34px rgba(139, 92, 246, 0.72)',
     kickerText: 'Featured Action Premiere',
-    badgeBg: 'bg-[#7F1D1D]/75',
-    badgeBorder: 'border-[#EF4444]/60',
-    badgeShadow: '0 0 18px rgba(239, 68, 68, 0.45)',
-    badgeIconColor: 'text-red-400 fill-red-400',
-    primaryButtonGradient: 'bg-gradient-to-r from-[#DC2626] via-[#B91C1C] to-[#991B1B]',
-    primaryButtonBorder: 'border-[#F87171]/55',
-    primaryButtonShadow: '0 0 32px rgba(220, 38, 38, 0.72), inset 0 1px 1px rgba(255, 255, 255, 0.45)',
-    nebulaLeft: 'rgba(220, 38, 38, 0.42)',
-    nebulaRight: 'rgba(249, 115, 22, 0.32)',
-    nebulaCenter: 'rgba(185, 28, 28, 0.28)',
-    activeIndicatorGradient: 'bg-gradient-to-r from-[#DC2626] to-[#F97316]',
-    activeIndicatorShadow: '0 0 14px rgba(239, 68, 68, 0.85)',
-    vignetteTint: 'rgba(30, 8, 12, 0.55)',
-    cardAccentBorder: 'rgba(239, 68, 68, 0.45)',
+    badgeBg: 'bg-[#2E1065]/78',
+    badgeBorder: 'border-[#8B5CF6]/65',
+    badgeShadow: '0 0 18px rgba(139, 92, 246, 0.45)',
+    badgeIconColor: 'text-violet-300 fill-violet-300',
+    primaryButtonGradient: 'bg-gradient-to-r from-[#6D28D9] via-[#7C3AED] to-[#9333EA]',
+    primaryButtonBorder: 'border-[#C4B5FD]/55',
+    primaryButtonShadow: '0 0 32px rgba(124, 58, 237, 0.72), inset 0 1px 1px rgba(255, 255, 255, 0.45)',
+    nebulaLeft: 'rgba(124, 58, 237, 0.40)',
+    nebulaRight: 'rgba(147, 51, 234, 0.30)',
+    nebulaCenter: 'rgba(109, 40, 217, 0.28)',
+    activeIndicatorGradient: 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7]',
+    activeIndicatorShadow: '0 0 14px rgba(139, 92, 246, 0.85)',
+    vignetteTint: 'rgba(15, 8, 30, 0.55)',
+    cardAccentBorder: 'rgba(139, 92, 246, 0.45)',
     scrimStrong: false
   },
   scifi: {
@@ -111,23 +111,23 @@ const THEME_PROFILES: Record<HeroGenreArchetype, HeroTheme> = {
     textTransform: 'none',
     fontWeight: '900',
     line1Color: '#F8FAFC',
-    line2Color: '#FB7185',
-    line2Glow: '0 0 38px rgba(225, 29, 72, 0.85)',
+    line2Color: '#C4B5FD',
+    line2Glow: '0 0 38px rgba(139, 92, 246, 0.85)',
     kickerText: 'Featured Supernatural Horror',
-    badgeBg: 'bg-[#4C0519]/85',
-    badgeBorder: 'border-[#E11D48]/70',
-    badgeShadow: '0 0 20px rgba(225, 29, 72, 0.5)',
-    badgeIconColor: 'text-rose-400 fill-rose-400',
-    primaryButtonGradient: 'bg-gradient-to-r from-[#881337] via-[#9F1239] to-[#BE123C]',
-    primaryButtonBorder: 'border-[#FB7185]/50',
-    primaryButtonShadow: '0 0 32px rgba(159, 18, 57, 0.75), inset 0 1px 1px rgba(255, 255, 255, 0.35)',
-    nebulaLeft: 'rgba(136, 19, 55, 0.50)',
-    nebulaRight: 'rgba(23, 23, 23, 0.55)',
-    nebulaCenter: 'rgba(76, 5, 25, 0.42)',
-    activeIndicatorGradient: 'bg-gradient-to-r from-[#881337] to-[#E11D48]',
-    activeIndicatorShadow: '0 0 14px rgba(225, 29, 72, 0.9)',
-    vignetteTint: 'rgba(28, 4, 10, 0.65)',
-    cardAccentBorder: 'rgba(225, 29, 72, 0.5)',
+    badgeBg: 'bg-[#2E1065]/85',
+    badgeBorder: 'border-[#8B5CF6]/70',
+    badgeShadow: '0 0 20px rgba(139, 92, 246, 0.5)',
+    badgeIconColor: 'text-violet-300 fill-violet-300',
+    primaryButtonGradient: 'bg-gradient-to-r from-[#5B21B6] via-[#6D28D9] to-[#7C3AED]',
+    primaryButtonBorder: 'border-[#C4B5FD]/50',
+    primaryButtonShadow: '0 0 32px rgba(109, 40, 217, 0.75), inset 0 1px 1px rgba(255, 255, 255, 0.35)',
+    nebulaLeft: 'rgba(91, 33, 182, 0.48)',
+    nebulaRight: 'rgba(23, 23, 35, 0.55)',
+    nebulaCenter: 'rgba(46, 16, 101, 0.42)',
+    activeIndicatorGradient: 'bg-gradient-to-r from-[#6D28D9] to-[#9333EA]',
+    activeIndicatorShadow: '0 0 14px rgba(139, 92, 246, 0.9)',
+    vignetteTint: 'rgba(14, 8, 28, 0.65)',
+    cardAccentBorder: 'rgba(139, 92, 246, 0.5)',
     scrimStrong: false
   },
   romance: {
@@ -138,24 +138,24 @@ const THEME_PROFILES: Record<HeroGenreArchetype, HeroTheme> = {
     letterSpacing: '0.015em',
     textTransform: 'none',
     fontWeight: '700',
-    line1Color: '#FFF1F2',
-    line2Color: '#FDA4AF',
-    line2Glow: '0 0 32px rgba(251, 113, 133, 0.7)',
+    line1Color: '#F5F3FF',
+    line2Color: '#DDD6FE',
+    line2Glow: '0 0 32px rgba(167, 139, 250, 0.7)',
     kickerText: 'Featured Romantic Spotlight',
-    badgeBg: 'bg-[#4C0519]/65',
-    badgeBorder: 'border-[#FB7185]/55',
-    badgeShadow: '0 0 18px rgba(251, 113, 133, 0.38)',
-    badgeIconColor: 'text-rose-300 fill-rose-300',
-    primaryButtonGradient: 'bg-gradient-to-r from-[#BE123C] via-[#E11D48] to-[#FB7185]',
-    primaryButtonBorder: 'border-[#FDA4AF]/55',
-    primaryButtonShadow: '0 0 30px rgba(225, 29, 72, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.45)',
-    nebulaLeft: 'rgba(225, 29, 72, 0.32)',
-    nebulaRight: 'rgba(251, 113, 133, 0.28)',
-    nebulaCenter: 'rgba(253, 164, 175, 0.22)',
-    activeIndicatorGradient: 'bg-gradient-to-r from-[#E11D48] to-[#FB7185]',
-    activeIndicatorShadow: '0 0 14px rgba(251, 113, 133, 0.85)',
-    vignetteTint: 'rgba(24, 6, 12, 0.55)',
-    cardAccentBorder: 'rgba(251, 113, 133, 0.45)',
+    badgeBg: 'bg-[#2E1065]/70',
+    badgeBorder: 'border-[#A78BFA]/55',
+    badgeShadow: '0 0 18px rgba(167, 139, 250, 0.38)',
+    badgeIconColor: 'text-violet-300 fill-violet-300',
+    primaryButtonGradient: 'bg-gradient-to-r from-[#6D28D9] via-[#7C3AED] to-[#A855F7]',
+    primaryButtonBorder: 'border-[#DDD6FE]/55',
+    primaryButtonShadow: '0 0 30px rgba(124, 58, 237, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.45)',
+    nebulaLeft: 'rgba(124, 58, 237, 0.32)',
+    nebulaRight: 'rgba(168, 85, 247, 0.28)',
+    nebulaCenter: 'rgba(196, 181, 253, 0.22)',
+    activeIndicatorGradient: 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7]',
+    activeIndicatorShadow: '0 0 14px rgba(167, 139, 250, 0.85)',
+    vignetteTint: 'rgba(18, 10, 32, 0.55)',
+    cardAccentBorder: 'rgba(167, 139, 250, 0.45)',
     scrimStrong: false
   },
   fantasy: {
@@ -412,16 +412,16 @@ const HUE_ADAPTIVE_PALETTES: Record<Exclude<ArtworkMood['primaryHue'], 'neutral'
     indicatorShadow: '0 0 14px rgba(251, 191, 36, 0.9)'
   },
   rose: {
-    line2Color: '#FDA4AF',
-    line2Glow: '0 0 34px rgba(251, 113, 133, 0.75)',
-    left: 'rgba(225, 29, 72, 0.36)',
-    right: 'rgba(251, 113, 133, 0.30)',
-    center: 'rgba(253, 164, 175, 0.24)',
-    buttonGradient: 'bg-gradient-to-r from-[#BE123C] via-[#E11D48] to-[#FB7185]',
-    buttonBorder: 'border-[#FDA4AF]/55',
-    buttonShadow: '0 0 30px rgba(225, 29, 72, 0.62), inset 0 1px 1px rgba(255, 255, 255, 0.45)',
-    indicatorGradient: 'bg-gradient-to-r from-[#E11D48] to-[#FB7185]',
-    indicatorShadow: '0 0 14px rgba(251, 113, 133, 0.85)'
+    line2Color: '#DDD6FE',
+    line2Glow: '0 0 34px rgba(167, 139, 250, 0.75)',
+    left: 'rgba(124, 58, 237, 0.36)',
+    right: 'rgba(168, 85, 247, 0.30)',
+    center: 'rgba(196, 181, 253, 0.24)',
+    buttonGradient: 'bg-gradient-to-r from-[#6D28D9] via-[#7C3AED] to-[#9333EA]',
+    buttonBorder: 'border-[#DDD6FE]/55',
+    buttonShadow: '0 0 30px rgba(124, 58, 237, 0.62), inset 0 1px 1px rgba(255, 255, 255, 0.45)',
+    indicatorGradient: 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7]',
+    indicatorShadow: '0 0 14px rgba(167, 139, 250, 0.85)'
   }
 };
 
@@ -594,7 +594,8 @@ export function extractArtworkMood(img: HTMLImageElement): ArtworkMood | null {
   }
 }
 
-const artworkMoodCache = new Map<string, ArtworkMood>();
+const artworkMoodCache = new Map<string, ArtworkMood | null>();
+const artworkMoodPending = new Map<string, Promise<ArtworkMood | null>>();
 
 /**
  * Safely analyzes banner artwork mood via an offscreen CORS-anonymous image
@@ -602,21 +603,30 @@ const artworkMoodCache = new Map<string, ArtworkMood>();
  */
 export function analyzeImageArtworkMood(imageUrl: string): Promise<ArtworkMood | null> {
   if (!imageUrl || typeof window === 'undefined') return Promise.resolve(null);
-  const cached = artworkMoodCache.get(imageUrl);
-  if (cached) return Promise.resolve(cached);
+  if (artworkMoodCache.has(imageUrl)) {
+    return Promise.resolve(artworkMoodCache.get(imageUrl) ?? null);
+  }
+  const existing = artworkMoodPending.get(imageUrl);
+  if (existing) return existing;
 
-  return new Promise((resolve) => {
+  const promise = new Promise<ArtworkMood | null>((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.referrerPolicy = 'no-referrer';
     img.onload = () => {
       const mood = extractArtworkMood(img);
-      if (mood) {
-        artworkMoodCache.set(imageUrl, mood);
-      }
+      artworkMoodCache.set(imageUrl, mood);
+      artworkMoodPending.delete(imageUrl);
       resolve(mood);
     };
-    img.onerror = () => resolve(null);
+    img.onerror = () => {
+      artworkMoodCache.set(imageUrl, null);
+      artworkMoodPending.delete(imageUrl);
+      resolve(null);
+    };
     img.src = imageUrl;
   });
+
+  artworkMoodPending.set(imageUrl, promise);
+  return promise;
 }

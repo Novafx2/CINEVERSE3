@@ -5,10 +5,12 @@ import {
   buildUniqueMovieMetaDescription,
   getMovieCanonicalPath,
   getMovieSlug,
+  getWatchCanonicalPath,
   resolveGenreProfile,
   slugifyText,
   trimDescriptionAtWordBoundary
 } from '../data/seoKeywords';
+import { getMoviesForCategory } from '../utils/smartCategories';
 import { parseYoutubeEmbedUrl } from './streamingService';
 import { getCountryBySlug } from '../data/worldwideCountries';
 
@@ -34,6 +36,7 @@ export type SeoRouteInput =
   | { kind: 'world-cinema' }
   | { kind: 'country'; slug: string }
   | { kind: 'movie'; slugOrId: string }
+  | { kind: 'watch'; slugOrId: string }
   | { kind: 'search'; q?: string }
   | { kind: 'watchlist' }
   | { kind: 'subscription' }
@@ -43,13 +46,15 @@ export type SeoRouteInput =
   | { kind: 'privacy-policy' }
   | { kind: 'terms' }
   | { kind: 'admin' }
+  | { kind: 'after-dark' }
+  | { kind: 'after-dark-watch'; itemId: string }
   | { kind: 'not-found'; path: string };
 
 export const DEFAULT_HOME_TITLE =
-  'CINEVERSE – Discover Hindi Movies, TV Series & International Cinema';
+  'Cinverse Movies - Movies & Entertainment';
 
 export const DEFAULT_DESCRIPTION =
-  'Discover Hindi movies, Bollywood cinema, Pakistani dramas, TV series & international films on CINEVERSE. Explore movie details, cast, genres & watch links.';
+  'Watch and discover movies, Bollywood cinema, Pakistani dramas, Hindi web series, and international entertainment on Cinverse Movies with verified streaming links.';
 
 const ALTERNATE_LOCALES = ['hi_IN', 'ur_PK', 'en_IN', 'en_PK', 'en_GB'] as const;
 
@@ -77,12 +82,18 @@ function upsertLinkTag(rel: string, href: string) {
 
 function getBaseOrigin(originOverride?: string): string {
   if (originOverride && /^https?:\/\//i.test(originOverride.trim())) {
-    return originOverride.trim().replace(/\/+$/, '');
+    const trimmed = originOverride.trim().replace(/\/+$/, '');
+    if (!trimmed.includes('asia-east1.run.app') && !trimmed.includes('localhost')) {
+      return trimmed;
+    }
   }
   if (typeof window !== 'undefined' && window.location?.origin) {
-    return window.location.origin;
+    const loc = window.location.origin;
+    if (!loc.includes('asia-east1.run.app') && !loc.includes('localhost')) {
+      return loc;
+    }
   }
-  return 'https://cineverse.app';
+  return 'https://cinversemovies.netlify.app';
 }
 
 export function resolveAbsoluteUrl(pathOrUrl: string, originOverride?: string): string {
@@ -128,8 +139,8 @@ export function buildWebsiteAndOrgSchemas(originOverride?: string): Record<strin
     {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
-      name: 'CINEVERSE',
-      alternateName: 'Cinverse Movies',
+      name: 'CINVERSE MOVIES',
+      alternateName: ['Cinverse Movies', 'Cinverse', 'CINEVERSE', 'CINEVERSE MOVIES'],
       url: `${origin}/`,
       inLanguage: ['en', 'hi', 'ur'],
       description: DEFAULT_DESCRIPTION,
@@ -142,7 +153,8 @@ export function buildWebsiteAndOrgSchemas(originOverride?: string): Record<strin
     {
       '@context': 'https://schema.org',
       '@type': 'Organization',
-      name: 'CINEVERSE',
+      name: 'CINVERSE MOVIES',
+      alternateName: 'Cinverse Movies',
       url: `${origin}/`,
       logo: resolveAbsoluteUrl('/icon-512.png', originOverride),
       email: 'novafx22007@gmail.com',
@@ -315,12 +327,13 @@ export function computeRouteSeoMeta(
       canonicalPath: '/',
       robots: 'index, follow',
       keywords:
-        'Hindi Movies, Bollywood Movies, Hindi Dubbed Movies, Hindi Cinema, Urdu Movies, Pakistani Movies, Pakistani Dramas, Hindi Web Series, Movie Discovery, TV Series Discovery, Where to Watch Movies',
+        'Cinverse Movies, Cinverse, Hindi Movies, Bollywood Movies, Hindi Dubbed Movies, Hindi Cinema, Urdu Movies, Pakistani Movies, Pakistani Dramas, Hindi Web Series, Movie Discovery, TV Series Discovery, Where to Watch Movies',
       structuredData: []
     };
   }
 
   if (route.kind === 'movies') {
+    const movieCount = publishedMovies.filter(m => m.type === 'movie').length;
     return {
       title: 'Hindi, Urdu & International Movies Catalog — CINEVERSE',
       description:
@@ -336,12 +349,20 @@ export function computeRouteSeoMeta(
             { name: 'Movies', path: '/movies' }
           ],
           origin
-        )
+        ),
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: 'CINEVERSE Movies Catalog',
+          url: resolveAbsoluteUrl('/movies', origin),
+          numberOfItems: movieCount
+        }
       ]
     };
   }
 
   if (route.kind === 'tv') {
+    const tvCount = publishedMovies.filter(m => m.type === 'tv').length;
     return {
       title: 'Hindi Web Series, Pakistani Dramas & TV Series — CINEVERSE',
       description:
@@ -357,7 +378,14 @@ export function computeRouteSeoMeta(
             { name: 'TV Series', path: '/tv-series' }
           ],
           origin
-        )
+        ),
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: 'CINEVERSE TV Series & Web Series',
+          url: resolveAbsoluteUrl('/tv-series', origin),
+          numberOfItems: tvCount
+        }
       ]
     };
   }
@@ -376,7 +404,13 @@ export function computeRouteSeoMeta(
             { name: 'Trending', path: '/trending' }
           ],
           origin
-        )
+        ),
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: 'Trending Worldwide Movies & Series',
+          url: resolveAbsoluteUrl('/trending', origin)
+        }
       ]
     };
   }
@@ -395,32 +429,50 @@ export function computeRouteSeoMeta(
             { name: 'Categories', path: '/categories' }
           ],
           origin
-        )
+        ),
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: 'Movie Genres & Categories',
+          url: resolveAbsoluteUrl('/categories', origin)
+        }
       ]
     };
   }
 
   if (route.kind === 'genre') {
     const profile = resolveGenreProfile(route.slug);
-    const isKnown = Boolean(GENRE_SEO_PROFILES[profile.slug]);
-    const hasMatches = publishedMovies.some(m =>
-      (m.genres || []).some(g => slugifyText(g) === profile.slug)
-    );
+    const isNoiseMoviesSlug = profile.slug === 'movies';
+    const isKnown = !isNoiseMoviesSlug && Boolean(GENRE_SEO_PROFILES[profile.slug]);
+    const smartMatches = getMoviesForCategory(publishedMovies, profile.name);
+    const hasMatches =
+      smartMatches.length > 0 ||
+      publishedMovies.some(m =>
+        (m.genres || []).some(g => slugifyText(g) === profile.slug)
+      );
+    const canonicalPath = isNoiseMoviesSlug ? '/movies' : `/genre/${profile.slug}`;
     return {
       title: `${profile.name} Movies & Series — Discover ${profile.name} Cinema | CINEVERSE`,
       description: profile.metaDescription,
-      canonicalPath: `/genre/${profile.slug}`,
-      robots: isKnown || hasMatches ? 'index, follow' : 'noindex, follow',
+      canonicalPath,
+      robots: isNoiseMoviesSlug || isKnown || hasMatches || isLoading ? 'index, follow' : 'noindex, follow',
       keywords: `${profile.name.toLowerCase()} movies, Hindi ${profile.name.toLowerCase()} movies, watch ${profile.name.toLowerCase()} films online, CINEVERSE ${profile.name.toLowerCase()}`,
       structuredData: [
         buildBreadcrumbSchema(
           [
             { name: 'Home', path: '/' },
             { name: 'Categories', path: '/categories' },
-            { name: `${profile.name} Movies`, path: `/genre/${profile.slug}` }
+            { name: `${profile.name} Movies`, path: canonicalPath }
           ],
           origin
-        )
+        ),
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: profile.headline,
+          url: resolveAbsoluteUrl(canonicalPath, origin),
+          numberOfItems: smartMatches.length
+        }
       ]
     };
   }
@@ -440,7 +492,13 @@ export function computeRouteSeoMeta(
               { name: col.title, path: `/collections/${col.slug}` }
             ],
             origin
-          )
+          ),
+          {
+            '@context': 'https://schema.org',
+            '@type': 'CollectionPage',
+            name: col.heading,
+            url: resolveAbsoluteUrl(`/collections/${col.slug}`, origin)
+          }
         ]
       };
     }
@@ -462,7 +520,13 @@ export function computeRouteSeoMeta(
             { name: 'World Cinema', path: '/world-cinema' }
           ],
           origin
-        )
+        ),
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: 'World Cinema & Country TV Directory',
+          url: resolveAbsoluteUrl('/world-cinema', origin)
+        }
       ]
     };
   }
@@ -567,6 +631,60 @@ export function computeRouteSeoMeta(
     }
   }
 
+  if (route.kind === 'watch') {
+    const watchMovie =
+      options?.activeDetailMovie ??
+      publishedMovies.find(m => {
+        const needle = route.slugOrId.toLowerCase();
+        return (
+          getMovieSlug(m).toLowerCase() === needle ||
+          m.id.toLowerCase() === needle ||
+          (m.slug && m.slug.toLowerCase() === needle)
+        );
+      }) ??
+      null;
+
+    if (watchMovie) {
+      const yearPart = watchMovie.releaseYear ? ` (${watchMovie.releaseYear})` : '';
+      const watchPath = getWatchCanonicalPath(watchMovie);
+      const breadcrumb = buildBreadcrumbSchema(
+        [
+          { name: 'Home', path: '/' },
+          { name: watchMovie.title, path: getMovieCanonicalPath(watchMovie) },
+          { name: `Watch ${watchMovie.title}`, path: watchPath }
+        ],
+        origin
+      );
+      return {
+        title: `Watch ${watchMovie.title}${yearPart} — CINEVERSE Movies`,
+        description: buildUniqueMovieMetaDescription(watchMovie),
+        canonicalPath: watchPath,
+        robots: 'index, follow',
+        ogType: watchMovie.type === 'tv' ? 'video.tv_show' : 'video.movie',
+        image: watchMovie.backdropUrl || watchMovie.posterUrl,
+        keywords: [
+          `Watch ${watchMovie.title}`,
+          watchMovie.title,
+          ...(watchMovie.genres || []),
+          watchMovie.language || 'English',
+          'CINEVERSE Watch'
+        ]
+          .filter(Boolean)
+          .join(', '),
+        structuredData: [breadcrumb, ...buildMovieSchemas(watchMovie, origin)]
+      };
+    }
+
+    if (!isLoading) {
+      return {
+        title: 'Watch Title Not Found — CINEVERSE',
+        description: 'The requested watch page could not be found in the CINEVERSE catalog.',
+        canonicalPath: `/watch/${encodeURIComponent(route.slugOrId)}`,
+        robots: 'noindex, nofollow'
+      };
+    }
+  }
+
   if (route.kind === 'about') {
     return {
       title: 'About CINEVERSE — Hindi, Urdu & International Movie Discovery',
@@ -643,24 +761,6 @@ export function computeRouteSeoMeta(
     };
   }
 
-  if (route.kind === 'subscription') {
-    return {
-      title: 'Subscriptions & Plans — CINEVERSE',
-      description: 'Explore CINEVERSE membership tiers and catalog discovery features preview.',
-      canonicalPath: '/subscription',
-      robots: 'index, follow',
-      structuredData: [
-        buildBreadcrumbSchema(
-          [
-            { name: 'Home', path: '/' },
-            { name: 'Subscription', path: '/subscription' }
-          ],
-          origin
-        )
-      ]
-    };
-  }
-
   if (route.kind === 'search') {
     return {
       title: searchQuery
@@ -673,19 +773,29 @@ export function computeRouteSeoMeta(
     };
   }
 
-  if (route.kind === 'watchlist' || route.kind === 'profile' || route.kind === 'admin') {
+  if (route.kind === 'subscription') {
     return {
-      title: `${route.kind.charAt(0).toUpperCase() + route.kind.slice(1)} — CINEVERSE`,
-      description: 'User account and catalog management area on CINEVERSE.',
-      canonicalPath: `/${route.kind}`,
-      robots: 'noindex, nofollow'
+      title: 'CINEVERSE PREMIUM ACCESS — Subscription & Billing',
+      description: 'Manage your CINEVERSE PREMIUM ACCESS membership, payment requests, and downloads/After Dark access.',
+      canonicalPath: '/subscription',
+      robots: 'noindex, follow'
+    };
+  }
+
+  if (route.kind === 'watchlist' || route.kind === 'profile' || route.kind === 'admin' || route.kind === 'after-dark' || route.kind === 'after-dark-watch') {
+    const isWatch = route.kind === 'after-dark-watch';
+    return {
+      title: isWatch ? 'CINEVERSE After Dark — Watch 18+ Cinema' : (route.kind === 'after-dark' ? 'CINEVERSE After Dark — 18+ Mature Cinema' : `${route.kind.charAt(0).toUpperCase() + route.kind.slice(1)} — CINEVERSE`),
+      description: 'Explore CINEVERSE After Dark 18+ mature cinema and adult entertainment.',
+      canonicalPath: isWatch ? `/after-dark/watch/${route.itemId}` : `/${route.kind}`,
+      robots: 'noindex, follow'
     };
   }
 
   return {
     title: 'Page Not Found — CINEVERSE',
     description: 'The requested page could not be found on CINEVERSE.',
-    canonicalPath: '/',
+    canonicalPath: route.kind === 'not-found' && route.path ? route.path : '/',
     robots: 'noindex, nofollow'
   };
 }
@@ -712,7 +822,7 @@ export function applySeoHead(config: SeoHeadConfig): void {
   upsertLinkTag('canonical', canonicalUrl);
 
   // OpenGraph
-  upsertMetaTag('property', 'og:site_name', 'CINEVERSE');
+  upsertMetaTag('property', 'og:site_name', 'CINVERSE MOVIES');
   upsertMetaTag('property', 'og:locale', 'en_US');
   upsertMetaTag('property', 'og:type', config.ogType || 'website');
   upsertMetaTag('property', 'og:title', fullTitle);

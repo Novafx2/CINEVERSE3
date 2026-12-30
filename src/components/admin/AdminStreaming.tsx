@@ -23,7 +23,7 @@ import {
   getEpisodeConfigKey
 } from '../../services/streamingService';
 import { readSubtitleFileText } from '../../services/storageService';
-import { VideoPlayerModal } from '../VideoPlayerModal';
+import { AdminStreamPreviewModal } from './AdminStreamPreviewModal';
 
 interface AdminStreamingProps {
   movies: MovieItem[];
@@ -292,9 +292,11 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
     if (!primaryUrl) return null;
 
     const effectiveType: StreamType =
-      verifiedStreamType && verifiedStreamType !== 'unsupported'
-        ? verifiedStreamType
-        : urlCheck.type || 'mp4';
+      urlCheck.providerKey === 'google_drive'
+        ? 'embed'
+        : verifiedStreamType && verifiedStreamType !== 'unsupported'
+          ? verifiedStreamType
+          : urlCheck.type || 'mp4';
 
     const backupCheck = backupStreamUrl.trim() ? classifyPlaybackLink(backupStreamUrl) : null;
     const effectiveProvider = providerName.trim() || urlCheck.providerName;
@@ -393,9 +395,11 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
     }
 
     const effectiveType: StreamType =
-      verifiedStreamType && verifiedStreamType !== 'unsupported'
-        ? verifiedStreamType
-        : primaryUrlCheck.type;
+      primaryUrlCheck.providerKey === 'google_drive'
+        ? 'embed'
+        : verifiedStreamType && verifiedStreamType !== 'unsupported'
+          ? verifiedStreamType
+          : primaryUrlCheck.type;
 
     const saved = await saveEpisodeStreamingConfig(selectedMovie, {
       seasonNumber: season.seasonNumber,
@@ -538,25 +542,25 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
         (item.videoSources && item.videoSources.length > 0) ||
         (item.streamingEpisodeKeys && item.streamingEpisodeKeys.length > 0)
     );
-    if (!configured) return { label: 'Not Configured', tone: 'bg-black/40 text-slate-300 border-white/10' };
+    if (!configured) return { label: 'Not Configured', tone: 'cv-admin-surface cv-admin-text-muted border-white/10' };
     if (item.streamingMode === 'terabox_share') {
-      return { label: 'TeraBox Share', tone: 'bg-pink-500/15 text-pink-300 border-pink-500/30' };
+      return { label: 'TeraBox Share', tone: 'bg-violet-500/15 text-violet-400 border-violet-500/30' };
     }
     if (item.streamingMode === 'embed') {
-      return { label: 'Official Embed', tone: 'bg-sky-500/15 text-sky-300 border-sky-500/30' };
+      return { label: 'Official Embed', tone: 'bg-sky-500/15 text-sky-400 border-sky-500/30' };
     }
     if (item.streamingMode === 'external_share') {
-      return { label: 'External Link', tone: 'bg-amber-500/15 text-amber-300 border-amber-500/30' };
+      return { label: 'External Link', tone: 'bg-amber-500/15 text-amber-400 border-amber-500/30' };
     }
-    return { label: 'Direct Stream', tone: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' };
+    return { label: 'Direct Stream', tone: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' };
   };
 
   const effectivePreviewClass = inspectionReport?.classification || urlClassification;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 font-inter">
       {toast && (
-        <div className="fixed top-20 right-6 z-50 p-4 rounded-2xl bg-emerald-600 text-white font-bold text-xs shadow-2xl flex items-center gap-2 animate-in fade-in duration-200">
+        <div className="fixed top-20 right-6 z-50 p-4 rounded-2xl bg-emerald-600 text-white cv-admin-keep-white font-bold text-xs shadow-2xl flex items-center gap-2 animate-in fade-in duration-200">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{toast}</span>
         </div>
@@ -565,32 +569,32 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
-            <Video className="w-6 h-6 text-pink-400" />
+          <h2 className="text-2xl font-bold font-space-grotesk cv-admin-text-main tracking-tight flex items-center gap-2.5">
+            <Video className="w-6 h-6 text-[#8B5CF6]" />
             <span>Universal Video &amp; Link Manager</span>
           </h2>
-          <p className="text-xs text-slate-300 mt-1">
+          <p className="text-xs cv-admin-text-muted mt-1">
             Paste MP4, WebM, HLS (.m3u8), DASH (.mpd), YouTube/Vimeo/Drive embeds, or TeraBox share links. CINEVERSE auto-detects link type, validates reachability, and supports backup failover.
           </p>
         </div>
 
-        <div className="px-3.5 py-2 rounded-xl bg-[#dc143c]/15 border border-red-500/30 text-pink-300 text-[11px] font-mono flex items-center gap-2 shrink-0">
-          <ShieldCheck className="w-4 h-4 text-pink-400 shrink-0" />
+        <div className="px-3.5 py-2 rounded-xl bg-[#6366F1]/10 border border-[#6366F1]/30 text-[#8B5CF6] text-[11px] font-mono flex items-center gap-2 shrink-0">
+          <ShieldCheck className="w-4 h-4 shrink-0" />
           <span>Stored in streamingConfigs</span>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Panel: Content Picker */}
-        <div className="p-5 rounded-3xl bg-[#14060c] border border-red-500/20 flex flex-col gap-4 max-h-[78vh]">
+        <div className="p-5 rounded-3xl cv-admin-card flex flex-col gap-4 max-h-[78vh]">
           <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 cv-admin-text-muted" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search movies or series..."
-              className="w-full bg-[#16070d] border border-red-500/20 rounded-xl pl-10 pr-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#e11d48]"
+              className="w-full cv-admin-input rounded-xl pl-10 pr-3 py-2 text-xs placeholder:opacity-60"
             />
           </div>
 
@@ -601,7 +605,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                 type="button"
                 onClick={() => setTypeFilter(t)}
                 className={`flex-1 py-1.5 rounded-xl text-xs font-semibold capitalize transition-colors ${
-                  typeFilter === t ? 'bg-gradient-to-r from-[#dc143c] to-[#ff2e88] text-white shadow-md shadow-red-600/25' : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                  typeFilter === t ? 'cv-admin-btn-primary text-white' : 'cv-admin-btn-secondary'
                 }`}
               >
                 {t === 'tv' ? 'TV Series' : t === 'movie' ? 'Movies' : 'All'}
@@ -621,8 +625,8 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                   onClick={() => setSelectedId(item.id)}
                   className={`w-full text-left p-3 rounded-2xl border transition-all flex items-center gap-3 ${
                     isSelected
-                      ? 'bg-[#dc143c]/20 border-[#ff2e88] shadow-lg shadow-red-600/15'
-                      : 'bg-white/5 border-white/5 hover:border-red-500/35'
+                      ? 'bg-[#6366F1]/15 border-[#8B5CF6]/60 shadow-lg shadow-indigo-500/10'
+                      : 'cv-admin-surface hover:border-[#8B5CF6]/40'
                   }`}
                 >
                   {item.posterUrl ? (
@@ -633,19 +637,19 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                       referrerPolicy="no-referrer"
                     />
                   ) : (
-                    <div className="w-10 h-14 rounded-lg bg-slate-900 border border-white/10 flex items-center justify-center shrink-0">
-                      <Film className="w-4 h-4 text-slate-600" />
+                    <div className="w-10 h-14 rounded-lg cv-admin-input flex items-center justify-center shrink-0">
+                      <Film className="w-4 h-4 cv-admin-text-muted" />
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-white truncate">{item.title}</span>
+                      <span className="text-xs font-bold cv-admin-text-main truncate">{item.title}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-[10px] text-slate-300 mt-0.5">
-                      {item.type === 'tv' ? <Tv className="w-3 h-3 text-rose-400" /> : <Film className="w-3 h-3 text-pink-400" />}
+                    <div className="flex items-center gap-1.5 text-[10px] cv-admin-text-muted mt-0.5">
+                      {item.type === 'tv' ? <Tv className="w-3 h-3 text-[#6366F1]" /> : <Film className="w-3 h-3 text-[#8B5CF6]" />}
                       <span>{item.releaseYear}</span>
                       <span>·</span>
-                      <span className={item.status === 'draft' ? 'text-amber-400' : 'text-emerald-400'}>
+                      <span className={item.status === 'draft' ? 'text-amber-500 font-semibold' : 'text-emerald-500 font-semibold'}>
                         {item.status || 'published'}
                       </span>
                     </div>
@@ -662,19 +666,19 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
         </div>
 
         {/* Right Panel: Streaming Form */}
-        <div className="lg:col-span-2 p-5 sm:p-6 rounded-3xl bg-[#14060c] border border-red-500/20 flex flex-col gap-6">
+        <div className="lg:col-span-2 p-5 sm:p-6 rounded-3xl cv-admin-card flex flex-col gap-6">
           {!selectedMovie ? (
             <div className="py-28 flex flex-col items-center justify-center text-center gap-3">
-              <Video className="w-12 h-12 text-pink-400/50" />
-              <h3 className="text-base font-bold text-white">Select a Movie or TV Series</h3>
-              <p className="text-xs text-slate-300 max-w-md">
+              <Video className="w-12 h-12 text-[#8B5CF6]/60" />
+              <h3 className="text-base font-bold font-space-grotesk cv-admin-text-main">Select a Movie or TV Series</h3>
+              <p className="text-xs cv-admin-text-muted max-w-md">
                 Choose any title on the left to paste a primary video URL, optional backup link, quality variants, and subtitles.
               </p>
             </div>
           ) : (
             <form onSubmit={handleSaveConfig} className="flex flex-col gap-6">
               {/* Target Title Banner */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-red-500/15">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
                 <div className="flex items-center gap-4 min-w-0">
                   {selectedMovie.posterUrl ? (
                     <img
@@ -684,13 +688,13 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                       referrerPolicy="no-referrer"
                     />
                   ) : (
-                    <div className="w-12 h-16 rounded-xl bg-slate-900 border border-white/10 flex items-center justify-center shrink-0">
-                      <Film className="w-5 h-5 text-slate-600" />
+                    <div className="w-12 h-16 rounded-xl cv-admin-surface border border-white/10 flex items-center justify-center shrink-0">
+                      <Film className="w-5 h-5 cv-admin-text-muted" />
                     </div>
                   )}
                   <div className="min-w-0">
-                    <h3 className="text-lg font-extrabold text-white truncate">{selectedMovie.title}</h3>
-                    <p className="text-xs text-slate-400 mt-0.5">
+                    <h3 className="text-lg font-bold font-space-grotesk cv-admin-text-main truncate">{selectedMovie.title}</h3>
+                    <p className="text-xs cv-admin-text-muted mt-0.5">
                       {selectedMovie.type === 'tv' ? 'TV Series (Per-Episode Links)' : 'Feature Film'} · {selectedMovie.releaseYear}
                     </p>
                   </div>
@@ -703,10 +707,10 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                   <button
                     type="button"
                     onClick={handleTogglePublish}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors ${
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
                       selectedMovie.status === 'draft'
-                        ? 'bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border-emerald-500/30'
-                        : 'bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border-amber-500/30'
+                        ? 'cv-admin-btn-success'
+                        : 'cv-admin-btn-warning'
                     }`}
                   >
                     {selectedMovie.status === 'draft' ? 'Publish Title' : 'Unpublish (Draft)'}
@@ -715,7 +719,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
               </div>
 
               {errorMsg && (
-                <div className="p-3.5 rounded-2xl bg-red-600/15 border border-red-500/30 text-red-300 text-xs flex items-center justify-between gap-3">
+                <div className="p-3.5 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>{errorMsg}</span>
@@ -728,9 +732,9 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
 
               {/* TV Series Episode Selector */}
               {selectedMovie.type === 'tv' && (
-                <div className="p-4 rounded-2xl bg-[#090205] border border-red-500/20 flex flex-col gap-3">
+                <div className="p-4 rounded-2xl cv-admin-surface border border-white/10 flex flex-col gap-3">
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <span className="text-xs font-bold text-slate-200 uppercase tracking-wider">
+                    <span className="text-xs font-bold font-space-grotesk cv-admin-text-main uppercase tracking-wider">
                       Select Season &amp; Episode
                     </span>
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -741,8 +745,8 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                           onClick={() => { setSelectedSeasonIdx(sIdx); setSelectedEpisodeIdx(0); }}
                           className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
                             selectedSeasonIdx === sIdx
-                              ? 'bg-gradient-to-r from-[#dc143c] to-[#ff2e88] text-white'
-                              : 'bg-white/5 text-slate-300 hover:text-white'
+                              ? 'cv-admin-btn-primary text-white'
+                              : 'cv-admin-btn-secondary'
                           }`}
                         >
                           {s.title}
@@ -763,15 +767,15 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                             onClick={() => setSelectedEpisodeIdx(eIdx)}
                             className={`p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors ${
                               selectedEpisodeIdx === eIdx
-                                ? 'bg-[#dc143c]/20 border-[#ff2e88] text-white'
-                                : 'bg-white/5 border-white/5 text-slate-200 hover:bg-white/10'
+                                ? 'bg-[#6366F1]/15 border-[#8B5CF6]/60 cv-admin-text-main'
+                                : 'cv-admin-card border-white/10 cv-admin-text-muted hover:border-[#8B5CF6]/40'
                             }`}
                           >
-                            <span className="text-xs font-semibold truncate">
+                            <span className="text-xs font-semibold cv-admin-text-main truncate">
                               E{ep.episodeNumber}: {ep.title}
                             </span>
                             <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
-                              hasEpStream ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-slate-300'
+                              hasEpStream ? 'bg-emerald-500/20 text-emerald-400' : 'cv-admin-surface cv-admin-text-muted'
                             }`}>
                               {hasEpStream ? 'Set' : 'None'}
                             </span>
@@ -780,7 +784,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                       })}
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-300">
+                    <p className="text-xs cv-admin-text-muted">
                       No episodes found on this series yet. Add seasons/episodes in TV Series &amp; Episodes CMS first.
                     </p>
                   )}
@@ -788,35 +792,35 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
               )}
 
               {loadingConfig ? (
-                <div className="py-10 text-center text-xs text-slate-300 font-mono">
+                <div className="py-10 text-center text-xs cv-admin-text-muted font-mono">
                   Loading streaming configuration...
                 </div>
               ) : (selectedMovie.type === 'movie' || activeEpisode) && (
                 <>
                   {/* Primary Video Link + Auto-Detection + Server Check */}
-                  <div className="p-4 rounded-2xl bg-[#090205] border border-red-500/20 flex flex-col gap-4">
+                  <div className="p-4 rounded-2xl cv-admin-surface border border-white/10 flex flex-col gap-4">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-bold text-slate-300 uppercase">Provider Label (Optional)</label>
+                        <label className="text-xs font-bold cv-admin-text-muted uppercase">Provider Label (Optional)</label>
                         <input
                           type="text"
                           value={providerName}
                           onChange={(e) => setProviderName(e.target.value)}
                           placeholder={effectivePreviewClass?.providerName || 'Auto-detected provider'}
-                          className="bg-[#14060c] border border-red-500/20 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#e11d48]"
+                          className="cv-admin-input rounded-xl px-3.5 py-2.5 text-xs"
                         />
                       </div>
 
                       <div className="sm:col-span-2 flex flex-col gap-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <label className="text-xs font-bold text-slate-300 uppercase">
+                          <label className="text-xs font-bold cv-admin-text-muted uppercase">
                             Primary Video / Share / Embed URL
                           </label>
                           {streamUrl && (
                             <button
                               type="button"
                               onClick={() => handlePrimaryUrlChange('')}
-                              className="text-[11px] text-slate-400 hover:text-red-400"
+                              className="text-[11px] cv-admin-text-muted hover:text-red-400"
                             >
                               Clear URL
                             </button>
@@ -827,16 +831,16 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                             type="url"
                             value={streamUrl}
                             onChange={(e) => handlePrimaryUrlChange(e.target.value)}
-                            placeholder="https://.../movie.mp4, .m3u8, .mpd, YouTube/Vimeo/Drive, or https://1024terabox.com/s/..."
-                            className="flex-1 bg-[#14060c] border border-red-500/20 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-[#e11d48]"
+                            placeholder="https://.../movie.m3u8, .mp4, Google Drive sharing URL, YouTube/Vimeo embed, or TeraBox link"
+                            className="flex-1 cv-admin-input rounded-xl px-3.5 py-2.5 text-xs font-mono"
                           />
                           <button
                             type="button"
                             disabled={isInspecting || !streamUrl.trim()}
                             onClick={handleInspectPrimaryLink}
-                            className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+                            className="px-4 py-2.5 rounded-xl cv-admin-btn-secondary disabled:opacity-40 text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
                           >
-                            <Activity className="w-3.5 h-3.5 text-pink-400" />
+                            <Activity className="w-3.5 h-3.5 text-[#8B5CF6]" />
                             <span>{isInspecting ? 'Checking...' : 'Check Link'}</span>
                           </button>
                         </div>
@@ -848,51 +852,68 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                       const isDrive =
                         effectivePreviewClass.providerKey === 'google_drive' ||
                         Boolean(effectivePreviewClass.externalFileId);
+                      const isFileHost = effectivePreviewClass.providerKey === 'filehost';
                       const driveChecked = Boolean(inspectionReport?.checkedOnServer);
                       const driveFailed =
                         driveChecked && inspectionReport?.playable === false;
                       const driveProcessing =
                         driveChecked && Boolean(inspectionReport?.stillProcessing);
-                      const driveNeedsCheck =
-                        isDrive && effectivePreviewClass.valid && !driveChecked;
 
                       const cardTone =
                         !effectivePreviewClass.valid || (driveFailed && !driveProcessing)
-                          ? 'bg-red-950/30 border-red-500/40 text-red-200'
-                          : driveProcessing || driveNeedsCheck
-                            ? 'bg-amber-950/30 border-amber-500/40 text-amber-200'
+                          ? 'bg-red-500/10 border-red-500/35 text-red-400'
+                          : driveProcessing
+                            ? 'bg-amber-500/10 border-amber-500/35 text-amber-400'
                             : effectivePreviewClass.mode === 'direct'
-                              ? 'bg-emerald-950/30 border-emerald-500/35 text-emerald-200'
+                              ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-400'
                               : effectivePreviewClass.mode === 'embed'
-                                ? 'bg-sky-950/30 border-sky-500/35 text-sky-200'
-                                : 'bg-pink-950/30 border-pink-500/35 text-pink-200';
+                                ? 'bg-sky-500/10 border-sky-500/35 text-sky-400'
+                                : 'bg-[#6366F1]/10 border-[#8B5CF6]/35 text-[#8B5CF6]';
 
                       const statusBadge = !effectivePreviewClass.valid
                         ? 'Unsupported'
                         : driveFailed
-                          ? inspectionReport?.driveStatus === 'restricted'
-                            ? 'Access Restricted'
-                            : inspectionReport?.driveStatus === 'not_found'
-                              ? 'File Not Found'
-                              : inspectionReport?.driveStatus === 'quota_exceeded'
-                                ? 'Quota Exceeded'
-                                : inspectionReport?.driveStatus === 'processing'
-                                  ? 'Still Processing'
-                                  : inspectionReport?.driveStatus === 'non_video'
-                                    ? 'Non-Video File'
-                                    : 'Unavailable'
-                          : driveNeedsCheck
-                            ? 'Format Valid · Check Link'
-                            : isDrive && driveChecked && inspectionReport?.playable
-                              ? 'Accessible · Cinverse Player'
-                              : effectivePreviewClass.mode === 'direct'
-                                ? 'Plays in CINEVERSE Player'
-                                : effectivePreviewClass.mode === 'embed'
-                                  ? 'Official Iframe Embed'
-                                  : effectivePreviewClass.mode === 'terabox_share' ||
-                                      effectivePreviewClass.mode === 'external_share'
-                                    ? 'Opens on Original Platform'
-                                    : 'Unsupported';
+                          ? isFileHost
+                            ? inspectionReport?.fileHostStatus === 'embed_blocked'
+                              ? 'Embed Blocked'
+                              : inspectionReport?.fileHostStatus === 'signed_link_error'
+                                ? 'Signed Link Error'
+                                : inspectionReport?.fileHostStatus === 'not_found'
+                                  ? 'File Not Found'
+                                  : inspectionReport?.fileHostStatus === 'restricted'
+                                    ? 'Access Restricted'
+                                    : inspectionReport?.fileHostStatus === 'processing'
+                                      ? 'Still Processing'
+                                      : inspectionReport?.fileHostStatus === 'non_video'
+                                        ? 'Non-Video File'
+                                        : 'Unavailable'
+                            : inspectionReport?.driveStatus === 'restricted'
+                              ? 'Access Restricted'
+                              : inspectionReport?.driveStatus === 'not_found'
+                                ? 'File Not Found'
+                                : inspectionReport?.driveStatus === 'quota_exceeded'
+                                  ? 'Quota Exceeded'
+                                  : inspectionReport?.driveStatus === 'processing'
+                                    ? 'Still Processing'
+                                    : inspectionReport?.driveStatus === 'non_video'
+                                      ? 'Non-Video File'
+                                      : 'Unavailable'
+                          : isDrive && driveChecked && inspectionReport?.playable
+                            ? 'Accessible · Embedded Player'
+                            : isDrive
+                              ? 'Official Preview Embed'
+                              : isFileHost && driveChecked && inspectionReport?.playable
+                                ? 'Accessible · Embedded Player'
+                                : isFileHost
+                                  ? 'Official /e/ Embed'
+                                  : effectivePreviewClass.mode === 'direct'
+                                    ? 'Plays in CINEVERSE Player'
+                                    : effectivePreviewClass.mode === 'embed'
+                                      ? 'Official Iframe Embed'
+                                      : effectivePreviewClass.mode === 'terabox_share' ||
+                                          effectivePreviewClass.mode === 'external_share'
+                                        ? 'Opens on Original Platform'
+                                        : 'Unsupported';
 
                       return (
                         <div className={`p-3 rounded-xl border text-xs flex flex-col gap-1.5 ${cardTone}`}>
@@ -909,10 +930,14 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                               )}
                               <span>
                                 Detected: {effectivePreviewClass.providerName} ·{' '}
-                                {isDrive ? 'GOOGLE DRIVE' : effectivePreviewClass.type.toUpperCase().replace('_', ' ')}
+                                {isDrive
+                                  ? 'GOOGLE DRIVE'
+                                  : isFileHost
+                                    ? 'EMBED'
+                                    : effectivePreviewClass.type.toUpperCase().replace('_', ' ')}
                               </span>
                             </div>
-                            <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-black/40">
+                            <span className="font-mono text-[10px] px-2 py-0.5 rounded cv-admin-card border border-white/10">
                               {statusBadge}
                             </span>
                           </div>
@@ -933,6 +958,9 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                               {inspectionReport.contentType && (
                                 <span>MIME: {inspectionReport.contentType}</span>
                               )}
+                              {typeof inspectionReport.embedAllowed === 'boolean' && (
+                                <span>Framing: {inspectionReport.embedAllowed ? 'Allowed' : 'Blocked'}</span>
+                              )}
                               {inspectionReport.corsAllowed !== null && (
                                 <span>CORS Header: {inspectionReport.corsAllowed ? 'Present' : 'Missing'}</span>
                               )}
@@ -946,15 +974,15 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                     {/* Optional Backup Link */}
                     <div className="flex flex-col gap-1.5 pt-2 border-t border-white/10">
                       <div className="flex items-center justify-between gap-2">
-                        <label className="text-xs font-bold text-slate-300 uppercase flex items-center gap-1.5">
-                          <RefreshCw className="w-3.5 h-3.5 text-pink-400" />
+                        <label className="text-xs font-bold cv-admin-text-muted uppercase flex items-center gap-1.5">
+                          <RefreshCw className="w-3.5 h-3.5 text-[#8B5CF6]" />
                           <span>Backup Link (Optional Failover)</span>
                         </label>
                         {backupStreamUrl && (
                           <button
                             type="button"
                             onClick={() => setBackupStreamUrl('')}
-                            className="text-[11px] text-slate-400 hover:text-red-400"
+                            className="text-[11px] cv-admin-text-muted hover:text-red-400"
                           >
                             Clear backup
                           </button>
@@ -965,12 +993,12 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                         value={backupStreamUrl}
                         onChange={(e) => setBackupStreamUrl(e.target.value)}
                         placeholder="Optional fallback MP4, .m3u8, embed URL, or TeraBox link if primary fails..."
-                        className="bg-[#14060c] border border-red-500/20 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-[#e11d48]"
+                        className="cv-admin-input rounded-xl px-3.5 py-2.5 text-xs font-mono"
                       />
                       {backupClassification && (
                         <span
                           className={`text-[10px] font-mono ${
-                            backupClassification.valid ? 'text-emerald-300' : 'text-red-400'
+                            backupClassification.valid ? 'text-emerald-400' : 'text-red-400'
                           }`}
                         >
                           {backupClassification.valid
@@ -982,12 +1010,12 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                   </div>
 
                   {/* Genuine Video Quality Variants (for Direct Streams) */}
-                  <div className="p-4 rounded-2xl bg-[#090205] border border-red-500/20 flex flex-col gap-3">
+                  <div className="p-4 rounded-2xl cv-admin-surface border border-white/10 flex flex-col gap-3">
                     <div className="flex items-center justify-between flex-wrap gap-2">
-                      <span className="text-xs font-bold text-white uppercase tracking-wider">
+                      <span className="text-xs font-bold font-space-grotesk cv-admin-text-main uppercase tracking-wider">
                         Optional Resolution Variants ({qualities.length})
                       </span>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-[10px] cv-admin-text-muted">
                         Only configured direct MP4/WebM/HLS/DASH URLs appear in player settings
                       </span>
                     </div>
@@ -995,17 +1023,17 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                     {qualities.length > 0 && (
                       <div className="flex flex-col gap-2">
                         {qualities.map((q, idx) => (
-                          <div key={idx} className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[#14060c] border border-red-500/20 text-xs">
+                          <div key={idx} className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl cv-admin-card border border-white/10 text-xs">
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className="px-2 py-0.5 rounded bg-[#dc143c]/25 text-pink-300 font-mono text-[10px] shrink-0">
+                              <span className="px-2 py-0.5 rounded bg-[#6366F1]/15 text-[#8B5CF6] font-mono text-[10px] shrink-0">
                                 {q.label}
                               </span>
-                              <span className="text-slate-200 font-mono text-[11px] truncate">{q.url}</span>
+                              <span className="cv-admin-text-main font-mono text-[11px] truncate">{q.url}</span>
                             </div>
                             <button
                               type="button"
                               onClick={() => handleRemoveQuality(idx)}
-                              className="text-slate-400 hover:text-red-400 shrink-0"
+                              className="cv-admin-text-muted hover:text-red-400 shrink-0"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1018,7 +1046,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                       <select
                         value={newQualityLabel}
                         onChange={(e) => setNewQualityLabel(e.target.value)}
-                        className="bg-[#14060c] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
+                        className="cv-admin-input rounded-xl px-3 py-2 text-xs"
                       >
                         {GENUINE_QUALITY_LABELS.map(lbl => (
                           <option key={lbl} value={lbl}>{lbl}</option>
@@ -1029,24 +1057,24 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                         value={newQualityUrl}
                         onChange={(e) => setNewQualityUrl(e.target.value)}
                         placeholder="https://... (.mp4, .webm, .m3u8, or .mpd)"
-                        className="sm:col-span-2 bg-[#14060c] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white font-mono text-[11px] focus:outline-none focus:border-[#e11d48]"
+                        className="sm:col-span-2 cv-admin-input rounded-xl px-3 py-2 text-xs font-mono text-[11px]"
                       />
                       <button
                         type="button"
                         onClick={handleAddQuality}
-                        className="px-3 py-2 rounded-xl bg-[#dc143c]/20 hover:bg-[#dc143c]/30 text-pink-200 border border-red-500/30 text-xs font-semibold flex items-center justify-center gap-1"
+                        className="px-3 py-2 rounded-xl cv-admin-btn-secondary text-xs font-semibold flex items-center justify-center gap-1"
                       >
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus className="w-3.5 h-3.5 text-[#8B5CF6]" />
                         <span>Add Quality</span>
                       </button>
                     </div>
                   </div>
 
                   {/* Subtitles (.srt / .vtt upload or URL) */}
-                  <div className="p-4 rounded-2xl bg-[#090205] border border-red-500/20 flex flex-col gap-3">
+                  <div className="p-4 rounded-2xl cv-admin-surface border border-white/10 flex flex-col gap-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                        <Subtitles className="w-4 h-4 text-pink-400" />
+                      <span className="text-xs font-bold font-space-grotesk cv-admin-text-main uppercase tracking-wider flex items-center gap-2">
+                        <Subtitles className="w-4 h-4 text-[#8B5CF6]" />
                         <span>Subtitles (.SRT &amp; .VTT) ({subtitles.length})</span>
                       </span>
                     </div>
@@ -1054,20 +1082,20 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                     {subtitles.length > 0 && (
                       <div className="flex flex-col gap-2">
                         {subtitles.map(sub => (
-                          <div key={sub.id} className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[#14060c] border border-red-500/20 text-xs">
+                          <div key={sub.id} className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl cv-admin-card border border-white/10 text-xs">
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className="px-2 py-0.5 rounded bg-[#ff2e88]/20 text-pink-200 font-mono text-[10px] uppercase shrink-0">
+                              <span className="px-2 py-0.5 rounded bg-[#6366F1]/15 text-[#8B5CF6] font-mono text-[10px] uppercase shrink-0">
                                 {sub.language} · {sub.format}
                               </span>
-                              <span className="text-white font-semibold truncate">{sub.label}</span>
-                              <span className="text-slate-400 font-mono text-[10px] truncate">
+                              <span className="cv-admin-text-main font-semibold truncate">{sub.label}</span>
+                              <span className="cv-admin-text-muted font-mono text-[10px] truncate">
                                 {sub.content ? '(Uploaded file)' : sub.url}
                               </span>
                             </div>
                             <button
                               type="button"
                               onClick={() => handleRemoveSubtitle(sub.id)}
-                              className="text-slate-400 hover:text-red-400 shrink-0"
+                              className="cv-admin-text-muted hover:text-red-400 shrink-0"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1082,31 +1110,31 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                         value={newSubLang}
                         onChange={(e) => setNewSubLang(e.target.value)}
                         placeholder="Code (en)"
-                        className="bg-[#14060c] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-[#e11d48]"
+                        className="cv-admin-input rounded-xl px-3 py-2 text-xs font-mono"
                       />
                       <input
                         type="text"
                         value={newSubLabel}
                         onChange={(e) => setNewSubLabel(e.target.value)}
                         placeholder="Label (English CC)"
-                        className="bg-[#14060c] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#e11d48]"
+                        className="cv-admin-input rounded-xl px-3 py-2 text-xs"
                       />
                       <input
                         type="url"
                         value={newSubUrl}
                         onChange={(e) => setNewSubUrl(e.target.value)}
                         placeholder="Subtitle URL (.vtt / .srt)..."
-                        className="sm:col-span-2 bg-[#14060c] border border-red-500/20 rounded-xl px-3 py-2 text-xs text-white font-mono text-[11px] focus:outline-none focus:border-[#e11d48]"
+                        className="sm:col-span-2 cv-admin-input rounded-xl px-3 py-2 text-xs font-mono text-[11px]"
                       />
                       <button
                         type="button"
                         onClick={handleAddSubtitleUrl}
-                        className="px-3 py-2 rounded-xl bg-[#ff2e88]/20 hover:bg-[#ff2e88]/30 text-pink-200 border border-pink-500/30 text-xs font-semibold"
+                        className="px-3 py-2 rounded-xl cv-admin-btn-secondary text-xs font-semibold"
                       >
                         + Add URL
                       </button>
-                      <label className="px-3 py-2 rounded-xl bg-[#dc143c]/20 hover:bg-[#dc143c]/30 text-pink-200 border border-red-500/30 text-xs font-semibold text-center cursor-pointer flex items-center justify-center gap-1">
-                        <UploadCloud className="w-3.5 h-3.5" />
+                      <label className="px-3 py-2 rounded-xl cv-admin-btn-secondary text-xs font-semibold text-center cursor-pointer flex items-center justify-center gap-1">
+                        <UploadCloud className="w-3.5 h-3.5 text-[#8B5CF6]" />
                         <span>Upload</span>
                         <input
                           type="file"
@@ -1119,14 +1147,14 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="flex items-center justify-between flex-wrap gap-3 pt-4 border-t border-red-500/15">
+                  <div className="flex items-center justify-between flex-wrap gap-3 pt-4 border-t border-white/10">
                     <div className="flex items-center gap-2 flex-wrap">
                       <button
                         type="button"
                         onClick={handleTestPlayback}
-                        className="px-4 py-2.5 rounded-xl bg-[#ff2e88]/20 hover:bg-[#ff2e88]/30 text-pink-200 border border-pink-500/30 font-bold text-xs flex items-center gap-2 transition-colors"
+                        className="px-4 py-2.5 rounded-xl cv-admin-btn-secondary font-bold text-xs flex items-center gap-2"
                       >
-                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <Play className="w-3.5 h-3.5 text-[#8B5CF6] fill-current" />
                         <span>Test Preview</span>
                       </button>
 
@@ -1134,7 +1162,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                         type="button"
                         disabled={isRemoving}
                         onClick={handleRemoveConfig}
-                        className="px-4 py-2.5 rounded-xl bg-red-600/15 hover:bg-red-600/25 text-red-300 border border-red-500/30 font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                        className="px-4 py-2.5 rounded-xl cv-admin-btn-danger font-semibold text-xs flex items-center gap-1.5 disabled:opacity-50"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>{isRemoving ? 'Clearing...' : 'Clear Stream'}</span>
@@ -1146,7 +1174,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                         type="button"
                         disabled={isSaving}
                         onClick={handleSaveAndTest}
-                        className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-2 transition-colors disabled:opacity-50"
+                        className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white cv-admin-keep-white font-bold text-xs flex items-center gap-2 transition-colors disabled:opacity-50"
                       >
                         <Play className="w-3.5 h-3.5 fill-current" />
                         <span>{isSaving ? 'Saving...' : 'Save & Test Playback'}</span>
@@ -1155,7 +1183,7 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
                       <button
                         type="submit"
                         disabled={isSaving}
-                        className="px-6 py-2.5 rounded-xl cine-btn-primary text-white font-bold text-xs flex items-center gap-2 transition-all disabled:opacity-50"
+                        className="px-6 py-2.5 rounded-xl cv-admin-btn-primary text-white font-bold text-xs flex items-center gap-2 disabled:opacity-50"
                       >
                         <Save className="w-4 h-4" />
                         <span>{isSaving ? 'Saving...' : 'Save Link'}</span>
@@ -1171,12 +1199,11 @@ export const AdminStreaming: React.FC<AdminStreamingProps> = ({
 
       {/* Test Playback Preview Modal */}
       {testingPreview && (
-        <VideoPlayerModal
+        <AdminStreamPreviewModal
           movie={testingPreview.movie}
           initialSeasonIdx={testingPreview.seasonIdx}
           initialEpisodeIdx={testingPreview.episodeIdx}
           previewStreamingConfig={testingPreview.config}
-          isTestPreview={true}
           onClose={() => setTestingPreview(null)}
         />
       )}

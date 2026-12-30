@@ -171,11 +171,11 @@ export const MovieSocialSection: React.FC<MovieSocialSectionProps> = ({ movieId 
             disabled={likeBusy}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
               hasLiked
-                ? 'bg-[#E50935] text-white shadow-lg shadow-[#E50935]/30 scale-105'
+                ? 'bg-[#7C3AED] text-white shadow-lg shadow-[#7C3AED]/30 scale-105'
                 : 'bg-white/5 hover:bg-white/10 text-white border border-white/10'
             }`}
           >
-            <Heart className={`w-4 h-4 ${hasLiked ? 'fill-white text-white' : 'text-[#E50935]'}`} />
+            <Heart className={`w-4 h-4 ${hasLiked ? 'fill-white text-white' : 'text-[#7C3AED]'}`} />
             <span>{hasLiked ? 'Liked' : 'Like'}</span>
             <span className="ml-1 px-1.5 py-0.2 rounded-full bg-black/30 text-[11px] font-mono tabular-nums">
               {likesCount}
@@ -189,7 +189,7 @@ export const MovieSocialSection: React.FC<MovieSocialSectionProps> = ({ movieId 
         </div>
 
         <div className="flex items-center gap-2 text-xs text-[#B8B4BC]">
-          <MessageSquare className="w-4 h-4 text-[#F04478]" />
+          <MessageSquare className="w-4 h-4 text-[#A78BFA]" />
           <span>{comments.length} Comments</span>
         </div>
       </div>
@@ -210,7 +210,7 @@ export const MovieSocialSection: React.FC<MovieSocialSectionProps> = ({ movieId 
       {/* Comments Section */}
       <div className="flex flex-col gap-4">
         <h2 className="cine-section-heading text-xl sm:text-2xl text-white flex items-center gap-2">
-          <MessageSquare className="w-5 h-5 text-[#E50935]" />
+          <MessageSquare className="w-5 h-5 text-[#7C3AED]" />
           <span>Discussion &amp; Comments</span>
         </h2>
 
@@ -232,7 +232,7 @@ export const MovieSocialSection: React.FC<MovieSocialSectionProps> = ({ movieId 
                   value={newCommentText}
                   onChange={(e) => setNewCommentText(e.target.value)}
                   placeholder="Share your thoughts about this movie or show..."
-                  className="w-full bg-[#141017] border border-white/15 rounded-2xl p-3 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-[#E50935] resize-none"
+                  className="w-full bg-[#141017] border border-white/15 rounded-2xl p-3 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-[#7C3AED] resize-none"
                 />
                 <div className="flex items-center justify-between mt-1 px-1">
                   <span className="text-[10px] text-neutral-500 font-mono">

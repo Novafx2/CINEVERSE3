@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Radio, ArrowRight } from 'lucide-react';
+import { Tv, ArrowRight } from 'lucide-react';
 import { getAllCountries } from '../data/worldwideCountries';
 import { CountryDefinition, WorldwideRegion } from '../types/country';
 import { useCountryPreference } from '../utils/countryPreference';
@@ -54,15 +54,15 @@ export const CountrySelectorModal: React.FC<CountrySelectorModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 animate-fadeIn">
       <div
-        className="relative w-full max-w-3xl max-h-[90vh] bg-neutral-900/95 border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-white"
+        className="relative w-full max-w-3xl max-h-[90vh] bg-[#111116] border border-white/15 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-white"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="p-5 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-red-600/20 border border-red-500/30 flex items-center justify-center text-xl">
+            <div className="w-10 h-10 rounded-xl bg-[#7C3AED]/20 border border-[#8B5CF6]/35 flex items-center justify-center text-xl">
               🌐
             </div>
             <div>
@@ -92,7 +92,7 @@ export const CountrySelectorModal: React.FC<CountrySelectorModalProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by country, language, or industry (e.g. Korea, K-Drama, French, Anime, Bollywood, Nollywood)..."
-              className="w-full pl-9 pr-4 py-2.5 bg-neutral-800/80 border border-white/10 rounded-xl text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-red-500 transition-colors"
+              className="w-full pl-9 pr-4 py-2.5 bg-neutral-800/80 border border-white/10 rounded-xl text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-[#8B5CF6] transition-colors"
               autoFocus
             />
             {search && (
@@ -113,7 +113,7 @@ export const CountrySelectorModal: React.FC<CountrySelectorModalProps> = ({
                 onClick={() => setSelectedRegion(reg)}
                 className={`px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
                   selectedRegion === reg
-                    ? 'bg-red-600 text-white shadow-sm'
+                    ? 'bg-[#7C3AED] text-white shadow-sm'
                     : 'bg-white/5 text-neutral-400 hover:text-white hover:bg-white/10'
                 }`}
               >
@@ -132,22 +132,22 @@ export const CountrySelectorModal: React.FC<CountrySelectorModalProps> = ({
                 onNavigateToWorldCinema();
                 onClose();
               }}
-              className="w-full flex items-center justify-between gap-3 p-3 rounded-xl border border-sky-400/40 bg-gradient-to-r from-sky-500/20 via-blue-600/15 to-cyan-500/15 hover:from-sky-500/30 hover:to-blue-600/25 text-left transition-all shadow-[0_6px_22px_-8px_rgba(14,165,233,0.5)]"
+              className="w-full flex items-center justify-between gap-3 p-3 rounded-xl border border-white/15 hover:border-[#8B5CF6]/75 bg-[#16161E] hover:bg-[#1E1E28] text-left transition-colors"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-sky-500/25 border border-sky-300/40 flex items-center justify-center shrink-0">
-                  <Radio className="w-4 h-4 text-sky-300" />
+                <div className="w-9 h-9 rounded-lg bg-[#7C3AED]/20 border border-[#8B5CF6]/45 flex items-center justify-center shrink-0">
+                  <Tv className="w-4 h-4 text-[#A78BFA]" />
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-white truncate">
                     World Cinema — Country TV Channels Directory
                   </div>
-                  <div className="text-xs text-sky-200/80 truncate">
+                  <div className="text-xs text-white/65 truncate">
                     Browse international live &amp; official TV channels organized by country
                   </div>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-500 text-white text-xs font-bold shrink-0">
+              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#7C3AED] text-white text-xs font-bold shrink-0">
                 <span>Open</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </span>
@@ -157,7 +157,7 @@ export const CountrySelectorModal: React.FC<CountrySelectorModalProps> = ({
             onClick={() => handleSelectCountry('GLOBAL')}
             className={`w-full flex items-center justify-between p-3 rounded-xl border transition-all text-left ${
               countryCode === 'GLOBAL'
-                ? 'bg-red-600/15 border-red-500/50 text-white'
+                ? 'bg-[#7C3AED]/15 border-[#8B5CF6]/50 text-white'
                 : 'bg-neutral-800/50 border-white/5 text-neutral-300 hover:bg-neutral-800 hover:border-white/20'
             }`}
           >
@@ -167,7 +167,7 @@ export const CountrySelectorModal: React.FC<CountrySelectorModalProps> = ({
                 <div className="text-sm font-semibold flex items-center gap-2">
                   Worldwide (Global Discovery)
                   {countryCode === 'GLOBAL' && (
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-600 text-white">
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#7C3AED] text-white">
                       Active
                     </span>
                   )}
@@ -190,7 +190,7 @@ export const CountrySelectorModal: React.FC<CountrySelectorModalProps> = ({
                 key={country.code}
                 className={`group relative flex items-start justify-between p-3.5 rounded-xl border transition-all ${
                   isSelected
-                    ? 'bg-red-950/30 border-red-500/60 shadow-lg ring-1 ring-red-500/30'
+                    ? 'bg-[#2E1065]/30 border-[#8B5CF6]/60 shadow-lg ring-1 ring-[#8B5CF6]/30'
                     : 'bg-neutral-800/40 border-white/5 hover:bg-neutral-800/80 hover:border-white/20'
                 }`}
               >
@@ -205,14 +205,14 @@ export const CountrySelectorModal: React.FC<CountrySelectorModalProps> = ({
                   />
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-white group-hover:text-red-400 transition-colors">
+                      <span className="text-sm font-bold text-white group-hover:text-[#A78BFA] transition-colors">
                         {country.name}
                       </span>
                       <span className="text-xs text-neutral-400 font-normal">
                         ({country.nativeName})
                       </span>
                       {isSelected && (
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-600 text-white">
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#7C3AED] text-white">
                           Active
                         </span>
                       )}

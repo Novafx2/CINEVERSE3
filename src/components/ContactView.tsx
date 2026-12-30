@@ -19,21 +19,21 @@ export const ContactView: React.FC<ContactViewProps> = ({ onBackHome, onNavigate
       <div className="relative overflow-hidden border-b border-white/10 bg-[#141017]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[38rem] h-[20rem] rounded-full bg-[#E50935]/15 blur-[120px]"
+          className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[38rem] h-[20rem] rounded-full bg-[#7C3AED]/18 blur-[120px]"
         />
         <div className="relative max-w-4xl mx-auto px-4 sm:px-6 pt-8 sm:pt-10 pb-10 sm:pb-12 flex flex-col gap-5">
           <div>
             <button
               type="button"
               onClick={onBackHome}
-              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-[#E50935]/15 text-[#B8B4BC] hover:text-white border border-white/10 text-xs sm:text-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-[#7C3AED]/15 text-[#B8B4BC] hover:text-white border border-white/10 text-xs sm:text-sm font-semibold transition-colors"
             >
-              <ArrowLeft className="w-4 h-4 text-[#F04478]" />
+              <ArrowLeft className="w-4 h-4 text-[#A78BFA]" />
               <span>Back to Catalog</span>
             </button>
           </div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#F04478]">
-            <Mail className="w-4 h-4 text-[#E50935]" />
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#A78BFA]">
+            <Mail className="w-4 h-4 text-[#7C3AED]" />
             <span>CINEVERSE Support &amp; Inquiries</span>
           </div>
           <h1 className="cine-section-heading text-4xl sm:text-6xl text-white text-balance">
@@ -49,7 +49,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ onBackHome, onNavigate
       <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-8 sm:pt-10 grid grid-cols-1 md:grid-cols-2 gap-6 text-sm leading-relaxed text-[#B8B4BC]">
         <section className="cine-card-glass rounded-2xl p-6 flex flex-col gap-3">
           <div className="flex items-center gap-2.5 text-white">
-            <Mail className="w-5 h-5 text-[#E50935]" />
+            <Mail className="w-5 h-5 text-[#7C3AED]" />
             <h2 className="text-lg font-bold">Direct Contact Email</h2>
           </div>
           <p className="text-xs sm:text-sm text-[#B8B4BC]">
@@ -58,16 +58,16 @@ export const ContactView: React.FC<ContactViewProps> = ({ onBackHome, onNavigate
           </p>
           <a
             href="mailto:novafx22007@gmail.com"
-            className="inline-flex items-center gap-2 min-h-[44px] px-4 py-3 rounded-xl bg-[#E50935]/15 hover:bg-[#E50935]/25 border border-[#E50935]/35 text-white font-mono text-xs sm:text-sm font-semibold transition-colors w-fit"
+            className="inline-flex items-center gap-2 min-h-[44px] px-4 py-3 rounded-xl bg-[#7C3AED]/15 hover:bg-[#7C3AED]/25 border border-[#7C3AED]/35 text-white font-mono text-xs sm:text-sm font-semibold transition-colors w-fit"
           >
-            <Mail className="w-4 h-4 text-[#F04478]" />
+            <Mail className="w-4 h-4 text-[#A78BFA]" />
             <span>novafx22007@gmail.com</span>
           </a>
         </section>
 
         <section className="cine-card-glass rounded-2xl p-6 flex flex-col gap-3">
           <div className="flex items-center gap-2.5 text-white">
-            <ShieldAlert className="w-5 h-5 text-[#E50935]" />
+            <ShieldAlert className="w-5 h-5 text-[#7C3AED]" />
             <h2 className="text-lg font-bold">Content, Rights &amp; Privacy Notices</h2>
           </div>
           <p className="text-xs sm:text-sm text-[#B8B4BC]">
@@ -78,7 +78,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ onBackHome, onNavigate
             <a
               href="/privacy-policy"
               onClick={(e) => handleLinkClick(e, '/privacy-policy')}
-              className="text-[#F04478] hover:text-white underline underline-offset-4 flex items-center gap-1 min-h-[36px]"
+              className="text-[#A78BFA] hover:text-white underline underline-offset-4 flex items-center gap-1 min-h-[36px]"
             >
               <FileCheck2 className="w-3.5 h-3.5" />
               <span>Privacy Policy</span>
@@ -86,7 +86,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ onBackHome, onNavigate
             <a
               href="/terms"
               onClick={(e) => handleLinkClick(e, '/terms')}
-              className="text-[#F04478] hover:text-white underline underline-offset-4 flex items-center gap-1 min-h-[36px]"
+              className="text-[#A78BFA] hover:text-white underline underline-offset-4 flex items-center gap-1 min-h-[36px]"
             >
               <FileCheck2 className="w-3.5 h-3.5" />
               <span>Terms of Service</span>

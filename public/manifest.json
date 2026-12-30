@@ -1,12 +1,20 @@
 {
-  "name": "CINEVERSE — Cinverse Movies",
+  "id": "/",
+  "name": "CINEVERSE — Movies & Entertainment",
   "short_name": "CINEVERSE",
   "description": "Discover free and authorized movies, classic cinema, and TV series on CINEVERSE.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#070204",
   "theme_color": "#090205",
   "icons": [
+    {
+      "src": "/favicon-48x48.png",
+      "sizes": "48x48",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
@@ -18,6 +26,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/apple-touch-icon.png",

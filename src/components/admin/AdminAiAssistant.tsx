@@ -434,9 +434,9 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 font-inter">
       {toast && (
-        <div className="fixed top-20 right-6 z-50 p-4 rounded-2xl bg-emerald-600 text-white font-bold text-xs shadow-2xl flex items-center gap-2 animate-in fade-in duration-200">
+        <div className="fixed top-20 right-6 z-50 p-4 rounded-2xl bg-emerald-600 text-white cv-admin-keep-white font-bold text-xs shadow-2xl flex items-center gap-2 animate-in fade-in duration-200">
           <Check className="w-4 h-4" />
           <span>{toast}</span>
         </div>
@@ -445,11 +445,11 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
-            <Sparkles className="w-6 h-6 text-[#E50935]" />
+          <h2 className="text-2xl font-bold font-space-grotesk cv-admin-text-main tracking-tight flex items-center gap-2.5">
+            <Sparkles className="w-6 h-6 text-[#8B5CF6]" />
             <span>AI Movie Assistant</span>
           </h2>
-          <p className="text-xs text-[#B8B4BC] mt-1">
+          <p className="text-xs cv-admin-text-muted mt-1">
             {capabilities?.textProvider === 'groq'
               ? `Powered by Groq (${capabilities.textModel || 'llama-3.3-70b-versatile'}) to reduce manual cataloging work.`
               : capabilities?.textProvider === 'none'
@@ -459,14 +459,14 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
         </div>
 
         {/* 3 Clean Feature Tabs */}
-        <div className="flex items-center gap-1.5 bg-[#141017] p-1.5 rounded-2xl border border-white/10 self-start sm:self-auto flex-wrap">
+        <div className="flex items-center gap-1.5 cv-admin-card p-1.5 rounded-2xl self-start sm:self-auto flex-wrap">
           <button
             type="button"
             onClick={() => setSubTab('details')}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
               subTab === 'details'
-                ? 'cine-btn-primary text-white shadow-md shadow-[#E50935]/25'
-                : 'text-[#B8B4BC] hover:text-white hover:bg-white/5'
+                ? 'cv-admin-btn-primary text-white'
+                : 'cv-admin-text-muted hover:cv-admin-text-main hover:bg-[#6366F1]/5'
             }`}
           >
             <Film className="w-3.5 h-3.5" />
@@ -478,8 +478,8 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
             onClick={() => setSubTab('poster')}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
               subTab === 'poster'
-                ? 'cine-btn-primary text-white shadow-md shadow-[#E50935]/25'
-                : 'text-[#B8B4BC] hover:text-white hover:bg-white/5'
+                ? 'cv-admin-btn-primary text-white'
+                : 'cv-admin-text-muted hover:cv-admin-text-main hover:bg-[#6366F1]/5'
             }`}
           >
             <ImageIcon className="w-3.5 h-3.5" />
@@ -491,8 +491,8 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
             onClick={() => setSubTab('research')}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
               subTab === 'research'
-                ? 'cine-btn-primary text-white shadow-md shadow-[#E50935]/25'
-                : 'text-[#B8B4BC] hover:text-white hover:bg-white/5'
+                ? 'cv-admin-btn-primary text-white'
+                : 'cv-admin-text-muted hover:cv-admin-text-main hover:bg-[#6366F1]/5'
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
@@ -502,7 +502,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
       </div>
 
       {errorMsg && (
-        <div className="p-4 rounded-2xl bg-red-600/10 border border-red-500/30 text-red-300 text-xs flex items-center justify-between gap-3">
+        <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
@@ -520,34 +520,34 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
         <div className="flex flex-col gap-6">
           <form
             onSubmit={handleGenerateDetails}
-            className="p-6 rounded-3xl bg-[#141017] border border-white/10 flex flex-col gap-4"
+            className="p-6 rounded-3xl cv-admin-card flex flex-col gap-4"
           >
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
               <div className="md:col-span-5 flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold text-[#B8B4BC] uppercase tracking-wider">
+                <label className="text-[11px] font-bold cv-admin-text-muted uppercase tracking-wider">
                   Movie / Series Title
                 </label>
                 <div className="relative">
-                  <Search className="w-4 h-4 text-[#B8B4BC] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 cv-admin-text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     required
                     value={detailsQuery}
                     onChange={(e) => setDetailsQuery(e.target.value)}
                     placeholder="e.g. Stree 2, Parizaad, Mirzapur..."
-                    className="w-full bg-[#09090D] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-[#B8B4BC]/50 focus:outline-none focus:border-[#E50935]"
+                    className="w-full cv-admin-input rounded-xl pl-10 pr-4 py-2.5 text-xs placeholder:opacity-60"
                   />
                 </div>
               </div>
 
               <div className="md:col-span-3 flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold text-[#B8B4BC] uppercase tracking-wider">
+                <label className="text-[11px] font-bold cv-admin-text-muted uppercase tracking-wider">
                   Content Format
                 </label>
                 <select
                   value={detailsContentType}
                   onChange={(e) => setDetailsContentType(e.target.value as any)}
-                  className="w-full bg-[#09090D] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#E50935]"
+                  className="w-full cv-admin-input rounded-xl px-3.5 py-2.5 text-xs"
                 >
                   <option value="movie">Movie</option>
                   <option value="tv">TV Series</option>
@@ -556,7 +556,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
               </div>
 
               <div className="md:col-span-4 flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold text-[#B8B4BC] uppercase tracking-wider">
+                <label className="text-[11px] font-bold cv-admin-text-muted uppercase tracking-wider">
                   Language / Region Hint (Optional)
                 </label>
                 <input
@@ -564,19 +564,19 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                   value={detailsLangHint}
                   onChange={(e) => setDetailsLangHint(e.target.value)}
                   placeholder="e.g. Hindi, Urdu / Pakistan, Korean..."
-                  className="w-full bg-[#09090D] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-[#B8B4BC]/50 focus:outline-none focus:border-[#E50935]"
+                  className="w-full cv-admin-input rounded-xl px-3.5 py-2.5 text-xs placeholder:opacity-60"
                 />
               </div>
             </div>
 
             <div className="flex items-center justify-between gap-4 flex-wrap pt-1">
-              <p className="text-[11px] text-[#B8B4BC]">
+              <p className="text-[11px] cv-admin-text-muted">
                 Uses live web grounding to verify metadata. Unverifiable facts (like missing IMDb scores) are marked unavailable instead of guessed.
               </p>
               <button
                 type="submit"
                 disabled={isGeneratingDetails || !detailsQuery.trim()}
-                className="px-5 py-2.5 rounded-xl cine-btn-primary text-white font-bold text-xs flex items-center gap-2 disabled:opacity-50"
+                className="px-5 py-2.5 rounded-xl cv-admin-btn-primary text-white font-bold text-xs flex items-center gap-2 disabled:opacity-50"
               >
                 {isGeneratingDetails ? (
                   <>
@@ -594,21 +594,21 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
           </form>
 
           {generatedDetails && (
-            <div className="p-6 rounded-3xl bg-[#141017] border border-white/10 flex flex-col gap-5">
+            <div className="p-6 rounded-3xl cv-admin-card flex flex-col gap-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-xl font-extrabold text-white">{generatedDetails.title}</h3>
+                    <h3 className="text-xl font-bold font-space-grotesk cv-admin-text-main">{generatedDetails.title}</h3>
                     {generatedDetails.releaseYear && (
-                      <span className="px-2 py-0.5 rounded-lg bg-white/10 text-xs font-mono text-white">
+                      <span className="px-2 py-0.5 rounded-lg cv-admin-surface border border-white/10 text-xs font-mono cv-admin-text-main">
                         {generatedDetails.releaseYear}
                       </span>
                     )}
-                    <span className="px-2 py-0.5 rounded-lg bg-[#E50935]/20 border border-[#E50935]/40 text-pink-200 text-[10px] font-bold uppercase">
+                    <span className="px-2 py-0.5 rounded-lg bg-[#6366F1]/15 border border-[#8B5CF6]/30 text-[#8B5CF6] text-[10px] font-bold uppercase">
                       {generatedDetails.contentType.replace('_', ' ')}
                     </span>
                   </div>
-                  <p className="text-xs text-[#B8B4BC] mt-1">
+                  <p className="text-xs cv-admin-text-muted mt-1">
                     Review verified details below, preview the entry card, or apply directly to your Add/Edit Content form.
                   </p>
                 </div>
@@ -617,7 +617,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                   <button
                     type="button"
                     onClick={() => setPreviewDetailsOpen(true)}
-                    className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white text-xs font-semibold border border-white/10 flex items-center gap-1.5"
+                    className="px-4 py-2 rounded-xl cv-admin-btn-secondary text-xs font-semibold flex items-center gap-1.5"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     <span>Preview</span>
@@ -625,7 +625,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                   <button
                     type="button"
                     onClick={handleApplyDetailsToForm}
-                    className="px-4 py-2 rounded-xl cine-btn-primary text-white text-xs font-bold flex items-center gap-1.5"
+                    className="px-4 py-2 rounded-xl cv-admin-btn-primary text-white text-xs font-bold flex items-center gap-1.5"
                   >
                     <span>Apply to Form</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -635,21 +635,21 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
 
               {/* Metadata Grid */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-[#09090D] border border-white/5">
-                  <div className="text-[10px] text-[#B8B4BC] uppercase">Language</div>
-                  <div className="font-bold text-white mt-0.5">{generatedDetails.language || 'Unavailable'}</div>
+                <div className="p-3 rounded-xl cv-admin-surface border border-white/10">
+                  <div className="text-[10px] cv-admin-text-muted uppercase">Language</div>
+                  <div className="font-bold cv-admin-text-main mt-0.5">{generatedDetails.language || 'Unavailable'}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#09090D] border border-white/5">
-                  <div className="text-[10px] text-[#B8B4BC] uppercase">Runtime</div>
-                  <div className="font-bold text-white mt-0.5">{generatedDetails.runtime || 'Unavailable'}</div>
+                <div className="p-3 rounded-xl cv-admin-surface border border-white/10">
+                  <div className="text-[10px] cv-admin-text-muted uppercase">Runtime</div>
+                  <div className="font-bold cv-admin-text-main mt-0.5">{generatedDetails.runtime || 'Unavailable'}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#09090D] border border-white/5">
-                  <div className="text-[10px] text-[#B8B4BC] uppercase">Director / Creator</div>
-                  <div className="font-bold text-white mt-0.5">{generatedDetails.director || 'Unavailable'}</div>
+                <div className="p-3 rounded-xl cv-admin-surface border border-white/10">
+                  <div className="text-[10px] cv-admin-text-muted uppercase">Director / Creator</div>
+                  <div className="font-bold cv-admin-text-main mt-0.5">{generatedDetails.director || 'Unavailable'}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#09090D] border border-white/5">
-                  <div className="text-[10px] text-[#B8B4BC] uppercase">IMDb Rating</div>
-                  <div className="font-bold text-white mt-0.5">
+                <div className="p-3 rounded-xl cv-admin-surface border border-white/10">
+                  <div className="text-[10px] cv-admin-text-muted uppercase">IMDb Rating</div>
+                  <div className="font-bold cv-admin-text-main mt-0.5">
                     {generatedDetails.imdbRating !== null
                       ? `${generatedDetails.imdbRating} ★ (Verified)`
                       : 'Unavailable'}
@@ -658,20 +658,20 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <div className="text-[11px] font-bold text-[#B8B4BC] uppercase">Overview</div>
-                <p className="text-xs text-slate-200 leading-relaxed bg-[#09090D] p-4 rounded-xl border border-white/5">
+                <div className="text-[11px] font-bold cv-admin-text-muted uppercase">Overview</div>
+                <p className="text-xs cv-admin-text-main leading-relaxed cv-admin-surface p-4 rounded-xl border border-white/10">
                   {generatedDetails.overview}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-2">
-                  <div className="text-[11px] font-bold text-[#B8B4BC] uppercase">Genres</div>
+                  <div className="text-[11px] font-bold cv-admin-text-muted uppercase">Genres</div>
                   <div className="flex flex-wrap gap-1.5">
                     {generatedDetails.genres.map((g) => (
                       <span
                         key={g}
-                        className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs text-white"
+                        className="px-2.5 py-1 rounded-lg cv-admin-surface border border-white/10 text-xs cv-admin-text-main"
                       >
                         {g}
                       </span>
@@ -680,8 +680,8 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <div className="text-[11px] font-bold text-[#B8B4BC] uppercase">Top Cast</div>
-                  <div className="text-xs text-slate-200">
+                  <div className="text-[11px] font-bold cv-admin-text-muted uppercase">Top Cast</div>
+                  <div className="text-xs cv-admin-text-main">
                     {generatedDetails.cast.length > 0
                       ? generatedDetails.cast.map((c) => `${c.name}${c.role !== 'Cast' ? ` (${c.role})` : ''}`).join(', ')
                       : 'Unavailable'}
@@ -690,14 +690,14 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
               </div>
 
               {/* SEO Output */}
-              <div className="p-4 rounded-2xl bg-[#09090D] border border-white/10 flex flex-col gap-2">
-                <div className="text-[11px] font-bold text-pink-300 uppercase">Generated SEO Metadata</div>
-                <div className="text-xs text-white font-semibold">{generatedDetails.seoTitle}</div>
-                <div className="text-xs text-[#B8B4BC]">{generatedDetails.seoDescription}</div>
+              <div className="p-4 rounded-2xl cv-admin-surface border border-white/10 flex flex-col gap-2">
+                <div className="text-[11px] font-bold text-[#8B5CF6] uppercase">Generated SEO Metadata</div>
+                <div className="text-xs cv-admin-text-main font-semibold">{generatedDetails.seoTitle}</div>
+                <div className="text-xs cv-admin-text-muted">{generatedDetails.seoDescription}</div>
                 {generatedDetails.keywords.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {generatedDetails.keywords.map((kw) => (
-                      <span key={kw} className="px-2 py-0.5 rounded bg-white/5 text-[10px] text-slate-300 font-mono">
+                      <span key={kw} className="px-2 py-0.5 rounded cv-admin-card border border-white/10 text-[10px] cv-admin-text-muted font-mono">
                         {kw}
                       </span>
                     ))}
@@ -706,7 +706,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
               </div>
 
               {generatedDetails.unavailableFields.length > 0 && (
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-center gap-2">
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs flex items-center gap-2">
                   <Info className="w-4 h-4 shrink-0" />
                   <span>
                     Marked unavailable (not verified in search):{' '}
@@ -717,7 +717,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
 
               {generatedDetails.sources.length > 0 && (
                 <div className="flex flex-col gap-1.5">
-                  <div className="text-[11px] font-bold text-[#B8B4BC] uppercase">Verified Web Sources</div>
+                  <div className="text-[11px] font-bold cv-admin-text-muted uppercase">Verified Web Sources</div>
                   <div className="flex flex-wrap gap-2">
                     {generatedDetails.sources.map((src) => (
                       <a
@@ -725,9 +725,9 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                         href={src.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-slate-200 flex items-center gap-1.5"
+                        className="px-2.5 py-1 rounded-lg cv-admin-btn-secondary text-[11px] flex items-center gap-1.5"
                       >
-                        <ExternalLink className="w-3 h-3 text-pink-400" />
+                        <ExternalLink className="w-3 h-3 text-[#8B5CF6]" />
                         <span className="truncate max-w-[220px]">{src.title}</span>
                       </a>
                     ))}
@@ -746,13 +746,13 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 flex flex-col gap-5">
             {capabilities && !capabilities.posterGeneration.available && (
-              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-start gap-3">
-                <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
+              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs flex items-start gap-3">
+                <Info className="w-4 h-4 shrink-0 mt-0.5" />
                 <div className="flex flex-col gap-1">
-                  <span className="font-bold text-white">
+                  <span className="font-bold cv-admin-text-main">
                     Cloudflare Workers AI Environment Needed on Active Runtime
                   </span>
-                  <span className="leading-relaxed text-amber-100/90">
+                  <span className="leading-relaxed opacity-90">
                     {capabilities.posterGeneration.reason}
                   </span>
                 </div>
@@ -760,7 +760,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
             )}
 
             {posterSuccessMsg && (
-              <div className="p-4 rounded-2xl bg-emerald-600/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center justify-between gap-3">
+              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 shrink-0" />
                   <span>{posterSuccessMsg}</span>
@@ -777,25 +777,25 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
 
             <form
               onSubmit={handleGenerateAiPoster}
-              className="p-6 rounded-3xl bg-[#141017] border border-white/10 flex flex-col gap-4"
+              className="p-6 rounded-3xl cv-admin-card flex flex-col gap-4"
             >
               <div className="flex items-center justify-between gap-3 flex-wrap border-b border-white/10 pb-3">
                 <div>
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Wand2 className="w-4 h-4 text-[#E50935]" />
+                  <h3 className="text-sm font-bold font-space-grotesk cv-admin-text-main flex items-center gap-2">
+                    <Wand2 className="w-4 h-4 text-[#8B5CF6]" />
                     <span>AI Movie Poster Generator</span>
                   </h3>
-                  <p className="text-[11px] text-[#B8B4BC] mt-0.5">
+                  <p className="text-[11px] cv-admin-text-muted mt-0.5">
                     Generates original movie posters via Cloudflare Workers AI (FLUX.1 Schnell) and saves directly to Cloudinary.
                   </p>
                 </div>
-                <span className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[10px] font-mono text-slate-300">
+                <span className="px-2.5 py-1 rounded-lg cv-admin-surface border border-white/10 text-[10px] font-mono cv-admin-text-muted">
                   {capabilities?.posterGeneration.model || '@cf/black-forest-labs/flux-1-schnell'}
                 </span>
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold text-[#B8B4BC] uppercase tracking-wider">
+                <label className="text-[11px] font-bold cv-admin-text-muted uppercase tracking-wider">
                   Movie / Series Title
                 </label>
                 <input
@@ -804,12 +804,12 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                   value={posterMovieName}
                   onChange={(e) => setPosterMovieName(e.target.value)}
                   placeholder="Enter movie or series title..."
-                  className="w-full bg-[#09090D] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white placeholder-[#B8B4BC]/50 focus:outline-none focus:border-[#E50935]"
+                  className="w-full cv-admin-input rounded-xl px-4 py-2.5 text-xs placeholder:opacity-60"
                 />
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold text-[#B8B4BC] uppercase tracking-wider">
+                <label className="text-[11px] font-bold cv-admin-text-muted uppercase tracking-wider">
                   Visual Prompt / Poster Scene
                 </label>
                 <textarea
@@ -817,18 +817,18 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                   value={posterDescription}
                   onChange={(e) => setPosterDescription(e.target.value)}
                   placeholder="Describe the scene, atmosphere, central silhouette, lighting, colors, and mood..."
-                  className="w-full bg-[#09090D] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white placeholder-[#B8B4BC]/50 focus:outline-none focus:border-[#E50935]"
+                  className="w-full cv-admin-input rounded-xl px-4 py-2.5 text-xs placeholder:opacity-60"
                 />
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold text-[#B8B4BC] uppercase tracking-wider">
+                <label className="text-[11px] font-bold cv-admin-text-muted uppercase tracking-wider">
                   Visual Style
                 </label>
                 <select
                   value={posterStyle}
                   onChange={(e) => setPosterStyle(e.target.value)}
-                  className="w-full bg-[#09090D] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#E50935]"
+                  className="w-full cv-admin-input rounded-xl px-4 py-2.5 text-xs"
                 >
                   {VISUAL_STYLES.map((st) => (
                     <option key={st} value={st}>
@@ -843,7 +843,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                   type="button"
                   onClick={() => void handleGeneratePosterBrief()}
                   disabled={isGeneratingBrief || isGeneratingPoster || !posterMovieName.trim()}
-                  className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold text-xs flex items-center gap-2 disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-xl cv-admin-btn-secondary font-semibold text-xs flex items-center gap-2 disabled:opacity-50"
                 >
                   {isGeneratingBrief ? (
                     <>
@@ -852,7 +852,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                     </>
                   ) : (
                     <>
-                      <Palette className="w-3.5 h-3.5 text-pink-400" />
+                      <Palette className="w-3.5 h-3.5 text-[#8B5CF6]" />
                       <span>Draft Art Brief (Optional)</span>
                     </>
                   )}
@@ -864,7 +864,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                       type="button"
                       onClick={() => void handleGenerateAiPoster()}
                       disabled={isGeneratingPoster || !posterMovieName.trim()}
-                      className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold text-xs flex items-center gap-2 disabled:opacity-50"
+                      className="px-4 py-2.5 rounded-xl cv-admin-btn-secondary font-semibold text-xs flex items-center gap-2 disabled:opacity-50"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${isGeneratingPoster ? 'animate-spin' : ''}`} />
                       <span>Regenerate</span>
@@ -874,7 +874,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                   <button
                     type="submit"
                     disabled={isGeneratingPoster || !posterMovieName.trim()}
-                    className="px-5 py-2.5 rounded-xl cine-btn-primary text-white font-bold text-xs flex items-center gap-2 disabled:opacity-50"
+                    className="px-5 py-2.5 rounded-xl cv-admin-btn-primary text-white font-bold text-xs flex items-center gap-2 disabled:opacity-50"
                   >
                     {isGeneratingPoster ? (
                       <>
@@ -893,34 +893,34 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
             </form>
 
             {posterBrief && (
-              <div className="p-6 rounded-3xl bg-[#141017] border border-white/10 flex flex-col gap-4">
+              <div className="p-6 rounded-3xl cv-admin-card flex flex-col gap-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-white">
+                  <h3 className="text-sm font-bold font-space-grotesk cv-admin-text-main">
                     Art Direction Brief: {posterBrief.movieName}
                   </h3>
-                  <span className="px-2.5 py-0.5 rounded-lg bg-white/5 text-[11px] text-pink-300 font-semibold">
+                  <span className="px-2.5 py-0.5 rounded-lg bg-[#6366F1]/15 text-[11px] text-[#8B5CF6] font-semibold">
                     2:3 Poster · {posterBrief.visualStyle}
                   </span>
                 </div>
-                <p className="text-xs text-slate-200 leading-relaxed">{posterBrief.conceptSummary}</p>
+                <p className="text-xs cv-admin-text-main leading-relaxed">{posterBrief.conceptSummary}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3 rounded-xl bg-[#09090D] border border-white/5">
-                    <div className="text-[10px] text-[#B8B4BC] uppercase">Focal Composition</div>
-                    <div className="text-slate-200 mt-1">{posterBrief.focalComposition}</div>
+                  <div className="p-3 rounded-xl cv-admin-surface border border-white/10">
+                    <div className="text-[10px] cv-admin-text-muted uppercase">Focal Composition</div>
+                    <div className="cv-admin-text-main mt-1">{posterBrief.focalComposition}</div>
                   </div>
-                  <div className="p-3 rounded-xl bg-[#09090D] border border-white/5">
-                    <div className="text-[10px] text-[#B8B4BC] uppercase">Lighting &amp; Typography</div>
-                    <div className="text-slate-200 mt-1">
+                  <div className="p-3 rounded-xl cv-admin-surface border border-white/10">
+                    <div className="text-[10px] cv-admin-text-muted uppercase">Lighting &amp; Typography</div>
+                    <div className="cv-admin-text-main mt-1">
                       {posterBrief.lightingAndMood} · {posterBrief.typographyDirection}
                     </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[11px] text-[#B8B4BC]">Palette:</span>
+                  <span className="text-[11px] cv-admin-text-muted">Palette:</span>
                   {posterBrief.colorPalette.map((hex) => (
                     <span
                       key={hex}
-                      className="px-2 py-1 rounded-lg bg-[#09090D] border border-white/10 text-[11px] font-mono text-white flex items-center gap-1.5"
+                      className="px-2 py-1 rounded-lg cv-admin-surface border border-white/10 text-[11px] font-mono cv-admin-text-main flex items-center gap-1.5"
                     >
                       <span
                         className="w-3 h-3 rounded-sm border border-white/20"
@@ -935,12 +935,12 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
           </div>
 
           {/* Right Column: Poster Preview, Cloudinary URL & Save Actions */}
-          <div className="lg:col-span-5 p-6 rounded-3xl bg-[#141017] border border-white/10 flex flex-col gap-4 items-center text-center">
-            <h3 className="text-sm font-bold text-white self-start">
+          <div className="lg:col-span-5 p-6 rounded-3xl cv-admin-card flex flex-col gap-4 items-center text-center">
+            <h3 className="text-sm font-bold font-space-grotesk cv-admin-text-main self-start">
               Poster Preview &amp; Cloudinary URL
             </h3>
 
-            <div className="w-56 aspect-[2/3] rounded-2xl bg-[#09090D] border border-white/10 overflow-hidden flex items-center justify-center relative">
+            <div className="w-56 aspect-[2/3] rounded-2xl cv-admin-surface border border-white/10 overflow-hidden flex items-center justify-center relative">
               {uploadedPosterUrl || posterFilePreview ? (
                 <img
                   src={uploadedPosterUrl || posterFilePreview || ''}
@@ -949,15 +949,15 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <div className="flex flex-col items-center gap-2 p-4 text-[#B8B4BC]">
+                <div className="flex flex-col items-center gap-2 p-4 cv-admin-text-muted">
                   <ImageIcon className="w-8 h-8 opacity-50" />
                   <span className="text-[11px]">Poster preview will appear here</span>
                 </div>
               )}
 
               {isGeneratingPoster && (
-                <div className="absolute inset-0 bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center gap-2 p-4">
-                  <Loader2 className="w-7 h-7 text-[#E50935] animate-spin" />
+                <div className="absolute inset-0 bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center gap-2 p-4 cv-admin-keep-white">
+                  <Loader2 className="w-7 h-7 text-[#8B5CF6] animate-spin" />
                   <span className="text-[11px] font-semibold text-white">
                     Rendering with FLUX.1 Schnell &amp; uploading to Cloudinary...
                   </span>
@@ -967,20 +967,20 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
 
             {posterUploadPct !== null ? (
               <div className="w-full max-w-xs flex flex-col gap-1.5 text-xs">
-                <div className="flex justify-between text-[#B8B4BC] font-mono">
+                <div className="flex justify-between cv-admin-text-muted font-mono">
                   <span>Uploading to Cloudinary...</span>
                   <span>{posterUploadPct}%</span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
                   <div
-                    className="h-full bg-[#E50935] transition-all"
+                    className="h-full bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] transition-all"
                     style={{ width: `${posterUploadPct}%` }}
                   />
                 </div>
               </div>
             ) : (
-              <label className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-[#B8B4BC] hover:text-white font-semibold text-xs cursor-pointer flex items-center gap-2 border border-white/10">
-                <UploadCloud className="w-4 h-4 text-pink-400" />
+              <label className="px-4 py-2 rounded-xl cv-admin-btn-secondary font-semibold text-xs cursor-pointer flex items-center gap-2">
+                <UploadCloud className="w-4 h-4 text-[#8B5CF6]" />
                 <span>{uploadedPosterUrl ? 'Or Upload Manual Poster File' : 'Upload Poster File Instead'}</span>
                 <input
                   type="file"
@@ -993,7 +993,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
 
             {uploadedPosterUrl && (
               <div className="w-full flex flex-col gap-3 pt-3 border-t border-white/10 text-left">
-                <div className="flex items-center justify-between gap-2 bg-[#09090D] border border-white/10 rounded-xl px-3 py-2">
+                <div className="flex items-center justify-between gap-2 cv-admin-surface border border-white/10 rounded-xl px-3 py-2">
                   <span className="text-[10px] font-mono text-emerald-400 truncate">
                     {uploadedPosterUrl}
                   </span>
@@ -1004,7 +1004,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                       showToast('Cloudinary poster URL copied.');
                     }}
                     title="Copy Cloudinary URL"
-                    className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white shrink-0"
+                    className="p-1.5 rounded-lg cv-admin-btn-secondary shrink-0"
                   >
                     <Copy className="w-3.5 h-3.5" />
                   </button>
@@ -1020,21 +1020,21 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                       posterUrl: uploadedPosterUrl
                     })
                   }
-                  className="w-full py-2.5 rounded-xl cine-btn-primary text-white font-bold text-xs flex items-center justify-center gap-2"
+                  className="w-full py-2.5 rounded-xl cv-admin-btn-primary text-white font-bold text-xs flex items-center justify-center gap-2"
                 >
                   <span>Apply Poster to New Movie Form</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
 
                 {onSavePosterToExistingMovie && movies.length > 0 && (
-                  <div className="p-3 rounded-2xl bg-[#09090D] border border-white/10 flex flex-col gap-2">
-                    <label className="text-[10px] font-bold text-[#B8B4BC] uppercase tracking-wider">
+                  <div className="p-3 rounded-2xl cv-admin-surface border border-white/10 flex flex-col gap-2">
+                    <label className="text-[10px] font-bold cv-admin-text-muted uppercase tracking-wider">
                       Or Save Directly to Existing Movie / Series
                     </label>
                     <select
                       value={selectedMovieIdForPoster}
                       onChange={(e) => setSelectedMovieIdForPoster(e.target.value)}
-                      className="w-full bg-[#141017] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
+                      className="w-full cv-admin-input rounded-xl px-3 py-2 text-xs"
                     >
                       <option value="">Select title from catalog...</option>
                       {movies.map((m) => (
@@ -1047,7 +1047,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                       type="button"
                       disabled={!selectedMovieIdForPoster || isSavingToMovie}
                       onClick={() => void handleSavePosterToMovie()}
-                      className="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs flex items-center justify-center gap-2 disabled:opacity-40"
+                      className="w-full py-2 rounded-xl cv-admin-btn-secondary font-bold text-xs flex items-center justify-center gap-2 disabled:opacity-40"
                     >
                       {isSavingToMovie ? (
                         <>
@@ -1076,11 +1076,11 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
         <div className="flex flex-col gap-6">
           <form
             onSubmit={handleGenerateResearchPost}
-            className="p-6 rounded-3xl bg-[#141017] border border-white/10 flex flex-col gap-4"
+            className="p-6 rounded-3xl cv-admin-card flex flex-col gap-4"
           >
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
               <div className="md:col-span-7 flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold text-[#B8B4BC] uppercase tracking-wider">
+                <label className="text-[11px] font-bold cv-admin-text-muted uppercase tracking-wider">
                   Movie Name or Entertainment Topic
                 </label>
                 <input
@@ -1089,12 +1089,12 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                   value={researchTopic}
                   onChange={(e) => setResearchTopic(e.target.value)}
                   placeholder="e.g. Kalki 2898 AD, Best Pakistani Dramas of 2024, Squid Game..."
-                  className="w-full bg-[#09090D] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white placeholder-[#B8B4BC]/50 focus:outline-none focus:border-[#E50935]"
+                  className="w-full cv-admin-input rounded-xl px-4 py-2.5 text-xs placeholder:opacity-60"
                 />
               </div>
 
               <div className="md:col-span-5 flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold text-[#B8B4BC] uppercase tracking-wider">
+                <label className="text-[11px] font-bold cv-admin-text-muted uppercase tracking-wider">
                   Editorial Focus Angle (Optional)
                 </label>
                 <input
@@ -1102,19 +1102,19 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                   value={researchAngle}
                   onChange={(e) => setResearchAngle(e.target.value)}
                   placeholder="e.g. Cast deep-dive, cultural impact, production facts..."
-                  className="w-full bg-[#09090D] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white placeholder-[#B8B4BC]/50 focus:outline-none focus:border-[#E50935]"
+                  className="w-full cv-admin-input rounded-xl px-4 py-2.5 text-xs placeholder:opacity-60"
                 />
               </div>
             </div>
 
             <div className="flex items-center justify-between gap-4 flex-wrap">
-              <p className="text-[11px] text-[#B8B4BC]">
+              <p className="text-[11px] cv-admin-text-muted">
                 Grounded with Google Search sources. Edit sections directly, preview the formatted article, or save as a draft in Firestore.
               </p>
               <button
                 type="submit"
                 disabled={isGeneratingPost || !researchTopic.trim()}
-                className="px-5 py-2.5 rounded-xl cine-btn-primary text-white font-bold text-xs flex items-center gap-2 disabled:opacity-50"
+                className="px-5 py-2.5 rounded-xl cv-admin-btn-primary text-white font-bold text-xs flex items-center gap-2 disabled:opacity-50"
               >
                 {isGeneratingPost ? (
                   <>
@@ -1132,7 +1132,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
           </form>
 
           {postDraft && (
-            <div className="p-6 rounded-3xl bg-[#141017] border border-white/10 flex flex-col gap-5">
+            <div className="p-6 rounded-3xl cv-admin-card flex flex-col gap-5">
               {/* Toolbar */}
               <div className="flex items-center justify-between gap-3 flex-wrap border-b border-white/10 pb-4">
                 <div className="flex items-center gap-2">
@@ -1140,7 +1140,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                     type="button"
                     onClick={() => setPostMode('edit')}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
-                      postMode === 'edit' ? 'bg-[#E50935] text-white' : 'bg-white/5 text-[#B8B4BC] hover:text-white'
+                      postMode === 'edit' ? 'cv-admin-btn-primary text-white' : 'cv-admin-btn-secondary'
                     }`}
                   >
                     <Edit3 className="w-3.5 h-3.5" />
@@ -1150,7 +1150,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                     type="button"
                     onClick={() => setPostMode('preview')}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
-                      postMode === 'preview' ? 'bg-[#E50935] text-white' : 'bg-white/5 text-[#B8B4BC] hover:text-white'
+                      postMode === 'preview' ? 'cv-admin-btn-primary text-white' : 'cv-admin-btn-secondary'
                     }`}
                   >
                     <Eye className="w-3.5 h-3.5" />
@@ -1162,7 +1162,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                   <button
                     type="button"
                     onClick={handleCopyMarkdown}
-                    className="px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-white border border-white/10 flex items-center gap-1.5"
+                    className="px-3.5 py-1.5 rounded-xl cv-admin-btn-secondary text-xs font-semibold flex items-center gap-1.5"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     <span>Copy Markdown</span>
@@ -1171,7 +1171,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                     type="button"
                     disabled={isSavingDraft}
                     onClick={handleSaveResearchDraft}
-                    className="px-4 py-1.5 rounded-xl cine-btn-primary text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+                    className="px-4 py-1.5 rounded-xl cv-admin-btn-primary text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>{isSavingDraft ? 'Saving...' : editingDraftId ? 'Update Draft' : 'Save as Draft'}</span>
@@ -1180,7 +1180,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
               </div>
 
               {postDraft.unavailableNotes.length > 0 && (
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs">
                   <strong>Unverified details omitted:</strong> {postDraft.unavailableNotes.join(' · ')}
                 </div>
               )}
@@ -1188,58 +1188,58 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
               {postMode === 'edit' ? (
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">SEO-Friendly Title</label>
+                    <label className="text-[11px] font-bold cv-admin-text-muted uppercase">SEO-Friendly Title</label>
                     <input
                       type="text"
                       value={postDraft.seoTitle}
                       onChange={(e) => setPostDraft({ ...postDraft, seoTitle: e.target.value })}
-                      className="bg-[#09090D] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
+                      className="cv-admin-input rounded-xl px-3.5 py-2 text-xs"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Introduction</label>
+                    <label className="text-[11px] font-bold cv-admin-text-muted uppercase">Introduction</label>
                     <textarea
                       rows={3}
                       value={postDraft.introduction}
                       onChange={(e) => setPostDraft({ ...postDraft, introduction: e.target.value })}
-                      className="bg-[#09090D] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
+                      className="cv-admin-input rounded-xl px-3.5 py-2 text-xs"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Movie Information</label>
+                      <label className="text-[11px] font-bold cv-admin-text-muted uppercase">Movie Information</label>
                       <textarea
                         rows={4}
                         value={postDraft.movieInfo}
                         onChange={(e) => setPostDraft({ ...postDraft, movieInfo: e.target.value })}
-                        className="bg-[#09090D] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
+                        className="cv-admin-input rounded-xl px-3.5 py-2 text-xs"
                       />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Story Overview</label>
+                      <label className="text-[11px] font-bold cv-admin-text-muted uppercase">Story Overview</label>
                       <textarea
                         rows={4}
                         value={postDraft.storyOverview}
                         onChange={(e) => setPostDraft({ ...postDraft, storyOverview: e.target.value })}
-                        className="bg-[#09090D] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
+                        className="cv-admin-input rounded-xl px-3.5 py-2 text-xs"
                       />
                     </div>
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Cast &amp; Production Info</label>
+                    <label className="text-[11px] font-bold cv-admin-text-muted uppercase">Cast &amp; Production Info</label>
                     <textarea
                       rows={3}
                       value={postDraft.castAndProduction}
                       onChange={(e) => setPostDraft({ ...postDraft, castAndProduction: e.target.value })}
-                      className="bg-[#09090D] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
+                      className="cv-admin-input rounded-xl px-3.5 py-2 text-xs"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">
+                    <label className="text-[11px] font-bold cv-admin-text-muted uppercase">
                       Interesting Facts (one per line)
                     </label>
                     <textarea
@@ -1254,45 +1254,45 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                             .filter(Boolean)
                         })
                       }
-                      className="bg-[#09090D] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
+                      className="cv-admin-input rounded-xl px-3.5 py-2 text-xs"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">Conclusion</label>
+                      <label className="text-[11px] font-bold cv-admin-text-muted uppercase">Conclusion</label>
                       <textarea
                         rows={3}
                         value={postDraft.conclusion}
                         onChange={(e) => setPostDraft({ ...postDraft, conclusion: e.target.value })}
-                        className="bg-[#09090D] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
+                        className="cv-admin-input rounded-xl px-3.5 py-2 text-xs"
                       />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-[11px] font-bold text-[#B8B4BC] uppercase">SEO Description</label>
+                      <label className="text-[11px] font-bold cv-admin-text-muted uppercase">SEO Description</label>
                       <textarea
                         rows={3}
                         value={postDraft.seoDescription}
                         onChange={(e) => setPostDraft({ ...postDraft, seoDescription: e.target.value })}
-                        className="bg-[#09090D] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#E50935]"
+                        className="cv-admin-input rounded-xl px-3.5 py-2 text-xs"
                       />
                     </div>
                   </div>
                 </div>
               ) : (
-                <article className="p-6 rounded-2xl bg-[#09090D] border border-white/10 flex flex-col gap-4 text-sm text-slate-200 leading-relaxed">
-                  <h1 className="text-2xl font-extrabold text-white">{postDraft.seoTitle}</h1>
-                  <p className="text-xs text-pink-300">{postDraft.seoDescription}</p>
+                <article className="p-6 rounded-2xl cv-admin-surface border border-white/10 flex flex-col gap-4 text-sm cv-admin-text-main leading-relaxed">
+                  <h1 className="text-2xl font-bold font-space-grotesk cv-admin-text-main">{postDraft.seoTitle}</h1>
+                  <p className="text-xs text-[#8B5CF6]">{postDraft.seoDescription}</p>
                   <p>{postDraft.introduction}</p>
-                  <h3 className="text-base font-bold text-white pt-2">Movie Information</h3>
+                  <h3 className="text-base font-bold font-space-grotesk cv-admin-text-main pt-2">Movie Information</h3>
                   <p>{postDraft.movieInfo}</p>
-                  <h3 className="text-base font-bold text-white pt-2">Story Overview</h3>
+                  <h3 className="text-base font-bold font-space-grotesk cv-admin-text-main pt-2">Story Overview</h3>
                   <p>{postDraft.storyOverview}</p>
-                  <h3 className="text-base font-bold text-white pt-2">Cast &amp; Production</h3>
+                  <h3 className="text-base font-bold font-space-grotesk cv-admin-text-main pt-2">Cast &amp; Production</h3>
                   <p>{postDraft.castAndProduction}</p>
                   {postDraft.interestingFacts.length > 0 && (
                     <>
-                      <h3 className="text-base font-bold text-white pt-2">Interesting Facts</h3>
+                      <h3 className="text-base font-bold font-space-grotesk cv-admin-text-main pt-2">Interesting Facts</h3>
                       <ul className="list-disc pl-5 flex flex-col gap-1">
                         {postDraft.interestingFacts.map((fact, idx) => (
                           <li key={idx}>{fact}</li>
@@ -1300,14 +1300,14 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                       </ul>
                     </>
                   )}
-                  <h3 className="text-base font-bold text-white pt-2">Conclusion</h3>
+                  <h3 className="text-base font-bold font-space-grotesk cv-admin-text-main pt-2">Conclusion</h3>
                   <p>{postDraft.conclusion}</p>
                 </article>
               )}
 
               {postDraft.sources.length > 0 && (
                 <div className="flex flex-col gap-2 pt-2 border-t border-white/10">
-                  <div className="text-[11px] font-bold text-[#B8B4BC] uppercase">Web Sources</div>
+                  <div className="text-[11px] font-bold cv-admin-text-muted uppercase">Web Sources</div>
                   <div className="flex flex-wrap gap-2">
                     {postDraft.sources.map((src) => (
                       <a
@@ -1315,9 +1315,9 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                         href={src.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-slate-200 flex items-center gap-1.5"
+                        className="px-2.5 py-1 rounded-lg cv-admin-btn-secondary text-[11px] flex items-center gap-1.5"
                       >
-                        <ExternalLink className="w-3 h-3 text-pink-400" />
+                        <ExternalLink className="w-3 h-3 text-[#8B5CF6]" />
                         <span className="truncate max-w-[220px]">{src.title}</span>
                       </a>
                     ))}
@@ -1328,12 +1328,12 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
           )}
 
           {/* Saved Drafts List */}
-          <div className="p-6 rounded-3xl bg-[#141017] border border-white/10 flex flex-col gap-4">
+          <div className="p-6 rounded-3xl cv-admin-card flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white">Saved Research Drafts ({savedDrafts.length})</h3>
+              <h3 className="text-sm font-bold font-space-grotesk cv-admin-text-main">Saved Research Drafts ({savedDrafts.length})</h3>
             </div>
             {savedDrafts.length === 0 ? (
-              <p className="text-xs text-[#B8B4BC]">
+              <p className="text-xs cv-admin-text-muted">
                 No saved drafts yet. Generate a research post above and click Save as Draft.
               </p>
             ) : (
@@ -1341,8 +1341,8 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                 {savedDrafts.map((d) => (
                   <div key={d.id} className="py-3 flex items-center justify-between gap-4">
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-white truncate">{d.seoTitle}</div>
-                      <div className="text-[11px] text-[#B8B4BC] truncate">
+                      <div className="text-xs font-bold cv-admin-text-main truncate">{d.seoTitle}</div>
+                      <div className="text-[11px] cv-admin-text-muted truncate">
                         Topic: {d.topic} · Updated {new Date(d.updatedAt).toLocaleDateString()}
                       </div>
                     </div>
@@ -1367,14 +1367,14 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                           });
                           setPostMode('edit');
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-white font-semibold"
+                        className="px-3 py-1.5 rounded-lg cv-admin-btn-secondary text-xs font-semibold"
                       >
                         Load
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleDeleteDraft(d.id)}
-                        className="p-1.5 rounded-lg bg-white/5 hover:bg-red-600/20 text-slate-300 hover:text-red-400"
+                        className="p-1.5 rounded-lg cv-admin-btn-danger"
                         title="Delete draft"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1390,40 +1390,40 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
 
       {/* Preview Modal for Generated Movie Details */}
       {previewDetailsOpen && generatedDetails && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="max-w-lg w-full rounded-3xl bg-[#141017] border border-white/15 p-6 flex flex-col gap-4 shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 cv-admin-scope">
+          <div className="max-w-lg w-full rounded-3xl cv-admin-card border border-white/15 p-6 flex flex-col gap-4 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold text-white">Catalog Card Preview</h3>
+              <h3 className="text-lg font-bold font-space-grotesk cv-admin-text-main">Catalog Card Preview</h3>
               <button
                 type="button"
                 onClick={() => setPreviewDetailsOpen(false)}
-                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white"
+                className="p-1.5 rounded-lg cv-admin-btn-secondary"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-4 rounded-2xl bg-[#09090D] border border-white/10 flex gap-4">
-              <div className="w-24 aspect-[2/3] rounded-xl bg-white/5 border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
+            <div className="p-4 rounded-2xl cv-admin-surface border border-white/10 flex gap-4">
+              <div className="w-24 aspect-[2/3] rounded-xl cv-admin-card border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
                 {uploadedPosterUrl ? (
                   <img src={uploadedPosterUrl} alt={generatedDetails.title} className="w-full h-full object-cover" />
                 ) : (
-                  <Film className="w-6 h-6 text-[#B8B4BC]" />
+                  <Film className="w-6 h-6 cv-admin-text-muted" />
                 )}
               </div>
               <div className="flex flex-col gap-1.5 min-w-0">
-                <div className="text-base font-extrabold text-white">{generatedDetails.title}</div>
-                <div className="text-[11px] text-pink-300 font-semibold">
+                <div className="text-base font-bold font-space-grotesk cv-admin-text-main">{generatedDetails.title}</div>
+                <div className="text-[11px] text-[#8B5CF6] font-semibold">
                   {generatedDetails.releaseYear || 'Year N/A'} · {generatedDetails.language || 'Language N/A'} ·{' '}
                   {generatedDetails.runtime || 'Runtime N/A'}
                 </div>
-                <div className="text-xs text-slate-300 line-clamp-4">{generatedDetails.overview}</div>
+                <div className="text-xs cv-admin-text-muted line-clamp-4">{generatedDetails.overview}</div>
               </div>
             </div>
             <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setPreviewDetailsOpen(false)}
-                className="px-4 py-2 rounded-xl bg-white/5 text-xs text-white font-semibold"
+                className="px-4 py-2 rounded-xl cv-admin-btn-secondary text-xs font-semibold"
               >
                 Close
               </button>
@@ -1433,7 +1433,7 @@ export const AdminAiAssistant: React.FC<AdminAiAssistantProps> = ({
                   setPreviewDetailsOpen(false);
                   handleApplyDetailsToForm();
                 }}
-                className="px-4 py-2 rounded-xl cine-btn-primary text-xs text-white font-bold"
+                className="px-4 py-2 rounded-xl cv-admin-btn-primary text-xs text-white font-bold"
               >
                 Apply to Form
               </button>

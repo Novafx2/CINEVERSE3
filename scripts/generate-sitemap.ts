@@ -34,12 +34,18 @@ function resolveBuildSiteOrigin(): string {
 
   for (const candidate of candidates) {
     const cleaned = (candidate || '').trim();
-    if (cleaned && /^https?:\/\//i.test(cleaned) && !cleaned.includes('MY_APP_URL')) {
+    if (
+      cleaned &&
+      /^https?:\/\//i.test(cleaned) &&
+      !cleaned.includes('MY_APP_URL') &&
+      !cleaned.includes('asia-east1.run.app') &&
+      !cleaned.includes('localhost')
+    ) {
       return cleaned.replace(/\/+$/, '');
     }
   }
 
-  return 'https://cineverse.app';
+  return 'https://cinversemovies.netlify.app';
 }
 
 async function run() {

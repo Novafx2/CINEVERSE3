@@ -38,7 +38,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
       <div className="relative overflow-hidden border-b border-white/10 bg-[#141017]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[42rem] h-[22rem] rounded-full bg-[#E50935]/15 blur-[120px]"
+          className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[42rem] h-[22rem] rounded-full bg-[#7C3AED]/15 blur-[120px]"
         />
 
         <div className="relative max-w-5xl mx-auto px-4 sm:px-6 pt-8 sm:pt-10 pb-10 sm:pb-12 flex flex-col gap-6">
@@ -46,9 +46,9 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
             <button
               type="button"
               onClick={onBackHome}
-              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-[#E50935]/15 text-[#B8B4BC] hover:text-white border border-white/10 hover:border-[#E50935]/40 text-xs sm:text-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-[#7C3AED]/15 text-[#B8B4BC] hover:text-white border border-white/10 hover:border-[#7C3AED]/40 text-xs sm:text-sm font-semibold transition-colors"
             >
-              <ArrowLeft className="w-4 h-4 text-[#F04478]" />
+              <ArrowLeft className="w-4 h-4 text-[#A78BFA]" />
               <span>Back to Catalog</span>
             </button>
 
@@ -62,8 +62,8 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           </div>
 
           <div className="flex flex-col gap-3 max-w-3xl">
-            <div className="flex items-center gap-2.5 text-xs font-semibold text-[#F04478] tracking-wide">
-              <ShieldCheck className="w-4 h-4 text-[#E50935] shrink-0" />
+            <div className="flex items-center gap-2.5 text-xs font-semibold text-[#A78BFA] tracking-wide">
+              <ShieldCheck className="w-4 h-4 text-[#7C3AED] shrink-0" />
               <span>CINEVERSE Legal &amp; Transparency</span>
             </div>
             <h1 className="cine-section-heading text-4xl sm:text-6xl text-white text-balance">
@@ -90,7 +90,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
               <a
                 key={item.id}
                 href={`#${item.id}`}
-                className="px-3 py-2 rounded-lg text-xs text-[#B8B4BC] hover:text-white hover:bg-[#E50935]/15 transition-colors font-medium"
+                className="px-3 py-2 rounded-lg text-xs text-[#B8B4BC] hover:text-white hover:bg-[#7C3AED]/15 transition-colors font-medium"
               >
                 {item.label}
               </a>
@@ -102,7 +102,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenTeraBoxNotice}
-                className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E50935]/15 hover:bg-[#E50935]/25 text-white border border-[#E50935]/35 text-xs font-semibold transition-colors text-center"
+                className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#7C3AED]/15 hover:bg-[#7C3AED]/25 text-white border border-[#7C3AED]/35 text-xs font-semibold transition-colors text-center"
               >
                 Read TeraBox Viewing Notice
               </button>
@@ -148,7 +148,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           {/* 01. Google Sign-In & Firebase Authentication */}
           <section id="overview" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <UserCheck className="w-5 h-5 text-[#E50935] shrink-0" />
+              <UserCheck className="w-5 h-5 text-[#7C3AED] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">
                 01. Account Information, Google Sign-In &amp; Firebase Authentication
               </h2>
@@ -174,7 +174,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           {/* 02. Cloud Firestore Data Storage */}
           <section id="firestore" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <Database className="w-5 h-5 text-[#F04478] shrink-0" />
+              <Database className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">
                 02. Cloud Firestore Data Storage
               </h2>
@@ -184,7 +184,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
             </p>
             <ul className="list-disc pl-5 space-y-1.5 text-[#B8B4BC]">
               <li>
-                <strong className="text-white">User Profiles:</strong> For signed-in accounts, stores your UID, name, email, avatar URL, assigned role (<code className="text-[#F04478] font-mono text-xs">member</code> or <code className="text-[#F04478] font-mono text-xs">admin</code>), and last profile update timestamp.
+                <strong className="text-white">User Profiles:</strong> For signed-in accounts, stores your UID, name, email, avatar URL, assigned role (<code className="text-[#A78BFA] font-mono text-xs">member</code> or <code className="text-[#A78BFA] font-mono text-xs">admin</code>), and last profile update timestamp.
               </li>
               <li>
                 <strong className="text-white">Personal Watchlist:</strong> Stores the catalog IDs of movies or series you bookmark along with the date added.
@@ -201,7 +201,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           {/* 03. Sessions, Local Storage, Push Notifications & Cookies */}
           <section id="cookies" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <Cookie className="w-5 h-5 text-[#F04478] shrink-0" />
+              <Cookie className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">
                 03. Browser Storage, Push Notifications &amp; Cookies
               </h2>
@@ -217,10 +217,10 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
                 <strong className="text-white">Optional Web Push Notifications (FCM):</strong> CINEVERSE only requests browser notification permission when you explicitly click &quot;Enable Notifications&quot; or subscribe from the Notification Bell menu. If subscribed, a random install identifier, selected content categories, and your browser&apos;s Firebase Cloud Messaging (FCM) token are saved so release alerts can be delivered. You can unsubscribe anytime in one click via the Notification Bell menu, Profile preferences, or browser site settings.
               </li>
               <li>
-                <strong className="text-white">Firebase Authentication Session Persistence:</strong> The Firebase Auth SDK stores authentication tokens in browser storage (such as IndexedDB or <code className="text-[#F04478] font-mono text-xs">localStorage</code>) so you remain signed in across reloads until you click Sign Out or clear site data.
+                <strong className="text-white">Firebase Authentication Session Persistence:</strong> The Firebase Auth SDK stores authentication tokens in browser storage (such as IndexedDB or <code className="text-[#A78BFA] font-mono text-xs">localStorage</code>) so you remain signed in across reloads until you click Sign Out or clear site data.
               </li>
               <li>
-                <strong className="text-white">Welcome Notice &amp; Consent Preferences:</strong> Preference flags (such as <code className="text-[#F04478] font-mono text-xs">cineverse_welcome_notice_dismissed_v1</code> and <code className="text-[#F04478] font-mono text-xs">cineverse_cookie_consent_v1</code>) are saved locally so dismissed dialogs do not repeat unexpectedly.
+                <strong className="text-white">Welcome Notice &amp; Consent Preferences:</strong> Preference flags (such as <code className="text-[#A78BFA] font-mono text-xs">cineverse_welcome_notice_dismissed_v1</code> and <code className="text-[#A78BFA] font-mono text-xs">cineverse_cookie_consent_v1</code>) are saved locally so dismissed dialogs do not repeat unexpectedly.
               </li>
               <li>
                 <strong className="text-white">Third-Party Authentication Cookies:</strong> During Google Sign-In popups, Google sets and reads cookies necessary to authenticate your Google account under Google&apos;s own Privacy Policy.
@@ -231,7 +231,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           {/* 04. Cloudinary Poster & Backdrop Uploads */}
           <section id="cloudinary" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <ImageIcon className="w-5 h-5 text-[#F04478] shrink-0" />
+              <ImageIcon className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">
                 04. Cloudinary Poster &amp; Backdrop Images
               </h2>
@@ -241,7 +241,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
             </p>
             <ul className="list-disc pl-5 space-y-1.5 text-[#B8B4BC]">
               <li>
-                <strong className="text-white">Public Visitors:</strong> Public users never upload files to Cloudinary. When browsing CINEVERSE, your browser loads the saved HTTPS poster URLs from Cloudinary&apos;s CDN (<code className="text-[#F04478] font-mono text-xs">res.cloudinary.com</code>) with <code className="text-[#F04478] font-mono text-xs">no-referrer</code> headers enabled.
+                <strong className="text-white">Public Visitors:</strong> Public users never upload files to Cloudinary. When browsing CINEVERSE, your browser loads the saved HTTPS poster URLs from Cloudinary&apos;s CDN (<code className="text-[#A78BFA] font-mono text-xs">res.cloudinary.com</code>) with <code className="text-[#A78BFA] font-mono text-xs">no-referrer</code> headers enabled.
               </li>
               <li>
                 <strong className="text-white">Authorized Administrators Only:</strong> Poster and backdrop uploads are restricted to verified administrators in the Admin Panel. Uploaded JPG, JPEG, PNG, or WebP files (up to 5 MB) are sent directly over HTTPS to Cloudinary via an unsigned upload preset, and no Cloudinary API secret is stored or exposed in browser code.
@@ -252,13 +252,13 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           {/* 05. External Streaming Links (TeraBox) */}
           <section id="third-party" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <ExternalLink className="w-5 h-5 text-[#F04478] shrink-0" />
+              <ExternalLink className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">
                 05. External Streaming Links &amp; Third-Party Services (TeraBox)
               </h2>
             </div>
             <p>
-              Many titles on CINEVERSE point to external sharing or streaming links—most commonly <strong className="text-white">TeraBox</strong> (such as <code className="text-[#F04478] font-mono text-xs">terabox.com</code> or <code className="text-[#F04478] font-mono text-xs">1024terabox.com</code>)—or external video URLs configured by an administrator.
+              Many titles on CINEVERSE point to external sharing or streaming links—most commonly <strong className="text-white">TeraBox</strong> (such as <code className="text-[#A78BFA] font-mono text-xs">terabox.com</code> or <code className="text-[#A78BFA] font-mono text-xs">1024terabox.com</code>)—or external video URLs configured by an administrator.
             </p>
             <p>
               When you choose to watch a title hosted on TeraBox or another external site, CINEVERSE redirects or opens that third-party service outside our platform:
@@ -296,7 +296,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           {/* 07. Data Security */}
           <section id="security" className="scroll-mt-24 rounded-2xl bg-[#141017] border border-white/10 p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <Lock className="w-5 h-5 text-[#F04478] shrink-0" />
+              <Lock className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">
                 07. Data Security &amp; Access Controls
               </h2>
@@ -307,7 +307,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
                 <strong className="text-white">Encrypted Transport:</strong> All communication with Firebase Authentication, Cloud Firestore, and Cloudinary takes place over HTTPS/TLS.
               </li>
               <li>
-                <strong className="text-white">Firestore Security Rules:</strong> Our database uses a default-deny catch-all rule. Access to user profiles, Watchlist items, and playback progress is strictly limited to the signed-in owner (<code className="text-[#F04478] font-mono text-xs">request.auth.uid == userId</code>) or verified administrators.
+                <strong className="text-white">Firestore Security Rules:</strong> Our database uses a default-deny catch-all rule. Access to user profiles, Watchlist items, and playback progress is strictly limited to the signed-in owner (<code className="text-[#A78BFA] font-mono text-xs">request.auth.uid == userId</code>) or verified administrators.
               </li>
               <li>
                 <strong className="text-white">Admin Isolation:</strong> Creating, editing, or deleting catalog records, streaming URLs, and draft titles is restricted to verified administrator accounts.
@@ -346,7 +346,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
           {/* 09. Policy Updates & Contact */}
           <section id="contact" className="scroll-mt-24 cine-card-glass rounded-2xl p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-white">
-              <Mail className="w-5 h-5 text-[#F04478] shrink-0" />
+              <Mail className="w-5 h-5 text-[#A78BFA] shrink-0" />
               <h2 className="text-lg sm:text-xl font-bold">
                 09. Updates to This Policy &amp; Contact
               </h2>
@@ -358,7 +358,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
               If you have privacy questions, data access inquiries, or a request to remove your stored user record from Firestore, please contact the CINEVERSE administrator at{' '}
               <a
                 href="mailto:novafx22007@gmail.com"
-                className="text-[#F04478] hover:text-pink-200 underline underline-offset-4 font-semibold"
+                className="text-[#A78BFA] hover:text-violet-200 underline underline-offset-4 font-semibold"
               >
                 novafx22007@gmail.com
               </a>

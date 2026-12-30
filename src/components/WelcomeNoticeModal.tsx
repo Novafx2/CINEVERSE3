@@ -46,16 +46,16 @@ export const WelcomeNoticeModal: React.FC<WelcomeNoticeModalProps> = ({ isOpen, 
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-md animate-in fade-in duration-300"
     >
-      {/* Ambient cinematic crimson/pink glow */}
+      {/* Ambient cinematic purple glow */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden flex items-center justify-center">
-        <div className="w-[28rem] h-[28rem] rounded-full bg-[#E50935]/15 blur-[110px]" />
+        <div className="w-[28rem] h-[28rem] rounded-full bg-[#7C3AED]/18 blur-[110px]" />
       </div>
 
       <div
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-[#141017]/98 backdrop-blur-2xl border border-white/15 shadow-[0_25px_80px_-15px_rgba(0,0,0,0.9)] overflow-hidden animate-in fade-in zoom-in-95 duration-300"
       >
-        <div className="h-1.5 w-full bg-gradient-to-r from-[#C8102E] via-[#E50935] to-[#F04478] shrink-0" />
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-[#A855F7] shrink-0" />
 
         <button
           type="button"
@@ -77,8 +77,8 @@ export const WelcomeNoticeModal: React.FC<WelcomeNoticeModalProps> = ({ isOpen, 
                 aria-hidden="true"
               >
                 <path d="M18 22L20 17L22 22L27 24L22 26L20 31L18 26L13 24L18 22Z" fill="#FDE047" />
-                <path d="M76 18L77.5 14.5L79 18L82.5 19.5L79 21L77.5 24.5L76 21L72.5 19.5L76 18Z" fill="#F04478" />
-                <circle cx="80" cy="40" r="2.5" fill="#F04478" />
+                <path d="M76 18L77.5 14.5L79 18L82.5 19.5L79 21L77.5 24.5L76 21L72.5 19.5L76 18Z" fill="#A78BFA" />
+                <circle cx="80" cy="40" r="2.5" fill="#A78BFA" />
                 <circle cx="38" cy="34" r="8" fill="#FEF3C7" />
                 <circle cx="48" cy="29" r="9.5" fill="#FFFBEB" />
                 <circle cx="58" cy="34" r="8" fill="#FDE68A" />
@@ -90,18 +90,18 @@ export const WelcomeNoticeModal: React.FC<WelcomeNoticeModalProps> = ({ isOpen, 
                 <circle cx="43.5" cy="57" r="2" fill="#09090D" />
                 <circle cx="52.5" cy="57" r="2" fill="#09090D" />
                 <path d="M44.5 61.5C46.2 63.8 49.8 63.8 51.5 61.5" stroke="#09090D" strokeWidth="2.2" strokeLinecap="round" />
-                <circle cx="40.5" cy="59.5" r="2" fill="#F04478" fillOpacity="0.65" />
-                <circle cx="55.5" cy="59.5" r="2" fill="#F04478" fillOpacity="0.65" />
+                <circle cx="40.5" cy="59.5" r="2" fill="#C4B5FD" fillOpacity="0.65" />
+                <circle cx="55.5" cy="59.5" r="2" fill="#C4B5FD" fillOpacity="0.65" />
                 <g transform="translate(55, 52) rotate(10)">
-                  <rect x="0" y="6" width="24" height="17" rx="3" fill="#09090D" stroke="#F04478" strokeWidth="1.5" />
-                  <rect x="0" y="2" width="24" height="5.5" rx="1.5" fill="#E50935" />
+                  <rect x="0" y="6" width="24" height="17" rx="3" fill="#09090D" stroke="#A78BFA" strokeWidth="1.5" />
+                  <rect x="0" y="2" width="24" height="5.5" rx="1.5" fill="#7C3AED" />
                   <path d="M4 2L7 7.5M11 2L14 7.5M18 2L21 7.5" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
                   <path d="M10 11.5L16 14.8L10 18V11.5Z" fill="#FDE047" />
                 </g>
                 <defs>
                   <linearGradient id="cupGrad" x1="31" y1="41" x2="65" y2="81" gradientUnits="userSpaceOnUse">
-                    <stop stopColor="#E50935" />
-                    <stop offset="1" stopColor="#C8102E" />
+                    <stop stopColor="#8B5CF6" />
+                    <stop offset="1" stopColor="#5B21B6" />
                   </linearGradient>
                 </defs>
               </svg>
@@ -133,7 +133,7 @@ export const WelcomeNoticeModal: React.FC<WelcomeNoticeModalProps> = ({ isOpen, 
               </p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#E50935]/10 border border-[#E50935]/30 flex flex-col gap-2.5">
+            <div className="p-4 rounded-2xl bg-[#7C3AED]/12 border border-[#7C3AED]/30 flex flex-col gap-2.5">
               <p className="font-bold text-white">🌐 A Small TeraBox Notice</p>
               <p className="text-[#B8B4BC] text-xs sm:text-sm leading-relaxed">
                 Our movie links use TeraBox. Sometimes TeraBox may behave differently depending on your browser, device or link.
@@ -153,7 +153,7 @@ export const WelcomeNoticeModal: React.FC<WelcomeNoticeModalProps> = ({ isOpen, 
             </div>
 
             <div className="p-4 rounded-2xl bg-[#19151B] border border-white/10 flex flex-col gap-1.5">
-              <p className="font-bold text-[#F04478]">❤️ A Message From Our Team:</p>
+              <p className="font-bold text-[#A78BFA]">💜 A Message From Our Team:</p>
               <p className="text-[#B8B4BC] text-xs sm:text-sm leading-relaxed">
                 Please don&apos;t worry if something doesn&apos;t work immediately. These issues may be related to TeraBox and are not necessarily problems with CINEVERSE.
               </p>

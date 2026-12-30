@@ -189,7 +189,7 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
                   onClick={() => setCategory(cat.id)}
                   className={`py-2 px-2.5 rounded-xl text-xs font-semibold text-center transition-colors ${
                     category === cat.id
-                      ? 'bg-[#E50935] text-white shadow'
+                      ? 'bg-[#7C3AED] text-white shadow'
                       : 'bg-white/5 text-[#B8B4BC] hover:text-white hover:bg-white/10'
                   }`}
                 >
@@ -203,7 +203,7 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-white/80 mb-1">
-                Title <span className="text-[#E50935]">*</span>
+                Title <span className="text-[#A78BFA]">*</span>
               </label>
               <input
                 type="text"
@@ -211,7 +211,7 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Kabhi Main Kabhi Tum"
-                className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#E50935]"
+                className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#8B5CF6]"
               />
             </div>
             <div>
@@ -223,7 +223,7 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
                 value={originalTitle}
                 onChange={(e) => setOriginalTitle(e.target.value)}
                 placeholder={`e.g. in ${country.primaryLanguage}`}
-                className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#E50935]"
+                className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#8B5CF6]"
               />
             </div>
           </div>
@@ -236,7 +236,7 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Provide a detailed, engaging description..."
-              className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#E50935]"
+              className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#8B5CF6]"
             />
           </div>
 
@@ -264,7 +264,7 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
                 value={streamUrl}
                 onChange={(e) => setStreamUrl(e.target.value)}
                 placeholder="https://youtube.com/watch?v=... or https://...m3u8"
-                className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#E50935]"
+                className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#8B5CF6]"
               />
             </div>
             <div>
@@ -276,7 +276,7 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
                 value={sourceName}
                 onChange={(e) => setSourceName(e.target.value)}
                 placeholder="e.g. ARY Digital, Dawn Images, tvN"
-                className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#E50935]"
+                className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#8B5CF6]"
               />
             </div>
           </div>
@@ -326,7 +326,7 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
               value={tagsInput}
               onChange={(e) => setTagsInput(e.target.value)}
               placeholder="Romance, Blockbuster, Superhit"
-              className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#E50935]"
+              className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#8B5CF6]"
             />
           </div>
 
@@ -416,7 +416,7 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
             className="w-14 h-20 object-cover rounded-xl shrink-0 border border-white/10"
           />
           <div className="min-w-0">
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#E50935]/20 text-[#E50935] uppercase">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#7C3AED]/20 text-[#C4B5FD] uppercase">
               {item.category.replace('_', ' ')}
             </span>
             <h4 className="text-sm font-bold text-white truncate mt-1">{item.title}</h4>
@@ -527,7 +527,7 @@ export const ManageSourcesModal: React.FC<ManageSourcesModalProps> = ({
       >
         <div className="p-5 border-b border-white/10 flex items-center justify-between bg-[#191420]">
           <div className="flex items-center gap-3">
-            <Rss className="w-5 h-5 text-[#E50935]" />
+            <Rss className="w-5 h-5 text-[#A78BFA]" />
             <div>
               <h2 className="text-base sm:text-lg font-bold text-white">
                 Manage RSS Feeds &amp; APIs — {country.name}
@@ -631,7 +631,7 @@ export const ManageSourcesModal: React.FC<ManageSourcesModalProps> = ({
                     type="checkbox"
                     checked={autoApprove}
                     onChange={(e) => setAutoApprove(e.target.checked)}
-                    className="rounded bg-black/50 border-white/20 text-[#E50935] focus:ring-0"
+                    className="rounded bg-black/50 border-white/20 text-[#7C3AED] focus:ring-0"
                   />
                   <span>Auto-approve items (publish directly to {country.name})</span>
                 </label>
@@ -772,7 +772,7 @@ export const ManageTopicsModal: React.FC<ManageTopicsModalProps> = ({
       >
         <div className="p-5 border-b border-white/10 flex items-center justify-between bg-[#191420]">
           <div className="flex items-center gap-3">
-            <Hash className="w-5 h-5 text-[#E50935]" />
+            <Hash className="w-5 h-5 text-[#A78BFA]" />
             <div>
               <h2 className="text-base font-bold text-white">Trending Topics — {country.name}</h2>
               <p className="text-xs text-[#B8B4BC]">Live hashtag rankings displayed on {country.name} dashboard</p>
@@ -901,7 +901,7 @@ export const PlayCountryVideoModal: React.FC<VideoPlayerModalProps> = ({
       >
         <div className="p-4 border-b border-white/10 flex items-center justify-between bg-[#191420]">
           <div className="min-w-0 pr-4">
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#E50935]/20 text-[#E50935] uppercase">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#7C3AED]/20 text-[#C4B5FD] uppercase">
               {countryName} Entertainment Player
             </span>
             <h3 className="text-sm sm:text-base font-bold text-white truncate mt-0.5">{title}</h3>

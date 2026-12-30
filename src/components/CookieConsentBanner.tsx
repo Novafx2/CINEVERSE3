@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Cookie, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
 import {
   acceptAllCookies,
   CookiePreferences,
@@ -11,11 +12,15 @@ import {
 
 interface CookieConsentBannerProps {
   onOpenPrivacyPolicy?: () => void;
+  sidebarOffsetClass?: string;
 }
 
 export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
-  onOpenPrivacyPolicy
+  onOpenPrivacyPolicy,
+  sidebarOffsetClass = 'md:left-4'
 }) => {
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
   const [prefs, setPrefs] = useState<CookiePreferences>(() => getCookiePreferences());
   const [manageOpen, setManageOpen] = useState(false);
   const [viewingPrefs, setViewingPrefs] = useState(prefs.viewingPreferences);
@@ -58,24 +63,40 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
       {showBanner && (
         <section
           aria-label="Cookie and Privacy Preferences"
-          className="fixed bottom-[74px] left-3 right-3 sm:right-auto lg:bottom-4 lg:left-4 z-30 sm:w-[calc(100vw-2rem)] max-w-md rounded-2xl p-4 bg-[#0B0C18]/92 backdrop-blur-2xl border border-[#3B82F6]/35 shadow-[0_18px_46px_-10px_rgba(0,0,0,0.94)] text-white"
+          className={`fixed bottom-[74px] left-3 right-3 sm:right-auto md:bottom-4 ${sidebarOffsetClass} z-30 sm:w-[calc(100vw-2rem)] max-w-md rounded-2xl p-4 backdrop-blur-2xl border transition-[left] duration-300 ${
+            isLight
+              ? 'bg-white/95 border-[#7C3AED]/25 shadow-[0_18px_46px_-10px_rgba(30,27,75,0.2)] text-[#111216]'
+              : 'bg-[#0E0C18]/94 border-[#8B5CF6]/35 shadow-[0_18px_46px_-10px_rgba(0,0,0,0.94)] text-white'
+          }`}
         >
           <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#3B82F6]/15 border border-[#3B82F6]/40 flex items-center justify-center shrink-0">
-              <Cookie className="w-4 h-4 text-[#60A5FA]" />
+            <div
+              className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                isLight
+                  ? 'bg-[#EDE9FE] border-[#7C3AED]/30'
+                  : 'bg-[#7C3AED]/20 border-[#8B5CF6]/40'
+              }`}
+            >
+              <Cookie className={`w-4 h-4 ${isLight ? 'text-[#7C3AED]' : 'text-[#A78BFA]'}`} />
             </div>
 
             <div className="flex-1 min-w-0">
-              <h3 className="text-xs sm:text-sm font-bold text-white">
+              <h3 className={`text-xs sm:text-sm font-bold ${isLight ? 'text-[#111216]' : 'text-white'}`}>
                 Cookie &amp; Privacy Preferences
               </h3>
-              <p className="text-[11px] sm:text-xs text-[#B8B4BC] mt-1 leading-relaxed">
+              <p
+                className={`text-[11px] sm:text-xs mt-1 leading-relaxed ${
+                  isLight ? 'text-[#565B68]' : 'text-[#B8B4BC]'
+                }`}
+              >
                 CINEVERSE uses essential storage for sign-in sessions and optional local preferences for your region and viewing experience. Browser push notifications are controlled separately.{' '}
                 {onOpenPrivacyPolicy && (
                   <button
                     type="button"
                     onClick={onOpenPrivacyPolicy}
-                    className="text-[#F04478] hover:underline font-semibold"
+                    className={`hover:underline font-semibold ${
+                      isLight ? 'text-[#6D28D9]' : 'text-[#A78BFA]'
+                    }`}
                   >
                     Privacy Policy
                   </button>
@@ -86,14 +107,18 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
                 <button
                   type="button"
                   onClick={handleAcceptAll}
-                  className="px-3.5 py-1.5 rounded-full bg-[#E50935] hover:bg-[#C8102E] text-white text-xs font-bold transition-colors"
+                  className="px-3.5 py-1.5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold transition-colors"
                 >
                   Accept All
                 </button>
                 <button
                   type="button"
                   onClick={handleRejectOptional}
-                  className="px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-semibold text-white/90 transition-colors"
+                  className={`px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
+                    isLight
+                      ? 'bg-[#F5F2FF] hover:bg-[#EDE9FE] border-[#7C3AED]/20 text-[#111216]'
+                      : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/15 text-white/90'
+                  }`}
                 >
                   Reject Optional Cookies
                 </button>
@@ -104,7 +129,11 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
                     setNotifPrefs(prefs.notificationPreferences);
                     setManageOpen(true);
                   }}
-                  className="px-3 py-1.5 rounded-full bg-white/[0.04] hover:bg-white/[0.1] border border-[#3B82F6]/35 text-xs font-semibold text-[#93C5FD] flex items-center gap-1 transition-colors"
+                  className={`px-3 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1 transition-colors ${
+                    isLight
+                      ? 'bg-white hover:bg-[#F5F2FF] border-[#7C3AED]/30 text-[#6D28D9]'
+                      : 'bg-white/[0.04] hover:bg-white/[0.1] border-[#8B5CF6]/35 text-[#C4B5FD]'
+                  }`}
                 >
                   <SlidersHorizontal className="w-3 h-3" />
                   <span>Manage Preferences</span>
@@ -162,7 +191,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
                   type="checkbox"
                   checked={viewingPrefs}
                   onChange={(e) => setViewingPrefs(e.target.checked)}
-                  className="w-4 h-4 accent-[#E50935]"
+                  className="w-4 h-4 accent-[#7C3AED]"
                 />
               </label>
 
@@ -177,7 +206,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
                   type="checkbox"
                   checked={notifPrefs}
                   onChange={(e) => setNotifPrefs(e.target.checked)}
-                  className="w-4 h-4 accent-[#E50935]"
+                  className="w-4 h-4 accent-[#7C3AED]"
                 />
               </label>
             </div>
@@ -193,7 +222,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
               <button
                 type="button"
                 onClick={handleSaveCustom}
-                className="px-4 py-2 rounded-full bg-[#E50935] hover:bg-[#C8102E] text-white text-xs font-bold"
+                className="px-4 py-2 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold"
               >
                 Save Preferences
               </button>

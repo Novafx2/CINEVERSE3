@@ -2,8 +2,9 @@ import React, { useState, useMemo } from 'react';
 import { Tv, SlidersHorizontal, ChevronDown, RotateCcw } from 'lucide-react';
 import { MovieItem } from '../types/movie';
 import { genresList, languagesList } from '../data/mockMovies';
-import { MovieCard } from './MovieCard';
 import { filterAndSortContent, SortOption } from '../services/searchService';
+import { getEffectiveMovieCategories } from '../utils/smartCategories';
+import { AdaptivePosterGrid } from './AdaptivePosterGrid';
 
 interface TvSeriesViewProps {
   movies: MovieItem[];
@@ -34,10 +35,11 @@ export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, on
   ];
 
   const availableGenres = useMemo(() => {
+    const tvItems = movies.filter(m => m.type === 'tv');
     const all = Array.from(
       new Set([
         ...genresList.filter(g => g !== 'All'),
-        ...movies.filter(m => m.type === 'tv').flatMap(m => m.genres || [])
+        ...tvItems.flatMap(m => [...getEffectiveMovieCategories(m), ...(m.genres || [])])
       ])
     ).sort();
     return ['All', ...all];
@@ -103,7 +105,7 @@ export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, on
     <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 py-8 sm:py-10 flex flex-col gap-6 sm:gap-7">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-3">
-          <div className="w-1.5 h-8 rounded-full bg-[#E50935]" />
+          <div className="w-1.5 h-8 rounded-full bg-[#7C3AED]" />
           <h1 className="cine-section-heading text-3xl sm:text-5xl text-white">
             {mode === 'web-series' ? 'Web Series & Originals' : 'TV Series & Originals'}
           </h1>
@@ -122,7 +124,7 @@ export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, on
           onClick={() => setShowFiltersMobile(!showFiltersMobile)}
           className="px-4 py-2.5 rounded-xl bg-[#141017] border border-white/15 text-xs font-semibold text-white flex items-center gap-2 min-h-[44px]"
         >
-          <SlidersHorizontal className="w-4 h-4 text-[#E50935]" />
+          <SlidersHorizontal className="w-4 h-4 text-[#7C3AED]" />
           <span>{showFiltersMobile ? 'Hide Filters' : 'Filters & Sort'}</span>
           <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showFiltersMobile ? 'rotate-180' : ''}`} />
         </button>
@@ -131,7 +133,7 @@ export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, on
           <button
             type="button"
             onClick={handleResetFilters}
-            className="text-xs text-[#F04478] hover:text-white font-semibold px-3 py-2 min-h-[44px]"
+            className="text-xs text-[#7C3AED] dark:text-[#A78BFA] hover:opacity-80 font-semibold px-3 py-2 min-h-[44px]"
           >
             Reset
           </button>
@@ -171,7 +173,7 @@ export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, on
                   onClick={() => setSortBy(sort.id)}
                   className={`px-3 py-2 rounded-xl text-xs font-semibold transition-all min-h-[38px] ${
                     sortBy === sort.id
-                      ? 'bg-[#E50935] text-white shadow-md shadow-[#E50935]/25'
+                      ? 'bg-[#7C3AED] text-white shadow-md shadow-[#7C3AED]/25'
                       : 'bg-[#09090D] text-[#B8B4BC] border border-white/10 hover:text-white'
                   }`}
                 >
@@ -188,7 +190,7 @@ export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, on
             <select
               value={selectedLanguage}
               onChange={(e) => { setSelectedLanguage(e.target.value); setVisibleCount(15); }}
-              className="bg-[#09090D] border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#E50935] min-h-[42px]"
+              className="bg-[#09090D] border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#7C3AED] min-h-[42px]"
             >
               {availableLanguages.map(lang => (
                 <option key={lang} value={lang}>{lang}</option>
@@ -201,7 +203,7 @@ export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, on
             <select
               value={selectedYear}
               onChange={(e) => { setSelectedYear(e.target.value); setVisibleCount(15); }}
-              className="bg-[#09090D] border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#E50935] min-h-[42px]"
+              className="bg-[#09090D] border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#7C3AED] min-h-[42px]"
             >
               <option value="All">All Years</option>
               {availableYears.map(yr => (
@@ -215,7 +217,7 @@ export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, on
             <select
               value={selectedRating}
               onChange={(e) => { setSelectedRating(e.target.value); setVisibleCount(15); }}
-              className="bg-[#09090D] border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#E50935] min-h-[42px]"
+              className="bg-[#09090D] border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#7C3AED] min-h-[42px]"
             >
               {ratingOptions.map(r => (
                 <option key={r} value={r}>{r}</option>
@@ -229,7 +231,7 @@ export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, on
                 type="checkbox"
                 checked={featuredOnly}
                 onChange={(e) => { setFeaturedOnly(e.target.checked); setVisibleCount(15); }}
-                className="accent-[#E50935] rounded"
+                className="accent-[#7C3AED] rounded"
               />
               <span>Featured</span>
             </label>
@@ -239,7 +241,7 @@ export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, on
                 type="checkbox"
                 checked={trendingOnly}
                 onChange={(e) => { setTrendingOnly(e.target.checked); setVisibleCount(15); }}
-                className="accent-[#E50935] rounded"
+                className="accent-[#7C3AED] rounded"
               />
               <span>Trending</span>
             </label>
@@ -248,7 +250,7 @@ export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, on
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="text-xs text-[#F04478] hover:text-white font-semibold flex items-center gap-1 ml-auto min-h-[36px]"
+                className="text-xs text-[#7C3AED] dark:text-[#A78BFA] hover:opacity-80 font-semibold flex items-center gap-1 ml-auto min-h-[36px]"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset</span>
@@ -265,7 +267,7 @@ export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, on
 
       {displayedSeries.length === 0 ? (
         <div className="cine-card-glass py-16 flex flex-col items-center justify-center text-center gap-3 rounded-3xl p-6">
-          <Tv className="w-12 h-12 text-[#E50935]" />
+          <Tv className="w-12 h-12 text-[#7C3AED]" />
           <h3 className="cine-section-heading text-2xl text-white">No TV Series Match Your Filters</h3>
           <p className="text-xs text-[#B8B4BC] max-w-sm">
             Try adjusting your genre, year, language, or rating selections to discover episodic content.
@@ -279,11 +281,12 @@ export const TvSeriesView: React.FC<TvSeriesViewProps> = ({ movies, onSelect, on
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3.5 sm:gap-5 lg:gap-6 xl:gap-7">
-          {displayedSeries.map(series => (
-            <MovieCard key={series.id} movie={series} fluid onSelect={onSelect} onPlay={onPlay} />
-          ))}
-        </div>
+        <AdaptivePosterGrid
+          movies={displayedSeries}
+          onSelect={onSelect}
+          onPlay={onPlay}
+          categoryLabel={selectedGenre !== 'All' ? selectedGenre : undefined}
+        />
       )}
 
       {visibleCount < filteredAndSorted.length && (

@@ -68,7 +68,7 @@ export interface ResearchPostDraft {
 export interface AdminActivityEntry {
   id: string;
   action: string;
-  category: 'content' | 'ai' | 'seo' | 'users' | 'media' | 'settings';
+  category: 'content' | 'ai' | 'seo' | 'users' | 'media' | 'settings' | 'membership';
   summary: string;
   targetId?: string;
   actorUid: string;

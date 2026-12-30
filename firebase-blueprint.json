@@ -27,9 +27,16 @@
         "publishingStatus": { "type": "string", "maxLength": 50 },
         "hasStreamingSource": { "type": "boolean" },
         "streamingMode": { "type": "string", "maxLength": 30 },
+        "accessTier": { "type": "string", "enum": ["free", "standard", "premium", "admin_only"] },
+        "hasQualityLocks": { "type": "boolean" },
         "aliases": { "type": "array" },
         "titleLower": { "type": "string", "maxLength": 200 },
-        "searchKeywords": { "type": "array" }
+        "searchKeywords": { "type": "array" },
+        "imdbId": { "type": "string", "maxLength": 32 },
+        "releaseStatus": { "type": "string", "enum": ["available", "unreleased"] },
+        "releaseEventId": { "type": "string", "maxLength": 80 },
+        "releasedAt": { "type": "string", "maxLength": 64 },
+        "dataSource": { "type": "object" }
       },
       "required": ["id", "title", "releaseYear"]
     },
@@ -57,7 +64,9 @@
         "publishingStatus": { "type": "string", "maxLength": 50 },
         "aliases": { "type": "array" },
         "titleLower": { "type": "string", "maxLength": 200 },
-        "searchKeywords": { "type": "array" }
+        "searchKeywords": { "type": "array" },
+        "imdbId": { "type": "string", "maxLength": 32 },
+        "dataSource": { "type": "object" }
       },
       "required": ["id", "title", "releaseYear"]
     },
@@ -139,9 +148,56 @@
       },
       "required": ["userId", "userName", "createdAt"]
     },
+    "MovieDislike": {
+      "title": "MovieDislike",
+      "description": "Authenticated user dislike on a movie or series",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "createdAt"]
+    },
     "MovieComment": {
       "title": "MovieComment",
       "description": "Authenticated user comment on a movie or series",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "userAvatar": { "type": "string", "maxLength": 1000 },
+        "text": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userName", "text", "createdAt"]
+    },
+    "CommentLike": {
+      "title": "CommentLike",
+      "description": "Authenticated user like on a movie comment",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "createdAt"]
+    },
+    "CommentDislike": {
+      "title": "CommentDislike",
+      "description": "Authenticated user dislike on a movie comment",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "createdAt"]
+    },
+    "CommentReply": {
+      "title": "CommentReply",
+      "description": "Authenticated user reply on a movie comment",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -184,6 +240,11 @@
         "subscriptionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "installId": { "type": "string", "maxLength": 128 },
         "token": { "type": "string", "maxLength": 512 },
+        "pushEndpoint": { "type": "string", "maxLength": 1000 },
+        "pushP256dh": { "type": "string", "maxLength": 300 },
+        "pushAuth": { "type": "string", "maxLength": 200 },
+        "pushMode": { "type": "string", "maxLength": 30 },
+        "browser": { "type": "string", "maxLength": 60 },
         "userId": { "type": "string", "maxLength": 128 },
         "enabled": { "type": "boolean" },
         "topics": { "type": "array" },
@@ -315,9 +376,689 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "UserReview": {
+      "title": "UserReview",
+      "description": "Authenticated user rating (1-10) and review for a movie, TV series, or web series, keyed deterministically as {movieId}_{userId}",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "movieId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contentTitle": { "type": "string", "maxLength": 200 },
+        "contentType": { "type": "string", "enum": ["movie", "tv", "web_series"] },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "userAvatar": { "type": "string", "maxLength": 1000 },
+        "userVerified": { "type": "boolean" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["active", "hidden"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "movieId",
+        "contentTitle",
+        "contentType",
+        "userId",
+        "userName",
+        "userVerified",
+        "rating",
+        "comment",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReviewVote": {
+      "title": "ReviewVote",
+      "description": "Helpful or Not Helpful vote on a user review, keyed deterministically as {reviewId}_{userId}",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reviewId": { "type": "string", "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "movieId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "vote": { "type": "string", "enum": ["helpful", "not_helpful"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reviewId", "movieId", "userId", "vote", "createdAt", "updatedAt"]
+    },
+    "ReviewReply": {
+      "title": "ReviewReply",
+      "description": "Reply/comment on an existing user review",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reviewId": { "type": "string", "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "movieId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "userAvatar": { "type": "string", "maxLength": 1000 },
+        "userVerified": { "type": "boolean" },
+        "text": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "reviewId",
+        "movieId",
+        "userId",
+        "userName",
+        "userVerified",
+        "text",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReviewReport": {
+      "title": "ReviewReport",
+      "description": "User moderation report on an inappropriate review, keyed deterministically as {reviewId}_{reporterUid}",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reviewId": { "type": "string", "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "movieId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contentTitle": { "type": "string", "maxLength": 200 },
+        "reviewAuthorName": { "type": "string", "maxLength": 120 },
+        "reviewExcerpt": { "type": "string", "maxLength": 300 },
+        "reporterUid": { "type": "string", "maxLength": 128 },
+        "reporterName": { "type": "string", "maxLength": 120 },
+        "reason": { "type": "string", "enum": ["spam", "harassment", "spoilers", "offensive", "other"] },
+        "details": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "reviewed", "dismissed", "removed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "reviewId",
+        "movieId",
+        "contentTitle",
+        "reviewAuthorName",
+        "reviewExcerpt",
+        "reporterUid",
+        "reporterName",
+        "reason",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WatchProgress": {
+      "title": "WatchProgress",
+      "description": "Automatic playback progress checkpoint per movie or TV episode stored under a user's watchProgress subcollection",
+      "type": "object",
+      "properties": {
+        "progressKey": { "type": "string", "maxLength": 160, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "movieId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contentType": { "type": "string", "enum": ["movie", "tv"] },
+        "seasonIdx": { "type": "integer" },
+        "episodeIdx": { "type": "integer" },
+        "position": { "type": "number" },
+        "duration": { "type": "number" },
+        "percent": { "type": "number" },
+        "completed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "progressKey",
+        "movieId",
+        "contentType",
+        "seasonIdx",
+        "episodeIdx",
+        "position",
+        "duration",
+        "percent",
+        "completed",
+        "updatedAt"
+      ]
+    },
+    "SupportSettings": {
+      "title": "SupportSettings",
+      "description": "Global Contact Us widget and Live Chat availability configuration managed from Admin CMS",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 32, "pattern": "^global$" },
+        "widgetEnabled": { "type": "boolean" },
+        "liveChatEnabled": { "type": "boolean" },
+        "adminOnline": { "type": "boolean" },
+        "supportEmail": { "type": "string", "maxLength": 180 },
+        "communityUrl": { "type": "string", "maxLength": 500 },
+        "faqUrl": { "type": "string", "maxLength": 500 },
+        "contactSupportUrl": { "type": "string", "maxLength": 500 },
+        "welcomeMessage": { "type": "string", "maxLength": 300 },
+        "offlineMessage": { "type": "string", "maxLength": 400 },
+        "widgetPosition": { "type": "string", "enum": ["bottom-right", "bottom-left"] },
+        "notifyOnNewMessage": { "type": "boolean" },
+        "notifySoundEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "widgetEnabled",
+        "liveChatEnabled",
+        "adminOnline",
+        "supportEmail",
+        "communityUrl",
+        "faqUrl",
+        "contactSupportUrl",
+        "welcomeMessage",
+        "offlineMessage",
+        "widgetPosition",
+        "notifyOnNewMessage",
+        "notifySoundEnabled",
+        "updatedAt"
+      ]
+    },
+    "SupportConversation": {
+      "title": "SupportConversation",
+      "description": "Real-time live chat support thread between a website visitor and CINEVERSE administrator",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visitorUid": { "type": "string", "maxLength": 128 },
+        "visitorName": { "type": "string", "maxLength": 100 },
+        "visitorEmail": { "type": "string", "maxLength": 180 },
+        "visitorType": { "type": "string", "enum": ["member", "guest"] },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "lastMessageText": { "type": "string", "maxLength": 500 },
+        "lastMessageSender": { "type": "string", "enum": ["visitor", "admin"] },
+        "messageCount": { "type": "integer" },
+        "unreadCount": { "type": "integer" },
+        "unreadForVisitor": { "type": "boolean" },
+        "adminLastReadSeq": { "type": "integer" },
+        "visitorLastReadSeq": { "type": "integer" },
+        "visitorOnline": { "type": "boolean" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "visitorLastActiveAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "visitorName",
+        "visitorEmail",
+        "visitorType",
+        "status",
+        "lastMessageText",
+        "lastMessageSender",
+        "messageCount",
+        "unreadCount",
+        "unreadForVisitor",
+        "adminLastReadSeq",
+        "visitorLastReadSeq",
+        "visitorOnline",
+        "lastMessageAt",
+        "visitorLastActiveAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Individual immutable message within a support conversation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 160, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "conversationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seq": { "type": "integer" },
+        "senderType": { "type": "string", "enum": ["visitor", "admin"] },
+        "senderName": { "type": "string", "maxLength": 100 },
+        "senderUid": { "type": "string", "maxLength": 128 },
+        "visitorUid": { "type": "string", "maxLength": 128 },
+        "text": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "conversationId",
+        "seq",
+        "senderType",
+        "senderName",
+        "text",
+        "createdAt"
+      ]
+    },
+    "SupportContactRequest": {
+      "title": "SupportContactRequest",
+      "description": "Contact form submission sent from the Contact Support widget option",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 180 },
+        "subject": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 60 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["unread", "read", "archived"] },
+        "visitorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "name",
+        "email",
+        "subject",
+        "category",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Publicly readable non-PII platform configuration including the Admin-managed CINEVERSE Download/Install App URL and Announcement Bar settings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 32, "pattern": "^global$" },
+        "downloadAppUrl": { "type": "string", "maxLength": 1000 },
+        "platformName": { "type": "string", "maxLength": 120 },
+        "hlsEndpoint": { "type": "string", "maxLength": 500 },
+        "announcementEnabled": { "type": "boolean" },
+        "announcementText": { "type": "string", "maxLength": 280 },
+        "announcementUrl": { "type": "string", "maxLength": 1000 },
+        "announcementButtonText": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "downloadAppUrl", "platformName", "hlsEndpoint", "updatedAt"]
+    },
+    "MembershipConfig": {
+      "title": "MembershipConfig",
+      "description": "Publicly readable non-PII membership access control, Basic plan settings, and badge appearance settings managed exclusively by Admin",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 32, "pattern": "^global$" },
+        "exclusiveSectionsEnabled": { "type": "boolean" },
+        "exclusiveSections": { "type": "object" },
+        "earlyAccessFeatures": { "type": "object" },
+        "freeWatchlistLimit": { "type": "integer" },
+        "basicWatchlistLimit": { "type": "integer" },
+        "badgeEnabled": { "type": "boolean" },
+        "badgeStyle": { "type": "string", "enum": ["purple_glow", "obsidian_crown", "minimal_pill", "gold_standard", "diamond_premium"] },
+        "badgeGlow": { "type": "boolean" },
+        "badgeLabel": { "type": "string", "maxLength": 20 },
+        "basicPlanEnabled": { "type": "boolean" },
+        "basicPlanDurationDays": { "type": "integer" },
+        "basicPlanPrice": { "type": ["number", "null"] },
+        "basicPlanCurrency": { "type": "string", "enum": ["USD", "EUR", "GBP", "PKR", "INR", "AED"] },
+        "basicPlanBenefits": { "type": "array", "maxItems": 8 },
+        "basicPlanAvailability": { "type": "string", "enum": ["coming_soon", "available", "paused"] },
+        "premiumPlanName": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "exclusiveSectionsEnabled",
+        "exclusiveSections",
+        "earlyAccessFeatures",
+        "freeWatchlistLimit",
+        "basicWatchlistLimit",
+        "badgeEnabled",
+        "badgeStyle",
+        "badgeGlow",
+        "badgeLabel",
+        "updatedAt"
+      ]
+    },
+    "ContentMonetization": {
+      "title": "ContentMonetization",
+      "description": "Admin-managed movie, series, episode, category, section, per-quality lock rules, and ad display monetization settings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 32, "pattern": "^monetization$" },
+        "explicitFreeMovies": { "type": "object" },
+        "explicitFreeSeries": { "type": "object" },
+        "standardMovies": { "type": "object" },
+        "standardSeries": { "type": "object" },
+        "adminOnlyMovies": { "type": "object" },
+        "adminOnlySeries": { "type": "object" },
+        "premiumMovies": { "type": "object" },
+        "premiumSeries": { "type": "object" },
+        "episodeOverrides": { "type": "object" },
+        "premiumCategories": { "type": "object" },
+        "moviePlanAccess": { "type": "object" },
+        "seriesPlanAccess": { "type": "object" },
+        "episodePlanAccess": { "type": "object" },
+        "categoryPlanAccess": { "type": "object" },
+        "sectionPlanAccess": { "type": "object" },
+        "megaUnlockMovies": { "type": "object" },
+        "megaUnlockSeries": { "type": "object" },
+        "megaUnlockEpisodes": { "type": "object" },
+        "movieQualityRules": { "type": "object" },
+        "episodeQualityRules": { "type": "object" },
+        "movieDownloadRules": { "type": "object" },
+        "seriesDownloadRules": { "type": "object" },
+        "episodeDownloadRules": { "type": "object" },
+        "defaultNewContentAccess": { "type": "string", "enum": ["free", "standard", "premium", "admin_only"] },
+        "defaultNewContentDownload": { "type": "string", "enum": ["free", "standard", "premium", "disabled"] },
+        "movieAdSettings": { "type": "object" },
+        "globalAdsEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "premiumMovies", "premiumSeries", "episodeOverrides", "premiumCategories", "updatedAt"]
+    },
+    "SubscriptionPlansConfig": {
+      "title": "SubscriptionPlansConfig",
+      "description": "Dynamic catalog of CINEVERSE subscription plans managed from Admin CMS",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 32, "pattern": "^plans$" },
+        "plans": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "plans", "updatedAt"]
+    },
+    "MegaUnlockConfig": {
+      "title": "MegaUnlockConfig",
+      "description": "Admin-configured Mega Unlock entitlement pack for selected movies, series, episodes, and qualities",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 32, "pattern": "^megaUnlock$" },
+        "enabled": { "type": "boolean" },
+        "label": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 300 },
+        "qualities": { "type": "array" },
+        "movieIds": { "type": "array" },
+        "seriesIds": { "type": "array" },
+        "episodeKeys": { "type": "array" },
+        "autoIncludedPlanIds": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "enabled", "label", "description", "qualities", "movieIds", "seriesIds", "episodeKeys", "autoIncludedPlanIds", "updatedAt"]
+    },
+    "UserContentGrant": {
+      "title": "UserContentGrant",
+      "description": "Per-user individual access grant for a specific movie, series, episode, quality, or Mega Unlock",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 86, "pattern": "^grant_[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 180 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "targetKind": { "type": "string", "enum": ["movie", "series", "episode", "mega_unlock"] },
+        "contentId": { "type": "string", "maxLength": 128 },
+        "contentTitle": { "type": "string", "maxLength": 180 },
+        "seasonNumber": { "type": ["integer", "null"] },
+        "episodeNumber": { "type": ["integer", "null"] },
+        "qualities": { "type": "array" },
+        "permanent": { "type": "boolean" },
+        "expiresAt": { "type": ["string", "null"], "maxLength": 64 },
+        "reason": { "type": "string", "maxLength": 240 },
+        "grantedByUid": { "type": "string", "maxLength": 128 },
+        "grantedByEmail": { "type": "string", "maxLength": 180 },
+        "grantedAt": { "type": "string", "maxLength": 64 },
+        "revokedAt": { "type": ["string", "null"], "maxLength": 64 },
+        "revokedByUid": { "type": ["string", "null"], "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "targetKind", "contentId", "qualities", "permanent", "grantedByUid", "grantedAt", "status", "updatedAt"]
+    },
+    "UserGrantIndex": {
+      "title": "UserGrantIndex",
+      "description": "Fast lookup index for active user content grants keyed by {userId}__{contentId}",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "contentId": { "type": "string", "maxLength": 128 },
+        "latestGrantId": { "type": "string", "maxLength": 86 },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "permanent": { "type": "boolean" },
+        "expiresAt": { "type": ["string", "null"], "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "contentId", "latestGrantId", "status", "permanent", "updatedAt"]
+    },
+    "PublicStreamingConfig": {
+      "title": "PublicStreamingConfig",
+      "description": "Redacted public mirror of streaming configuration with locked quality and episode URLs stripped",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "movieId": { "type": "string", "maxLength": 128 },
+        "contentType": { "type": "string", "maxLength": 20 },
+        "qualities": { "type": "array" },
+        "episodes": { "type": "object" },
+        "enabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "movieId", "contentType", "enabled"]
+    },
+    "MembershipEntitlement": {
+      "title": "MembershipEntitlement",
+      "description": "Authoritative per-user membership entitlement writable only by Admin or trusted backend (no private payment data)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tier": { "type": "string", "enum": ["free", "standard", "premium", "basic"] },
+        "status": { "type": "string", "enum": ["none", "active", "cancelled", "expired", "pending", "suspended", "revoked"] },
+        "planId": { "type": ["string", "null"], "maxLength": 64 },
+        "planName": { "type": ["string", "null"], "maxLength": 80 },
+        "downloadAccess": { "type": "boolean" },
+        "afterDarkAccess": { "type": "boolean" },
+        "grantedRequestId": { "type": ["string", "null"], "maxLength": 80 },
+        "grantedByUid": { "type": ["string", "null"], "maxLength": 128 },
+        "startedAt": { "type": "string", "maxLength": 64 },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "autoRenew": { "type": "boolean" },
+        "renewalInfo": { "type": "string", "maxLength": 160 },
+        "source": { "type": "string", "enum": ["payment_verified", "admin_grant", "default"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "tier", "status", "source", "updatedAt"]
+    },
+    "PublicMemberBadge": {
+      "title": "PublicMemberBadge",
+      "description": "Public read-only non-PII verified badge status used by community interfaces (admin-only writes)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tier": { "type": "string", "enum": ["free", "standard", "premium", "basic"] },
+        "status": { "type": "string", "enum": ["none", "active", "cancelled", "expired", "pending", "suspended", "revoked"] },
+        "planId": { "type": ["string", "null"], "maxLength": 64 },
+        "planName": { "type": ["string", "null"], "maxLength": 80 },
+        "badgeStyle": { "type": "string", "enum": ["purple_glow", "obsidian_crown", "minimal_pill", "gold_standard", "diamond_premium"] },
+        "badgeLabel": { "type": "string", "maxLength": 24 },
+        "badgeGlow": { "type": "boolean" },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "tier", "status", "updatedAt"]
+    },
+    "MembershipPayment": {
+      "title": "MembershipPayment",
+      "description": "Verified gateway payment record (admin read-only; strictly non-writable from client SDK)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "PKR", "INR", "AED"] },
+        "status": { "type": "string", "enum": ["pending", "paid", "failed", "refunded"] },
+        "reference": { "type": "string", "maxLength": 160 },
+        "provider": { "type": "string", "maxLength": 64 },
+        "verifiedByGateway": { "type": "boolean" },
+        "paidAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "userId", "amount", "currency", "status", "reference", "provider", "verifiedByGateway"]
+    },
+    "PaymentSettings": {
+      "title": "PaymentSettings",
+      "description": "Publicly readable payment methods, logos, QR codes, links, and instructions (admin-only writes)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 32, "pattern": "^global$" },
+        "jazzcashEnabled": { "type": "boolean" },
+        "jazzcashRecipientName": { "type": "string", "maxLength": 120 },
+        "jazzcashAccountNumber": { "type": "string", "maxLength": 40 },
+        "jazzcashQrUrl": { "type": "string", "maxLength": 250000 },
+        "jazzcashInstructions": { "type": "string", "maxLength": 600 },
+        "easypaisaEnabled": { "type": "boolean" },
+        "easypaisaRecipientName": { "type": "string", "maxLength": 120 },
+        "easypaisaAccountNumber": { "type": "string", "maxLength": 40 },
+        "easypaisaQrUrl": { "type": "string", "maxLength": 250000 },
+        "easypaisaInstructions": { "type": "string", "maxLength": 600 },
+        "methods": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "jazzcashEnabled", "easypaisaEnabled", "updatedAt"]
+    },
+    "PaymentRequest": {
+      "title": "PaymentRequest",
+      "description": "User-submitted manual payment request awaiting admin verification and separate Give Access activation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^pr_[a-zA-Z0-9_\\-]{6,60}$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 180 },
+        "profileName": { "type": "string", "maxLength": 120 },
+        "planId": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9_\\-]{3,64}$" },
+        "planName": { "type": "string", "maxLength": 80 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "PKR", "INR", "AED"] },
+        "durationDays": { "type": "integer" },
+        "paymentMethod": { "type": "string", "maxLength": 40, "pattern": "^[a-z0-9_\\-]{2,40}$" },
+        "paymentMethodLabel": { "type": "string", "maxLength": 80 },
+        "paymentMethodKind": { "type": "string", "enum": ["link", "qr", "other"] },
+        "senderAccountNumber": { "type": "string", "maxLength": 60 },
+        "senderAccountName": { "type": "string", "maxLength": 120 },
+        "transactionRef": { "type": "string", "maxLength": 80 },
+        "transactionRefKey": { "type": "string", "maxLength": 80 },
+        "paymentDate": { "type": "string", "maxLength": 40 },
+        "hasScreenshot": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending_verification", "approved", "rejected"] },
+        "accessGranted": { "type": "boolean" },
+        "accessGrantedAt": { "type": ["string", "null"], "maxLength": 64 },
+        "accessGrantedByUid": { "type": ["string", "null"], "maxLength": 128 },
+        "rejectionReason": { "type": ["string", "null"], "maxLength": 400 },
+        "reviewedByUid": { "type": ["string", "null"], "maxLength": 128 },
+        "reviewedByEmail": { "type": ["string", "null"], "maxLength": 180 },
+        "reviewedAt": { "type": ["string", "null"], "maxLength": 64 },
+        "submittedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userEmail", "profileName", "planId", "amount", "currency", "durationDays", "paymentMethod", "senderAccountNumber", "senderAccountName", "transactionRef", "transactionRefKey", "paymentDate", "hasScreenshot", "status", "submittedAt", "createdAt", "updatedAt"]
+    },
+    "PaymentScreenshot": {
+      "title": "PaymentScreenshot",
+      "description": "Private payment receipt screenshot readable only by submitting owner and Admin",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "maxLength": 80 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "dataUrl": { "type": "string", "maxLength": 450000 },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp"] },
+        "byteSize": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "userId", "dataUrl", "mimeType", "byteSize", "createdAt"]
+    },
+    "UsedTransactionRef": {
+      "title": "UsedTransactionRef",
+      "description": "Atomic duplicate transaction ID guard (no PII)",
+      "type": "object",
+      "properties": {
+        "refKey": { "type": "string", "maxLength": 130 },
+        "paymentMethod": { "type": "string", "maxLength": 40, "pattern": "^[a-z0-9_\\-]{2,40}$" },
+        "requestId": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["refKey", "paymentMethod", "requestId", "state", "createdAt"]
+    },
+    "AfterDarkItem": {
+      "title": "AfterDarkItem",
+      "description": "Protected 18+ After Dark catalog item accessible only to active CINEVERSE PREMIUM ACCESS members and Admin",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "poster": { "type": "string", "maxLength": 1000 },
+        "releaseYear": { "type": "integer" },
+        "country": { "type": "string", "maxLength": 80 },
+        "language": { "type": "string", "maxLength": 80 },
+        "rating": { "type": "string", "maxLength": 20 },
+        "duration": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "videoSourceType": { "type": "string", "enum": ["mp4", "hls", "embed"] },
+        "videoUrl": { "type": "string", "maxLength": 2000 },
+        "trailerUrl": { "type": "string", "maxLength": 2000 },
+        "featured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["published", "draft", "unpublished"] },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "title", "status"]
+    },
+    "AfterDarkSettings": {
+      "title": "AfterDarkSettings",
+      "description": "After Dark navbar button configuration",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "imageUrl": { "type": "string", "maxLength": 250000 },
+        "destinationUrl": { "type": "string", "maxLength": 500 },
+        "buttonSize": { "type": "string", "enum": ["normal", "compact"] },
+        "hoverEffect": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "Per-user subscription, payment verification, and movie release availability notification created by Admin and readable by owner",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^notif_[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["payment_approved", "payment_rejected", "premium_activated", "premium_extended", "access_revoked", "premium_revoked", "movie_available", "system"] },
+        "title": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 500 },
+        "relatedRequestId": { "type": ["string", "null"], "maxLength": 80 },
+        "movieId": { "type": ["string", "null"], "maxLength": 128 },
+        "movieTitle": { "type": ["string", "null"], "maxLength": 200 },
+        "moviePoster": { "type": ["string", "null"], "maxLength": 1000 },
+        "actionUrl": { "type": ["string", "null"], "maxLength": 500 },
+        "releaseEventId": { "type": ["string", "null"], "maxLength": 80 },
+        "read": { "type": "boolean" },
+        "readAt": { "type": ["string", "null"], "maxLength": 64 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "type", "title", "message", "read", "createdAt", "updatedAt"]
+    },
+    "MovieNotificationSubscription": {
+      "title": "MovieNotificationSubscription",
+      "description": "User subscription to be notified when an unreleased movie becomes available on CINEVERSE",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^sub_[a-zA-Z0-9_\\-]+$" },
+        "movieId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": ["string", "null"], "maxLength": 160 },
+        "movieTitle": { "type": "string", "maxLength": 200 },
+        "moviePoster": { "type": ["string", "null"], "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["subscribed", "notified"] },
+        "notifiedReleaseEventId": { "type": ["string", "null"], "maxLength": 80 },
+        "notifiedAt": { "type": ["string", "null"], "maxLength": 64 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "movieId", "userId", "movieTitle", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
+    "/appSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Publicly readable CINEVERSE app download URL and general non-PII platform settings (admin-only writes)"
+    },
     "/movies/{movieId}": {
       "schema": { "$ref": "#/entities/Movie" },
       "description": "Movies collection"
@@ -326,9 +1067,25 @@
       "schema": { "$ref": "#/entities/MovieLike" },
       "description": "Movie likes subcollection keyed by authenticated user ID"
     },
+    "/movies/{movieId}/dislikes/{dislikeId}": {
+      "schema": { "$ref": "#/entities/MovieDislike" },
+      "description": "Movie dislikes subcollection keyed by authenticated user ID"
+    },
     "/movies/{movieId}/comments/{commentId}": {
       "schema": { "$ref": "#/entities/MovieComment" },
       "description": "Movie discussion comments subcollection"
+    },
+    "/movies/{movieId}/comments/{commentId}/likes/{likeId}": {
+      "schema": { "$ref": "#/entities/CommentLike" },
+      "description": "Comment likes subcollection keyed by authenticated user ID"
+    },
+    "/movies/{movieId}/comments/{commentId}/dislikes/{dislikeId}": {
+      "schema": { "$ref": "#/entities/CommentDislike" },
+      "description": "Comment dislikes subcollection keyed by authenticated user ID"
+    },
+    "/movies/{movieId}/comments/{commentId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/CommentReply" },
+      "description": "Comment replies subcollection"
     },
     "/series/{seriesId}": {
       "schema": { "$ref": "#/entities/Series" },
@@ -361,6 +1118,10 @@
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/Watchlist" },
       "description": "Users profile collection"
+    },
+    "/users/{userId}/watchProgress/{contentId}": {
+      "schema": { "$ref": "#/entities/WatchProgress" },
+      "description": "Per-user automatic movie and TV episode playback progress checkpoints"
     },
     "/watchlists/{watchlistId}": {
       "schema": { "$ref": "#/entities/Watchlist" },
@@ -397,6 +1158,110 @@
     "/tvChannels/{channelId}": {
       "schema": { "$ref": "#/entities/TvChannel" },
       "description": "Country TV channels for World Cinema directory (admin-managed)"
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/UserReview" },
+      "description": "User ratings and reviews for movies, TV series, and web series"
+    },
+    "/reviewVotes/{voteId}": {
+      "schema": { "$ref": "#/entities/ReviewVote" },
+      "description": "Helpful and Not Helpful votes per user and review"
+    },
+    "/reviewReplies/{replyId}": {
+      "schema": { "$ref": "#/entities/ReviewReply" },
+      "description": "Discussion replies attached to user reviews"
+    },
+    "/reviewReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ReviewReport" },
+      "description": "User reports on inappropriate reviews for Admin moderation"
+    },
+    "/supportSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SupportSettings" },
+      "description": "Publicly readable Contact & Support widget settings (admin-only writes)"
+    },
+    "/supportConversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/SupportConversation" },
+      "description": "Live chat conversations isolated per visitor session or authenticated owner and readable by Admin"
+    },
+    "/supportMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/SupportMessage" },
+      "description": "Permanent live chat messages atomically linked to supportConversations"
+    },
+    "/supportContactRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/SupportContactRequest" },
+      "description": "Private contact support form submissions readable and manageable by Admin only"
+    },
+    "/publicStreamingConfigs/{contentId}": {
+      "schema": { "$ref": "#/entities/PublicStreamingConfig" },
+      "description": "Redacted public mirror of streaming configurations (locked qualities/episodes stripped)"
+    },
+    "/membershipConfig/{settingId}": {
+      "schema": { "$ref": "#/entities/MembershipConfig" },
+      "description": "Publicly readable membership configuration ('global'), monetization rules ('monetization'), dynamic plans ('plans'), and Mega Unlock config ('megaUnlock'); admin-only writes"
+    },
+    "/membershipConfig/monetization": {
+      "schema": { "$ref": "#/entities/ContentMonetization" },
+      "description": "Admin-managed movie, series, episode, quality lock, and ad display rules"
+    },
+    "/membershipConfig/plans": {
+      "schema": { "$ref": "#/entities/SubscriptionPlansConfig" },
+      "description": "Admin-managed dynamic subscription plans list"
+    },
+    "/membershipConfig/megaUnlock": {
+      "schema": { "$ref": "#/entities/MegaUnlockConfig" },
+      "description": "Admin-managed Mega Unlock entitlement scope"
+    },
+    "/userContentGrants/{grantId}": {
+      "schema": { "$ref": "#/entities/UserContentGrant" },
+      "description": "Per-user content and Mega Unlock access grants (owner/admin read; admin-only writes)"
+    },
+    "/userGrantIndex/{indexId}": {
+      "schema": { "$ref": "#/entities/UserGrantIndex" },
+      "description": "Per-user content grant active index keyed by {userId}__{contentId}"
+    },
+    "/memberships/{userId}": {
+      "schema": { "$ref": "#/entities/MembershipEntitlement" },
+      "description": "Per-user authoritative membership entitlements (owner/admin read, admin-only writes)"
+    },
+    "/publicMemberBadges/{userId}": {
+      "schema": { "$ref": "#/entities/PublicMemberBadge" },
+      "description": "Publicly readable non-PII verified badge status (admin-only writes)"
+    },
+    "/membershipPayments/{paymentId}": {
+      "schema": { "$ref": "#/entities/MembershipPayment" },
+      "description": "Verified gateway payment records (admin read-only; strictly non-writable by client SDK)"
+    },
+    "/paymentSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PaymentSettings" },
+      "description": "Dynamic payment methods, QR codes, links, and instructions (public read, admin-only write)"
+    },
+    "/paymentRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/PaymentRequest" },
+      "description": "User manual payment requests (owner create as pending_verification & owner read; admin read/approve/reject)"
+    },
+    "/paymentScreenshots/{requestId}": {
+      "schema": { "$ref": "#/entities/PaymentScreenshot" },
+      "description": "Private payment proof screenshots (owner create & owner/admin read only; immutable)"
+    },
+    "/usedTransactionRefs/{refKey}": {
+      "schema": { "$ref": "#/entities/UsedTransactionRef" },
+      "description": "Duplicate transaction ID lock registry (non-PII; prevents transaction reuse)"
+    },
+    "/afterDarkContent/{itemId}": {
+      "schema": { "$ref": "#/entities/AfterDarkItem" },
+      "description": "Protected 18+ After Dark content catalog readable only by active CINEVERSE PREMIUM ACCESS members and Admin"
+    },
+    "/afterDarkSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AfterDarkSettings" },
+      "description": "Publicly readable After Dark header trigger settings (admin-only writes)"
+    },
+    "/userNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "Per-user payment, subscription, and movie release availability notifications (admin create, owner read & mark-read)"
+    },
+    "/movieNotificationSubscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/MovieNotificationSubscription" },
+      "description": "User subscriptions for unreleased movie availability alerts (owner create/read/delete, admin read/mark-notified)"
     }
   }
 }

@@ -10,6 +10,7 @@ import { useCountryPreference } from '../utils/countryPreference';
 import { getOptimizedImageUrl } from '../utils/seoImage';
 import { CountryFlag } from './CountryFlag';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import {
   CountryContentItem,
   CountryTopicItem,
@@ -31,6 +32,7 @@ import {
   triggerCountrySourceSync
 } from '../services/countryContentService';
 import { fetchTvChannels, fetchTvCountries } from '../services/tvChannelService';
+import { triggerAutoPublishCountryContentNotificationIfEnabled } from '../services/pushNotificationService';
 import { CountryAdminBar } from './country/CountryAdminBar';
 import {
   AddEditItemModal,
@@ -70,6 +72,8 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
   const country = useMemo(() => getCountryBySlug(countrySlug), [countrySlug]);
   const { updateCountry } = useCountryPreference();
   const { isAdmin, firebaseUser } = useAuth();
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
 
   // Active section tab
   const [activeTab, setActiveTab] = useState<CountrySectionTab>('overview');
@@ -168,7 +172,11 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
 
   // Admin Actions Handlers
   const handleSaveItem = async (item: CountryContentItem) => {
+    const isNewPublish = !editingItem && item.status === 'published';
     await saveCountryContentItem(item);
+    if (isNewPublish) {
+      void triggerAutoPublishCountryContentNotificationIfEnabled(item, country.slug, country.name);
+    }
     setActionNotice(`Saved "${item.title}" successfully.`);
     setTimeout(() => setActionNotice(null), 3000);
     await loadCountryData();
@@ -184,7 +192,15 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
   };
 
   const handleApprovePending = async (id: string) => {
+    const approvedItem = pendingItems.find((p) => p.id === id);
     await approveCountryItem(id, country.code);
+    if (approvedItem) {
+      void triggerAutoPublishCountryContentNotificationIfEnabled(
+        { ...approvedItem, status: 'published' },
+        country.slug,
+        country.name
+      );
+    }
     setActionNotice('Approved automated content record.');
     setTimeout(() => setActionNotice(null), 3000);
     await loadCountryData();
@@ -217,23 +233,47 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#09090D] text-white">
+    <div
+      className={`min-h-screen transition-colors duration-300 ${
+        isLight ? 'bg-transparent text-[#111216]' : 'bg-[#09090D] text-white'
+      }`}
+    >
       {/* Breadcrumb Navigation */}
       <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 pt-4 pb-2">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#B8B4BC]">
-          <button onClick={onNavigateHome} className="hover:text-white transition-colors flex items-center gap-1">
+        <nav
+          aria-label="Breadcrumb"
+          className={`flex items-center gap-2 text-xs ${isLight ? 'text-[#565B68]' : 'text-[#B8B4BC]'}`}
+        >
+          <a
+            href="/"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                e.preventDefault();
+                onNavigateHome();
+              }
+            }}
+            className={`transition-colors flex items-center gap-1 ${
+              isLight ? 'hover:text-[#111216]' : 'hover:text-white'
+            }`}
+          >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Home</span>
-          </button>
-          <ChevronRight className="w-3 h-3 text-white/30" />
-          <span className="text-[#B8B4BC]">Worldwide Cinema</span>
-          <ChevronRight className="w-3 h-3 text-white/30" />
-          <span className="text-[#E50935] font-semibold">{country.name}</span>
+          </a>
+          <ChevronRight className={`w-3 h-3 ${isLight ? 'text-slate-400' : 'text-white/30'}`} />
+          <span className={isLight ? 'text-[#565B68]' : 'text-[#B8B4BC]'}>Worldwide Cinema</span>
+          <ChevronRight className={`w-3 h-3 ${isLight ? 'text-slate-400' : 'text-white/30'}`} />
+          <span className={`font-semibold ${isLight ? 'text-[#6D28D9]' : 'text-[#A78BFA]'}`}>
+            {country.name}
+          </span>
         </nav>
       </div>
 
       {/* Hero Banner Section */}
-      <div className="relative overflow-hidden border-b border-white/10">
+      <div
+        className={`relative overflow-hidden border-b ${
+          isLight ? 'border-[#7C3AED]/15' : 'border-white/10'
+        }`}
+      >
         <div className="absolute inset-0 z-0">
           <img
             src={getOptimizedImageUrl(
@@ -241,37 +281,67 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
               1600
             )}
             alt={`${country.name} Cinema Background`}
-            className="w-full h-full object-cover opacity-25 filter blur-[1px]"
+            className={`w-full h-full object-cover filter blur-[1px] ${
+              isLight ? 'opacity-20' : 'opacity-25'
+            }`}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#09090D] via-[#09090D]/85 to-transparent" />
+          <div
+            className={`absolute inset-0 bg-gradient-to-t ${
+              isLight
+                ? 'from-[#FAF8FF] via-[#FAF8FF]/92 to-[#F3EEFC]/80'
+                : 'from-[#09090D] via-[#09090D]/85 to-transparent'
+            }`}
+          />
         </div>
 
         <div className="relative z-10 max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-12 py-8 md:py-14">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="space-y-3 max-w-3xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E50935]/20 border border-[#E50935]/40 text-[#E50935] text-xs font-semibold">
+              <div
+                className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-semibold ${
+                  isLight
+                    ? 'bg-[#EDE9FE] border-[#7C3AED]/30 text-[#5B21B6]'
+                    : 'bg-[#7C3AED]/20 border-[#8B5CF6]/40 text-[#C4B5FD]'
+                }`}
+              >
                 <CountryFlag
                   code={country.code}
                   name={country.name}
                   className="w-5 h-3.5 rounded-[2px] shrink-0 overflow-hidden ring-1 ring-white/25"
                 />
                 <span>{country.filmIndustry}</span>
-                <span className="text-white/40">•</span>
+                <span className={isLight ? 'text-[#7C3AED]/50' : 'text-white/40'}>•</span>
                 <span>{country.region}</span>
               </div>
 
-              <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white flex items-center gap-3">
+              <h1
+                className={`text-3xl sm:text-4xl md:text-5xl font-black tracking-tight flex items-center gap-3 ${
+                  isLight ? 'text-[#111216]' : 'text-white'
+                }`}
+              >
                 <span>{country.name}</span>
-                <span className="text-2xl sm:text-3xl font-normal text-white/60">
+                <span
+                  className={`text-2xl sm:text-3xl font-normal ${
+                    isLight ? 'text-[#565B68]' : 'text-white/60'
+                  }`}
+                >
                   ({country.nativeName})
                 </span>
               </h1>
 
-              <p className="text-base sm:text-lg text-white/90 font-medium leading-relaxed">
+              <p
+                className={`text-base sm:text-lg font-medium leading-relaxed ${
+                  isLight ? 'text-[#252832]' : 'text-white/90'
+                }`}
+              >
                 {country.tagline}
               </p>
 
-              <p className="text-xs sm:text-sm text-[#B8B4BC] max-w-2xl leading-relaxed">
+              <p
+                className={`text-xs sm:text-sm max-w-2xl leading-relaxed ${
+                  isLight ? 'text-[#565B68]' : 'text-[#B8B4BC]'
+                }`}
+              >
                 {country.description}
               </p>
 
@@ -302,7 +372,7 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
             <div className="shrink-0 flex flex-col gap-3">
               <button
                 onClick={() => updateCountry(country.code)}
-                className="px-5 py-2.5 rounded-xl cine-btn-primary text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-lg shadow-[#E50935]/30"
+                className="px-5 py-2.5 rounded-xl cine-btn-primary text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-lg shadow-[#7C3AED]/30"
               >
                 <CountryFlag
                   code={country.code}
@@ -312,18 +382,30 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
                 <span>Personalize Homepage For {country.name}</span>
               </button>
 
-              <div className="grid grid-cols-3 gap-2 bg-[#141017]/80 border border-white/10 p-3 rounded-xl text-center">
+              <div
+                className={`grid grid-cols-3 gap-2 border p-3 rounded-xl text-center ${
+                  isLight
+                    ? 'bg-white border-[#7C3AED]/20 shadow-sm'
+                    : 'bg-[#141017]/80 border-white/10'
+                }`}
+              >
                 <div>
-                  <div className="text-base font-bold text-white tabular-nums">{trendingDramas.length}</div>
-                  <div className="text-[10px] text-[#B8B4BC]">Dramas</div>
+                  <div className={`text-base font-bold tabular-nums ${isLight ? 'text-[#111216]' : 'text-white'}`}>
+                    {trendingDramas.length}
+                  </div>
+                  <div className={`text-[10px] ${isLight ? 'text-[#565B68]' : 'text-[#B8B4BC]'}`}>Dramas</div>
                 </div>
                 <div>
-                  <div className="text-base font-bold text-sky-400 tabular-nums">{countryTvChannelsCount}</div>
-                  <div className="text-[10px] text-[#B8B4BC]">TV Channels</div>
+                  <div className={`text-base font-bold tabular-nums ${isLight ? 'text-[#6D28D9]' : 'text-sky-400'}`}>
+                    {countryTvChannelsCount}
+                  </div>
+                  <div className={`text-[10px] ${isLight ? 'text-[#565B68]' : 'text-[#B8B4BC]'}`}>TV Channels</div>
                 </div>
                 <div>
-                  <div className="text-base font-bold text-white tabular-nums">{topics.length}</div>
-                  <div className="text-[10px] text-[#B8B4BC]">Topics</div>
+                  <div className={`text-base font-bold tabular-nums ${isLight ? 'text-[#111216]' : 'text-white'}`}>
+                    {topics.length}
+                  </div>
+                  <div className={`text-[10px] ${isLight ? 'text-[#565B68]' : 'text-[#B8B4BC]'}`}>Topics</div>
                 </div>
               </div>
             </div>
@@ -365,7 +447,11 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
         )}
 
         {/* Dashboard Navigation Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-2 border-b border-white/10">
+        <div
+          className={`flex items-center gap-2 overflow-x-auto scrollbar-none pb-2 border-b ${
+            isLight ? 'border-[#7C3AED]/15' : 'border-white/10'
+          }`}
+        >
           {[
             { id: 'overview', label: 'Overview', icon: Globe },
             { id: 'channels', label: `Country TV Channels (${countryTvChannelsCount})`, icon: Radio },
@@ -381,8 +467,10 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
                 onClick={() => setActiveTab(tab.id as CountrySectionTab)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 whitespace-nowrap transition-colors ${
                   active
-                    ? 'cine-btn-primary text-white shadow-md shadow-[#E50935]/25'
-                    : 'bg-white/5 text-[#B8B4BC] hover:text-white hover:bg-white/10'
+                    ? 'cine-btn-primary text-white shadow-md shadow-[#7C3AED]/25'
+                    : isLight
+                      ? 'bg-[#F5F2FF] text-[#4B505C] hover:text-[#111216] hover:bg-[#EDE9FE]'
+                      : 'bg-white/5 text-[#B8B4BC] hover:text-white hover:bg-white/10'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -397,9 +485,9 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
           <div className="space-y-10">
             {/* Live News Updates Ticker / Breaking Banner */}
             {liveNewsUpdates.length > 0 && (
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-red-950/40 via-black/60 to-purple-950/30 border border-red-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-[#2E1065]/45 via-[#0F0C1A]/75 to-purple-950/30 border border-[#8B5CF6]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E50935] text-white text-[10px] font-black uppercase tracking-wider animate-pulse shrink-0">
+                  <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#7C3AED] text-white text-[10px] font-black uppercase tracking-wider animate-pulse shrink-0">
                     <Radio className="w-3 h-3" />
                     <span>Live Wire</span>
                   </span>
@@ -471,7 +559,7 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
               {trendingDramas.map((drama) => (
                 <div
                   key={drama.id}
-                  className="group relative rounded-2xl overflow-hidden bg-[#141017] border border-white/10 hover:border-[#E50935]/60 transition-all flex flex-col"
+                  className="group relative rounded-2xl overflow-hidden bg-[#141017] border border-white/10 hover:border-[#8B5CF6]/60 transition-all flex flex-col"
                 >
                   <div className="relative aspect-[2/3] w-full overflow-hidden bg-neutral-900">
                     <img
@@ -490,7 +578,7 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
                         onClick={() => handlePlayMedia(drama.title, drama.streamUrl)}
                         className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/50"
                       >
-                        <div className="w-12 h-12 rounded-full bg-[#E50935] text-white flex items-center justify-center shadow-lg">
+                        <div className="w-12 h-12 rounded-full bg-[#7C3AED] text-white flex items-center justify-center shadow-lg">
                           <Play className="w-5 h-5 fill-white ml-0.5" />
                         </div>
                       </button>
@@ -499,7 +587,7 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
 
                   <div className="p-3 flex-1 flex flex-col justify-between">
                     <div>
-                      <h3 className="text-xs font-bold text-white group-hover:text-[#E50935] transition-colors truncate">
+                      <h3 className="text-xs font-bold text-white group-hover:text-[#A78BFA] transition-colors truncate">
                         {drama.title}
                       </h3>
                       {drama.originalTitle && (
@@ -663,14 +751,22 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
         )}
 
         {/* Other Worldwide Countries Grid */}
-        <div className="mt-16 pt-10 border-t border-white/10 space-y-4">
+        <div
+          className={`mt-16 pt-10 border-t space-y-4 ${
+            isLight ? 'border-[#7C3AED]/15' : 'border-white/10'
+          }`}
+        >
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+              <h2
+                className={`text-lg font-bold flex items-center gap-2 ${
+                  isLight ? 'text-[#111216]' : 'text-white'
+                }`}
+              >
                 <span>🌍</span>
                 <span>Explore Other Countries</span>
               </h2>
-              <p className="text-xs text-[#B8B4BC]">
+              <p className={`text-xs ${isLight ? 'text-[#565B68]' : 'text-[#B8B4BC]'}`}>
                 Discover world cinema across 20+ countries and cultural film industries
               </p>
             </div>
@@ -681,10 +777,20 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
               .filter((c) => c.code !== country.code)
               .slice(0, 12)
               .map((otherCountry) => (
-                <button
+                <a
                   key={otherCountry.code}
-                  onClick={() => onNavigateToCountry(otherCountry.slug)}
-                  className="p-3 rounded-xl bg-[#141017]/80 border border-white/5 hover:border-[#E50935]/40 hover:bg-white/5 transition-all text-left flex items-start gap-2.5 group"
+                  href={`/country/${otherCountry.slug}`}
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                      e.preventDefault();
+                      onNavigateToCountry(otherCountry.slug);
+                    }
+                  }}
+                  className={`p-3 rounded-xl border transition-all text-left flex items-start gap-2.5 group ${
+                    isLight
+                      ? 'bg-white border-[#7C3AED]/15 hover:border-[#7C3AED]/55 hover:bg-[#FAF8FF] shadow-sm'
+                      : 'bg-[#141017]/80 border-white/5 hover:border-[#8B5CF6]/45 hover:bg-white/5'
+                  }`}
                 >
                   <CountryFlag
                     code={otherCountry.code}
@@ -692,14 +798,20 @@ export const CountryLandingPage: React.FC<CountryLandingPageProps> = ({
                     className="w-7 h-5 rounded-[3px] shrink-0 overflow-hidden ring-1 ring-white/20 mt-0.5"
                   />
                   <div className="overflow-hidden">
-                    <div className="text-xs font-bold text-white group-hover:text-[#E50935] transition-colors truncate">
+                    <div
+                      className={`text-xs font-bold transition-colors truncate ${
+                        isLight
+                          ? 'text-[#111216] group-hover:text-[#6D28D9]'
+                          : 'text-white group-hover:text-[#A78BFA]'
+                      }`}
+                    >
                       {otherCountry.name}
                     </div>
-                    <div className="text-[10px] text-[#B8B4BC] truncate">
+                    <div className={`text-[10px] truncate ${isLight ? 'text-[#565B68]' : 'text-[#B8B4BC]'}`}>
                       {otherCountry.primaryLanguage}
                     </div>
                   </div>
-                </button>
+                </a>
               ))}
           </div>
         </div>

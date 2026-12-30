@@ -293,6 +293,142 @@ export const GENRE_SEO_PROFILES: Record<string, GenreSeoProfile> = {
     metaDescription: 'Explore Fantasy movies and arcane adventures on CINEVERSE with cast information, story synopses, and watch options.',
     intro: 'Explore imaginative fantasy films combining mystery, historic intrigue, and richly crafted worlds.',
     relatedGenres: ['Dark Fantasy', 'Adventure', 'Animation', 'Mystery']
+  },
+  crime: {
+    name: 'Crime',
+    slug: 'crime',
+    headline: 'Crime Movies, Heists & Detective Dramas',
+    metaDescription: 'Watch and discover Crime movies, gangster sagas, and investigative thrillers on CINEVERSE with cast details and watch links.',
+    intro: 'Browse gritty crime cinema, detective investigations, and heist thrillers across Hindi, Urdu, and international catalogs.',
+    relatedGenres: ['Thriller', 'Mystery', 'Drama', 'Action']
+  },
+  family: {
+    name: 'Family',
+    slug: 'family',
+    headline: 'Family Movies & All-Ages Entertainment',
+    metaDescription: 'Discover Family movies and heartwarming cinema on CINEVERSE for all audiences with ratings, synopses, and watch options.',
+    intro: 'Explore uplifting family films, heartfelt dramas, and lighthearted comedies curated for shared viewing.',
+    relatedGenres: ['Comedy', 'Adventure', 'Animation', 'Drama']
+  },
+  biography: {
+    name: 'Biography',
+    slug: 'biography',
+    headline: 'Biography Movies & True-Story Cinema',
+    metaDescription: 'Explore Biography films and inspiring true-story dramas on CINEVERSE with cast credits, release years, and watch links.',
+    intro: 'Discover biographical dramas and real-life stories highlighting remarkable figures, history, and human resilience.',
+    relatedGenres: ['Drama', 'Historical', 'Documentary', 'War']
+  },
+  war: {
+    name: 'War',
+    slug: 'war',
+    headline: 'War Movies & Historical Military Cinema',
+    metaDescription: 'Discover War movies and historical military dramas on CINEVERSE with story summaries, cast details, and watch links.',
+    intro: 'Browse gripping war films and historical epics portraying courage, strategy, and human stories on the frontlines.',
+    relatedGenres: ['Action', 'Drama', 'Historical', 'Thriller']
+  },
+  musical: {
+    name: 'Musical',
+    slug: 'musical',
+    headline: 'Musical Movies & Concert Cinema',
+    metaDescription: 'Explore Musical films, romantic soundtracks, and music-driven cinema on CINEVERSE with cast details and watch links.',
+    intro: 'Enjoy music-driven movies, romantic musicals, and expressive storytelling celebrated across global film industries.',
+    relatedGenres: ['Romance', 'Drama', 'Comedy', 'Family']
+  },
+  nature: {
+    name: 'Nature',
+    slug: 'nature',
+    headline: 'Nature Documentaries & Wildlife Films',
+    metaDescription: 'Watch Nature documentaries and environmental films on CINEVERSE exploring Earth, oceans, and wildlife.',
+    intro: 'Experience breathtaking nature cinema, wildlife expeditions, and environmental documentaries in high definition.',
+    relatedGenres: ['Documentary', 'Adventure', 'Family']
+  },
+  historical: {
+    name: 'Historical',
+    slug: 'historical',
+    headline: 'Historical Movies & Period Epics',
+    metaDescription: 'Browse Historical films, period dramas, and cultural epics on CINEVERSE with full cast and story details.',
+    intro: 'Journey through historical eras, cultural landmarks, and richly detailed period dramas from India, Pakistan, and worldwide.',
+    relatedGenres: ['Drama', 'War', 'Biography', 'Adventure']
+  },
+  hollywood: {
+    name: 'Hollywood',
+    slug: 'hollywood',
+    headline: 'Hollywood Movies & English Cinema',
+    metaDescription: 'Discover Hollywood blockbusters, action thrillers, and English-language cinema on CINEVERSE with details and watch links.',
+    intro: 'Browse popular Hollywood feature films, sci-fi epics, and acclaimed series from US and UK studios.',
+    relatedGenres: ['Action', 'Sci-Fi', 'Thriller', 'Adventure']
+  },
+  bollywood: {
+    name: 'Bollywood',
+    slug: 'bollywood',
+    headline: 'Bollywood & Hindi Movies Catalog',
+    metaDescription: 'Discover Bollywood movies, Hindi blockbusters, and Indian cinema on CINEVERSE with cast info, synopses, and watch options.',
+    intro: 'Explore vibrant Bollywood and Hindi-language films spanning action, romance, comedy, and acclaimed drama.',
+    relatedGenres: ['Romance', 'Action', 'Drama', 'Comedy']
+  },
+  'pakistani-cinema': {
+    name: 'Pakistani Cinema',
+    slug: 'pakistani-cinema',
+    headline: 'Pakistani Cinema, Urdu Movies & Dramas',
+    metaDescription: 'Explore Pakistani movies, Urdu cinema, and acclaimed Pakistani dramas on CINEVERSE with episode guides and watch links.',
+    intro: 'Discover Urdu feature films and celebrated Pakistani dramas showcasing storytelling from Lahore, Karachi, and beyond.',
+    relatedGenres: ['Drama', 'Romance', 'Comedy', 'Mystery']
+  },
+  'korean-cinema': {
+    name: 'Korean Cinema (K-Drama)',
+    slug: 'korean-cinema',
+    headline: 'Korean Cinema & K-Drama Hits',
+    metaDescription: 'Explore Korean movies and K-Drama series on CINEVERSE with synopses, cast credits, and streaming links.',
+    intro: 'Browse gripping Korean thrillers, romantic K-Dramas, and acclaimed South Korean cinema.',
+    relatedGenres: ['Thriller', 'Romance', 'Drama', 'Action']
+  },
+  'korean-cinema-k-drama': {
+    name: 'Korean Cinema (K-Drama)',
+    slug: 'korean-cinema-k-drama',
+    headline: 'Korean Cinema & K-Drama Hits',
+    metaDescription: 'Explore Korean movies and K-Drama series on CINEVERSE with synopses, cast credits, and streaming links.',
+    intro: 'Browse gripping Korean thrillers, romantic K-Dramas, and acclaimed South Korean cinema.',
+    relatedGenres: ['Thriller', 'Romance', 'Drama', 'Action']
+  },
+  'japanese-cinema': {
+    name: 'Japanese Cinema',
+    slug: 'japanese-cinema',
+    headline: 'Japanese Cinema & J-Drama Catalog',
+    metaDescription: 'Discover Japanese movies, anime classics, and J-Drama series on CINEVERSE with details and watch links.',
+    intro: 'Explore evocative Japanese feature films, mystery dramas, and iconic visual storytelling.',
+    relatedGenres: ['Anime', 'Drama', 'Mystery', 'Sci-Fi']
+  },
+  anime: {
+    name: 'Anime',
+    slug: 'anime',
+    headline: 'Anime Movies & Animated Series',
+    metaDescription: 'Discover Anime films and series on CINEVERSE with episode guides, genres, and watch links.',
+    intro: 'Streamlined discovery for Japanese animation, fantasy anime sagas, and sci-fi animated adventures.',
+    relatedGenres: ['Animation', 'Action', 'Fantasy', 'Sci-Fi']
+  },
+  'chinese-cinema': {
+    name: 'Chinese Cinema',
+    slug: 'chinese-cinema',
+    headline: 'Chinese Cinema, Wuxia & C-Dramas',
+    metaDescription: 'Explore Chinese movies, martial arts epics, and C-Dramas on CINEVERSE with cast credits and watch options.',
+    intro: 'Browse Mandarin cinema, wuxia martial arts legends, and modern Chinese dramas.',
+    relatedGenres: ['Action', 'Fantasy', 'Historical', 'Drama']
+  },
+  'tv-series': {
+    name: 'TV Series',
+    slug: 'tv-series',
+    headline: 'TV Series & Multi-Season Shows',
+    metaDescription: 'Discover multi-season TV series and episodic dramas on CINEVERSE with episode guides and watch links.',
+    intro: 'Browse episodic television shows, dramas, and thrillers with full season breakdowns.',
+    relatedGenres: ['Drama', 'Thriller', 'Mystery', 'Web Series']
+  },
+  'web-series': {
+    name: 'Web Series',
+    slug: 'web-series',
+    headline: 'Streaming Web Series & Originals',
+    metaDescription: 'Explore streaming web series and OTT originals in Hindi, Urdu, and English on CINEVERSE.',
+    intro: 'Discover binge-worthy web series and limited digital dramas with episode lists and watch options.',
+    relatedGenres: ['Thriller', 'Crime', 'Drama', 'TV Series']
   }
 };
 
@@ -359,6 +495,10 @@ export function getMovieSlug(movie: Pick<MovieItem, 'id' | 'slug' | 'title'>): s
 
 export function getMovieCanonicalPath(movie: Pick<MovieItem, 'id' | 'slug' | 'title'>): string {
   return `/movie/${encodeURIComponent(getMovieSlug(movie))}`;
+}
+
+export function getWatchCanonicalPath(movie: Pick<MovieItem, 'id' | 'slug' | 'title'>): string {
+  return `/watch/${encodeURIComponent(getMovieSlug(movie))}`;
 }
 
 export function getGenrePath(genreName: string): string {

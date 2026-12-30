@@ -1,22 +1,30 @@
 import React, { useMemo, useState } from 'react';
-import { Compass, Globe, ArrowRight, Film, Play, Flame, Radio } from 'lucide-react';
+import { Compass, Globe, ArrowRight, Film, Play, Flame, Tv } from 'lucide-react';
 import { MovieItem } from '../types/movie';
 import { MovieRow } from './MovieRow';
-import { genresList, languagesList } from '../data/mockMovies';
 import { isPublishedContent } from '../services/searchService';
 import { getGenrePath } from '../data/seoKeywords';
 import { useCountryPreference } from '../utils/countryPreference';
 import { getAllCountries } from '../data/worldwideCountries';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { ContinueWatchingEntry } from '../services/watchProgressService';
 import { getOptimizedImageUrl } from '../utils/seoImage';
 import { CountrySelectorModal } from './CountrySelectorModal';
 import { CountryFlag } from './CountryFlag';
+import {
+  CINEVERSE_CATEGORIES,
+  getEffectiveMovieCategories,
+  getMoviesForCategory,
+  hasStaleSeedOrigin
+} from '../utils/smartCategories';
 
 interface DiscoverySectionsProps {
   movies: MovieItem[];
   continueWatchingMovies?: MovieItem[];
+  continueWatchingEntries?: ContinueWatchingEntry[];
   onSelect: (movie: MovieItem) => void;
-  onPlay: (movie: MovieItem) => void;
+  onPlay: (movie: MovieItem, seasonIdx?: number, episodeIdx?: number) => void;
   onFilterByGenre: (genre: string) => void;
   onFilterByLanguage: (language: string) => void;
   onNavigatePath?: (path: string) => void;
@@ -24,14 +32,10 @@ interface DiscoverySectionsProps {
   onNavigateToWorldCinema?: () => void;
 }
 
-function matchesGenreKeywords(item: MovieItem, keywords: string[]): boolean {
-  const genres = (item.genres || []).map(g => g.trim().toLowerCase());
-  return keywords.some(kw => genres.some(g => g.includes(kw)));
-}
-
 export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
   movies,
   continueWatchingMovies = [],
+  continueWatchingEntries,
   onSelect,
   onPlay,
   onFilterByGenre,
@@ -41,7 +45,9 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
   onNavigateToWorldCinema
 }) => {
   const { selectedCountry } = useCountryPreference();
-  const { getProgress } = useAuth();
+  const { getMovieProgress } = useAuth();
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
   const [countryModalOpen, setCountryModalOpen] = useState(false);
   const [failedContinueIds, setFailedContinueIds] = useState<Record<string, boolean>>({});
   const allCountries = useMemo(() => getAllCountries(), []);
@@ -49,11 +55,6 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
 
   const publishedMovies = useMemo(
     () => published.filter(m => m.type === 'movie'),
-    [published]
-  );
-
-  const publishedSeries = useMemo(
-    () => published.filter(m => m.type === 'tv'),
     [published]
   );
 
@@ -85,134 +86,84 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
     });
   }, [publishedMovies]);
 
-  const actionMovies = useMemo(
-    () => publishedMovies.filter(m => matchesGenreKeywords(m, ['action'])),
-    [publishedMovies]
-  );
-  const horrorMovies = useMemo(
-    () => publishedMovies.filter(m => matchesGenreKeywords(m, ['horror'])),
-    [publishedMovies]
-  );
-  const comedyMovies = useMemo(
-    () => publishedMovies.filter(m => matchesGenreKeywords(m, ['comedy', 'rom-com'])),
-    [publishedMovies]
-  );
-  const thrillerMovies = useMemo(
-    () => publishedMovies.filter(m => matchesGenreKeywords(m, ['thriller', 'mystery', 'crime'])),
-    [publishedMovies]
-  );
-  const romanceMovies = useMemo(
-    () => publishedMovies.filter(m => matchesGenreKeywords(m, ['romance', 'romantic'])),
-    [publishedMovies]
-  );
-  const sciFiMovies = useMemo(
-    () => publishedMovies.filter(m => matchesGenreKeywords(m, ['sci-fi', 'science fiction', 'cyberpunk', 'space'])),
-    [publishedMovies]
-  );
-
   const editorsPicks = useMemo(() => {
     return [...published]
       .filter(m => m.featured || m.heroFeatured || (m.imdbRating || 0) >= 8.7)
       .sort((a, b) => (b.imdbRating || 0) - (a.imdbRating || 0));
   }, [published]);
 
-  const popularTvSeries = useMemo(() => {
-    return [...publishedSeries].sort((a, b) => {
-      const popDiff = (b.popularity || 0) - (a.popularity || 0);
-      if (popDiff !== 0) return popDiff;
-      return (b.imdbRating || 0) - (a.imdbRating || 0);
-    });
-  }, [publishedSeries]);
-
-  const latestTvSeries = useMemo(() => {
-    return [...publishedSeries].sort((a, b) => {
-      if ((b.releaseYear || 0) !== (a.releaseYear || 0)) {
+  // Dynamic Firestore-driven category sections across all 17 canonical categories (zero empty sections, zero duplicates)
+  const dynamicCategorySections = useMemo(() => {
+    return CINEVERSE_CATEGORIES.map(category => {
+      const items = getMoviesForCategory(published, category).sort((a, b) => {
+        const timeA = new Date(a.updatedAt || a.createdAt || 0).getTime();
+        const timeB = new Date(b.updatedAt || b.createdAt || 0).getTime();
+        if (timeB !== timeA) return timeB - timeA;
         return (b.releaseYear || 0) - (a.releaseYear || 0);
-      }
-      const timeA = new Date(a.createdAt || a.updatedAt || 0).getTime();
-      const timeB = new Date(b.createdAt || b.updatedAt || 0).getTime();
-      return timeB - timeA;
-    });
-  }, [publishedSeries]);
-
-  const webSeriesTitles = useMemo(() => {
-    const tagged = publishedSeries.filter((item) => {
-      const text = `${(item.genres || []).join(' ')} ${item.filmIndustry || ''} ${item.synopsis || ''}`.toLowerCase();
-      return text.includes('web') || text.includes('drama') || text.includes('thriller') || text.includes('original');
-    });
-    return tagged.length > 0 ? tagged : latestTvSeries;
-  }, [publishedSeries, latestTvSeries]);
-
-  const animeTitles = useMemo(() => {
-    return published.filter((item) => {
-      const genresText = (item.genres || []).join(' ').toLowerCase();
-      const lang = `${item.language || ''} ${item.originalLanguage || ''}`.toLowerCase();
-      return (
-        genresText.includes('anime') ||
-        genresText.includes('animation') ||
-        item.countryOfOrigin === 'JP' ||
-        lang.includes('japanese')
-      );
-    });
+      });
+      return { category, items };
+    }).filter(section => section.items.length > 0);
   }, [published]);
 
-  const hindiAndUrduTitles = useMemo(() => {
-    return published.filter(item => {
-      const lang = `${item.language || ''} ${item.originalLanguage || ''}`.toLowerCase();
-      return lang.includes('hindi') || lang.includes('urdu') || lang.includes('punjabi');
-    });
-  }, [published]);
-
-  // Personalized country titles based on visitor selection
+  // Personalized country titles based on visitor selection (guards against stale ww-* seed country tags)
   const personalizedCountryTitles = useMemo(() => {
     if (!selectedCountry) return [];
     const code = selectedCountry.code.toUpperCase();
-    return published.filter(m =>
-      (m.countryOfOrigin && m.countryOfOrigin.toUpperCase() === code) ||
-      (m.filmIndustry && selectedCountry.industryAliases.some(a => m.filmIndustry?.toLowerCase().includes(a.toLowerCase()))) ||
-      (m.language && m.language.toLowerCase() === selectedCountry.primaryLanguage.toLowerCase())
-    );
+    return published.filter(m => {
+      const stale = !(m as any).categoriesConfigured && hasStaleSeedOrigin(m);
+      const langMatches =
+        m.language && m.language.toLowerCase() === selectedCountry.primaryLanguage.toLowerCase();
+      if (stale) return Boolean(langMatches);
+      return (
+        (m.countryOfOrigin && m.countryOfOrigin.toUpperCase() === code) ||
+        (m.filmIndustry &&
+          selectedCountry.industryAliases.some(a =>
+            m.filmIndustry?.toLowerCase().includes(a.toLowerCase())
+          )) ||
+        Boolean(langMatches)
+      );
+    });
   }, [published, selectedCountry]);
-
-  const frenchCinemaTitles = useMemo(() => {
-    return published.filter(m => m.countryOfOrigin === 'FR' || (m.language || '').toLowerCase() === 'french');
-  }, [published]);
-
-  const koreanCinemaTitles = useMemo(() => {
-    return published.filter(m => m.countryOfOrigin === 'KR' || (m.language || '').toLowerCase() === 'korean');
-  }, [published]);
-
-  const japaneseAnimeTitles = useMemo(() => {
-    return published.filter(m => m.countryOfOrigin === 'JP' || (m.language || '').toLowerCase() === 'japanese');
-  }, [published]);
-
-  const turkishTitles = useMemo(() => {
-    return published.filter(m => m.countryOfOrigin === 'TR' || (m.language || '').toLowerCase() === 'turkish');
-  }, [published]);
 
   const publicDomainStreams = useMemo(() => {
     return published.filter(m => m.isPublicDomain && m.hasStreamingSource);
   }, [published]);
 
-  const europeanTitles = useMemo(() => {
-    return published.filter(m => ['ES', 'DE', 'IT'].includes(m.countryOfOrigin || ''));
-  }, [published]);
-
-  const activeGenres = useMemo(() => {
-    const set = new Set(genresList.filter(g => g !== 'All'));
-    published.forEach(item => (item.genres || []).forEach(g => set.add(g)));
-    return Array.from(set).slice(0, 10);
+  const activeCategoryBrowseCards = useMemo(() => {
+    const cards = new Map<string, number>();
+    for (const cat of CINEVERSE_CATEGORIES) {
+      const count = getMoviesForCategory(published, cat).length;
+      if (count > 0) cards.set(cat, count);
+    }
+    for (const item of published) {
+      for (const cat of getEffectiveMovieCategories(item)) {
+        if (!cards.has(cat)) {
+          const count = getMoviesForCategory(published, cat).length;
+          if (count > 0) cards.set(cat, count);
+        }
+      }
+    }
+    return Array.from(cards.entries()).map(([name, count]) => ({ name, count }));
   }, [published]);
 
   const activeLanguages = useMemo(() => {
-    const set = new Set(languagesList.filter(l => l !== 'All'));
-    published.forEach(item => {
-      if (item.language) set.add(item.language);
-    });
-    return Array.from(set).slice(0, 8);
+    const counts = new Map<string, number>();
+    for (const item of published) {
+      const rawLang = (item.language || '').trim();
+      if (!rawLang) continue;
+      counts.set(rawLang, (counts.get(rawLang) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([name, count]) => ({ name, count }));
   }, [published]);
 
-  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, path: string, fallback?: () => void) => {
+  const handleNavClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    path: string,
+    fallback?: () => void
+  ) => {
     if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
       e.preventDefault();
       if (onNavigatePath) {
@@ -227,102 +178,205 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
     if (onNavigatePath) onNavigatePath(path);
   };
 
+  const languageGridColsClass =
+    activeLanguages.length <= 1
+      ? 'grid-cols-1'
+      : activeLanguages.length === 2
+        ? 'grid-cols-2'
+        : activeLanguages.length === 3
+          ? 'grid-cols-2 sm:grid-cols-3'
+          : 'grid-cols-2 sm:grid-cols-4';
+
+  const genreCardGridColsClass =
+    activeCategoryBrowseCards.length <= 2
+      ? 'grid-cols-2'
+      : activeCategoryBrowseCards.length === 3
+        ? 'grid-cols-2 sm:grid-cols-3'
+        : activeCategoryBrowseCards.length === 4
+          ? 'grid-cols-2 sm:grid-cols-4'
+          : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5';
+
   return (
     <div className="flex flex-col gap-1 relative z-20">
-      {/* SECTION 3: EXPLORE WORLDWIDE CINEMA BY COUNTRY (Glassmorphism Panel directly below Hero Banner) */}
+      {/* SECTION 3: EXPLORE WORLDWIDE CINEMA BY COUNTRY */}
       <section
         aria-label="Explore Worldwide Cinema by Country"
-        className="px-3 sm:px-6 md:px-12 -mt-6 sm:-mt-8 pb-2 max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full relative z-20"
+        className={`w-full py-4 sm:py-5 relative z-20 ${
+          isLight
+            ? 'bg-[#F5F2FF]/95 border-y border-violet-200/80 shadow-[0_8px_24px_-16px_rgba(109,40,217,0.12)]'
+            : 'bg-[#090810] border-t border-[#7C3AED]/65 border-b border-white/10'
+        }`}
       >
-        <div className="cv-neon-country-frame rounded-2xl px-4 sm:px-5 py-3.5 sm:py-4 relative overflow-hidden">
-          {/* Subtle Blue / Purple / Red Ambient Glows matching approved reference */}
-          <div className="pointer-events-none absolute -top-20 left-8 w-64 h-40 rounded-full bg-[#E50935]/18 blur-3xl" aria-hidden="true" />
-          <div className="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-72 h-40 rounded-full bg-[#3B82F6]/20 blur-3xl" aria-hidden="true" />
-          <div className="pointer-events-none absolute -bottom-20 right-10 w-64 h-40 rounded-full bg-[#8B5CF6]/20 blur-3xl" aria-hidden="true" />
+        <div className="px-3.5 sm:px-6 md:px-12 max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full">
+          {/* Mobile & Portrait Tablet Header (< lg): Full readable title with zero truncation */}
+          <div className="flex lg:hidden items-center justify-between gap-2.5 mb-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <span aria-hidden="true" className="w-1 h-5 rounded-full bg-[#7C3AED] shrink-0" />
+              <h2
+                className={`text-[15.5px] sm:text-[17px] font-extrabold tracking-tight leading-tight ${
+                  isLight ? 'text-[#111216]' : 'text-white'
+                }`}
+              >
+                Explore Worldwide Cinema
+              </h2>
+            </div>
 
-          <div className="flex items-center justify-between gap-2.5 sm:gap-3 mb-3 relative z-10">
-            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-              <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#3B82F6]/30 to-[#8B5CF6]/30 border border-[#3B82F6]/45 flex items-center justify-center shrink-0">
+            <button
+              type="button"
+              onClick={() => setCountryModalOpen(true)}
+              aria-label="Browse all countries"
+              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 border transition-colors cursor-pointer active:scale-95 ${
+                isLight
+                  ? 'bg-[#EDE9FE] border-[#7C3AED]/25 text-[#6D28D9]'
+                  : 'bg-[#2E1065]/65 border-[#8B5CF6]/45 text-[#C4B5FD]'
+              }`}
+            >
+              <Globe className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Desktop Header (lg+) — preserved intact */}
+          <div className="hidden lg:flex items-center justify-between gap-3 mb-3.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-8 h-8 rounded-full bg-[#7C3AED] flex items-center justify-center shrink-0">
                 <Globe className="w-4 h-4 text-white" />
               </span>
-              <h2 className="text-[11.5px] sm:text-[15px] font-extrabold uppercase tracking-wider text-white leading-snug truncate">
-                <span className="sm:hidden">
-                  EXPLORE <span className="text-[#E50935]">WORLDWIDE</span> CINEMA
-                </span>
-                <span className="hidden sm:inline">
-                  EXPLORE <span className="text-[#E50935]">WORLDWIDE</span> CINEMA BY COUNTRY
-                </span>
+              <h2
+                className={`text-[15px] font-extrabold uppercase tracking-wider leading-snug truncate ${
+                  isLight ? 'text-[#111216]' : 'text-white'
+                }`}
+              >
+                EXPLORE <span className={isLight ? 'text-[#6D28D9]' : 'text-[#A78BFA]'}>WORLDWIDE</span> CINEMA BY COUNTRY
               </h2>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigateToWorldCinema ? onNavigateToWorldCinema() : navigateTo('/world-cinema')
+              <a
+                href="/world-cinema"
+                onClick={(e) =>
+                  handleNavClick(e, '/world-cinema', () =>
+                    onNavigateToWorldCinema ? onNavigateToWorldCinema() : navigateTo('/world-cinema')
+                  )
                 }
-                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold text-sky-100 bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 transition-colors shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold text-white bg-[#7C3AED] hover:bg-[#6D28D9] transition-colors shrink-0"
               >
-                <Radio className="w-3.5 h-3.5 text-sky-300" />
+                <Tv className="w-3.5 h-3.5 text-white" />
                 <span>Country TV</span>
-              </button>
+              </a>
               <button
                 type="button"
                 onClick={() => setCountryModalOpen(true)}
-                className="cv-see-all-pill inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold text-white shrink-0"
+                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold border transition-colors shrink-0 ${
+                  isLight
+                    ? 'text-[#14151A] bg-white hover:bg-violet-50 border-violet-200 shadow-xs'
+                    : 'text-white bg-[#14121D] hover:bg-[#1E1A2D] border-white/20'
+                }`}
               >
                 <span>View All</span>
-                <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
 
-          <div className="flex items-stretch gap-2 overflow-x-auto scrollbar-none pb-0.5 relative z-10 snap-x snap-mandatory">
+          <div className="flex items-stretch gap-2 sm:gap-2.5 overflow-x-auto scrollbar-none pb-0.5 snap-x snap-mandatory touch-pan-x">
             {allCountries.map((c) => {
               const isSelected = selectedCountry?.code === c.code;
+              const countryHref = `/country/${c.slug}`;
               return (
-                <button
+                <a
                   key={c.code}
-                  type="button"
-                  onClick={() =>
-                    onNavigateToCountry ? onNavigateToCountry(c.slug) : navigateTo(`/country/${c.slug}`)
+                  href={countryHref}
+                  onClick={(e) =>
+                    handleNavClick(e, countryHref, () =>
+                      onNavigateToCountry ? onNavigateToCountry(c.slug) : navigateTo(countryHref)
+                    )
                   }
                   title={`Explore ${c.name} Cinema (${c.filmIndustry})`}
-                  className={`snap-start shrink-0 w-[132px] sm:w-[152px] md:w-[164px] xl:w-[calc((100%-7*0.5rem)/8)] px-2.5 py-2 rounded-xl border transition-all text-left flex items-center gap-2 group backdrop-blur-md ${
-                    isSelected
-                      ? 'bg-gradient-to-r from-[#E50935]/20 to-[#8B5CF6]/15 border-[#E50935]/80 shadow-[0_6px_18px_-6px_rgba(229,9,53,0.65)]'
-                      : 'bg-[#0D1020]/70 hover:bg-[#171A30]/90 border-white/[0.14] hover:border-[#3B82F6]/65 hover:shadow-[0_6px_18px_-8px_rgba(59,130,246,0.5)]'
+                  className={`snap-start shrink-0 w-[124px] sm:w-[154px] md:w-[166px] xl:w-[calc((100%-7*0.625rem)/8)] px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-xl border transition-colors text-left flex items-center gap-2 sm:gap-2.5 group ${
+                    isLight
+                      ? isSelected
+                        ? 'bg-[#EDE9FE] border-[#7C3AED]'
+                        : 'bg-white hover:bg-[#FAF8FF] border-slate-200/95 hover:border-[#7C3AED]/60 shadow-[0_2px_10px_-6px_rgba(15,23,42,0.12)]'
+                      : isSelected
+                        ? 'bg-[#22133D] border-[#7C3AED]'
+                        : 'bg-[#12101A] hover:bg-[#1A1628] border-white/15 hover:border-[#8B5CF6]/70'
                   }`}
                 >
                   <CountryFlag
                     code={c.code}
                     name={c.name}
-                    className="w-7 h-5 rounded-[3px] shrink-0 overflow-hidden shadow ring-1 ring-white/25"
+                    className={`w-6 h-4 sm:w-7 sm:h-5 rounded-[3px] shrink-0 overflow-hidden ring-1 ${
+                      isLight ? 'ring-slate-300/80' : 'ring-white/20'
+                    }`}
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="text-[11.5px] font-bold tracking-tight text-white group-hover:text-white transition-colors truncate">
+                    <div
+                      className={`text-[11.5px] sm:text-[12px] font-bold tracking-tight truncate ${
+                        isLight ? 'text-[#14151A]' : 'text-white'
+                      }`}
+                    >
                       {c.name}
                     </div>
-                    <div className="text-[10.5px] text-white/65 truncate">
+                    <div
+                      className={`text-[10px] sm:text-[11px] truncate ${
+                        isLight
+                          ? isSelected
+                            ? 'text-[#6D28D9] font-medium'
+                            : 'text-[#646874]'
+                          : 'text-white/65'
+                      }`}
+                    >
                       {c.primaryLanguage}
                     </div>
                   </div>
-                </button>
+                </a>
               );
             })}
+          </div>
+
+          {/* Mobile & Portrait Tablet quick links row (< lg) keeping Country TV & View All accessible without crowding the heading */}
+          <div className="flex lg:hidden items-center justify-between gap-2 mt-2.5">
+            <a
+              href="/world-cinema"
+              onClick={(e) =>
+                handleNavClick(e, '/world-cinema', () =>
+                  onNavigateToWorldCinema ? onNavigateToWorldCinema() : navigateTo('/world-cinema')
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold text-white bg-[#7C3AED] active:scale-[0.97] transition-all shrink-0"
+            >
+              <Tv className="w-3 h-3 text-white" />
+              <span>Country TV</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => setCountryModalOpen(true)}
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-semibold border active:scale-[0.97] transition-all shrink-0 cursor-pointer ${
+                isLight
+                  ? 'text-[#5B21B6] bg-white border-violet-200/90 shadow-xs'
+                  : 'text-white/90 bg-[#14121D] border-white/15'
+              }`}
+            >
+              <span>All Countries</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
           </div>
         </div>
       </section>
 
-      {/* SECTION 4: CONTINUE WATCHING (Immediately below Country section) */}
-      {continueWatchingMovies.length > 0 && (
-        <section aria-label="Continue Watching" className="w-full py-3.5 sm:py-4 px-3 sm:px-6 md:px-12 max-w-[1440px] 2xl:max-w-[1600px] mx-auto relative">
-          <div className="flex items-center justify-between gap-3 mb-3.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-6 h-6 rounded-full bg-[#E50935] flex items-center justify-center shadow-[0_2px_12px_rgba(229,9,53,0.6)] shrink-0">
+      {/* SECTION 4: CONTINUE WATCHING */}
+      {(continueWatchingEntries ? continueWatchingEntries.length > 0 : continueWatchingMovies.length > 0) && (
+        <section aria-label="Continue Watching" className="w-full py-3.5 sm:py-4 px-3.5 sm:px-6 md:px-12 max-w-[1440px] 2xl:max-w-[1600px] mx-auto relative">
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+              <span className="w-6 h-6 rounded-full bg-[#7C3AED] flex items-center justify-center shadow-[0_2px_12px_rgba(124,58,237,0.55)] shrink-0">
                 <Play className="w-3 h-3 fill-white text-white ml-0.5" />
               </span>
-              <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight truncate">
+              <h2
+                className={`text-[16px] sm:text-xl font-bold tracking-tight truncate ${
+                  isLight ? 'text-[#111216]' : 'text-white'
+                }`}
+              >
                 Continue Watching
               </h2>
             </div>
@@ -330,33 +384,51 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
             <button
               type="button"
               onClick={() => navigateTo('/watchlist')}
-              className="cv-see-all-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white shrink-0"
+              className="cv-see-all-pill inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold text-white shrink-0"
             >
               <span>See All</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </button>
           </div>
 
-          <div className="flex items-stretch gap-3.5 overflow-x-auto pb-2 scrollbar-none snap-x snap-mandatory scroll-smooth">
-            {continueWatchingMovies.map((item) => {
-              const progressItem = getProgress(item.id);
+          <div className="flex items-stretch gap-3 sm:gap-3.5 overflow-x-auto pb-2 scrollbar-none snap-x snap-mandatory scroll-smooth touch-pan-x">
+            {(continueWatchingEntries && continueWatchingEntries.length > 0
+              ? continueWatchingEntries
+              : continueWatchingMovies.map(m => ({ movie: m, progress: getMovieProgress(m.id) }))
+            ).map(({ movie: item, progress: resolvedProgress }) => {
+              const progressItem = resolvedProgress || getMovieProgress(item.id);
               const percent = progressItem && progressItem.duration > 0
-                ? Math.min(100, Math.max(1, Math.round((progressItem.position / progressItem.duration) * 100)))
+                ? Math.min(
+                    100,
+                    Math.max(1, progressItem.percent || Math.round((progressItem.position / progressItem.duration) * 100))
+                  )
                 : 0;
-              const thumbUrl = item.backdropUrl || item.posterUrl || '';
+              // Prioritize exact movie's original poster artwork
+              const thumbUrl = item.posterUrl || item.backdropUrl || '';
               const primaryGenre = item.genres?.[0] || (item.type === 'tv' ? 'Series' : 'Movie');
+              const isTvProgress = progressItem?.contentType === 'tv' || item.type === 'tv';
+              const resumeSeason = isTvProgress ? (progressItem?.seasonIdx ?? 0) : 0;
+              const resumeEpisode = isTvProgress ? (progressItem?.episodeIdx ?? 0) : 0;
+              const episodeLabel =
+                isTvProgress && progressItem
+                  ? ` · S${resumeSeason + 1} E${resumeEpisode + 1}`
+                  : '';
 
               return (
                 <article
                   key={item.id}
-                  onClick={() => onPlay(item)}
-                  className="snap-start shrink-0 w-[305px] sm:w-[375px] rounded-xl bg-[#0B0C16]/90 backdrop-blur-xl border border-[#3B82F6]/25 hover:border-[#E50935]/70 p-2 flex items-center gap-3.5 cursor-pointer group transition-all shadow-[0_10px_28px_-12px_rgba(0,0,0,0.9),0_0_20px_-10px_rgba(59,130,246,0.3)]"
+                  onClick={() => onPlay(item, resumeSeason, resumeEpisode)}
+                  className={`cv-dark-surface snap-start shrink-0 w-[264px] sm:w-[340px] rounded-xl p-2.5 flex items-center gap-3 sm:gap-3.5 cursor-pointer group transition-all ${
+                    isLight
+                      ? 'bg-gradient-to-br from-[#23252D] to-[#171920] border border-[#2F3340] hover:border-[#7C3AED]/75 shadow-[0_14px_30px_-14px_rgba(15,23,42,0.38)]'
+                      : 'bg-[#0B0C16]/90 backdrop-blur-xl border border-[#8B5CF6]/25 hover:border-[#8B5CF6]/70 shadow-[0_10px_28px_-12px_rgba(0,0,0,0.9),0_0_20px_-10px_rgba(124,58,237,0.3)]'
+                  }`}
                 >
-                  <div className="relative w-32 sm:w-36 aspect-video rounded-lg overflow-hidden bg-[#19151B] shrink-0">
+                  <div className="relative w-[56px] sm:w-[64px] aspect-[2/3] rounded-lg overflow-hidden bg-[#19151B] border border-white/10 shrink-0">
                     {thumbUrl && !failedContinueIds[item.id] ? (
                       <img
-                        src={getOptimizedImageUrl(thumbUrl, 400)}
-                        alt={item.title}
+                        src={getOptimizedImageUrl(thumbUrl, 320)}
+                        alt={`${item.title} poster`}
                         loading="lazy"
                         decoding="async"
                         referrerPolicy="no-referrer"
@@ -365,12 +437,12 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1B1320] to-[#0D0A10]">
-                        <Film className="w-6 h-6 text-[#E50935]" />
+                        <Film className="w-5 h-5 text-[#A78BFA]" />
                       </div>
                     )}
-                    <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
-                      <span className="w-8 h-8 rounded-full bg-black/55 group-hover:bg-[#E50935] border border-white/75 flex items-center justify-center transition-colors">
-                        <Play className="w-3.5 h-3.5 fill-white text-white ml-0.5" />
+                    <div className="absolute inset-0 bg-black/25 group-hover:bg-black/15 flex items-center justify-center transition-colors">
+                      <span className="w-7 h-7 rounded-full bg-black/65 group-hover:bg-[#7C3AED] border border-white/75 flex items-center justify-center transition-colors shadow-md">
+                        <Play className="w-3 h-3 fill-white text-white ml-0.5" />
                       </span>
                     </div>
                   </div>
@@ -383,23 +455,23 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
                           e.stopPropagation();
                           onSelect(item);
                         }}
-                        className="text-left w-full text-sm font-bold text-white group-hover:text-[#F04478] transition-colors truncate block"
+                        className="text-left w-full text-sm font-bold text-white group-hover:text-[#A78BFA] transition-colors truncate block"
                       >
                         {item.title}
                       </button>
-                      <div className="text-xs text-white/60 mt-0.5 truncate">
-                        {item.releaseYear} • {primaryGenre}
+                      <div className={`text-xs mt-1 truncate ${isLight ? 'text-[#A4A9B6]' : 'text-white/65'}`}>
+                        {item.releaseYear} • {primaryGenre}{episodeLabel}
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2.5 mt-2">
                       <div className="flex-1 h-1.5 rounded-full bg-white/15 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-[#E50935]"
+                          className="h-full rounded-full bg-[#7C3AED] transition-all duration-300"
                           style={{ width: `${percent}%` }}
                         />
                       </div>
-                      <span className="text-xs font-semibold text-white/85 tabular-nums shrink-0">
+                      <span className="text-xs font-semibold text-white/90 tabular-nums shrink-0">
                         {percent}%
                       </span>
                     </div>
@@ -411,11 +483,11 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
         </section>
       )}
 
-      {/* SECTION 5: TRENDING NOW (Immediately below Continue Watching) */}
+      {/* SECTION 5: TRENDING NOW */}
       <MovieRow
         title="Trending Now"
         icon={
-          <span className="w-6 h-6 rounded-full bg-gradient-to-tr from-[#E50935] to-[#8B5CF6] flex items-center justify-center shadow-[0_2px_12px_rgba(229,9,53,0.55)]">
+          <span className="w-6 h-6 rounded-full bg-gradient-to-tr from-[#6D28D9] to-[#A855F7] flex items-center justify-center shadow-[0_2px_12px_rgba(124,58,237,0.55)]">
             <Flame className="w-3.5 h-3.5 text-white fill-white" />
           </span>
         }
@@ -427,61 +499,17 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
         seeAllLabel="See All"
       />
 
-      {/* Mobile-First Curated Carousel Sequence (< lg ONLY; Desktop retains exact original order below) */}
-      <div className="lg:hidden flex flex-col gap-0.5">
-        <MovieRow
-          title="Popular Movies"
-          movies={popularMovies}
-          onSelect={onSelect}
-          onPlay={onPlay}
-          viewAllHref="/movies"
-          onViewAll={() => navigateTo('/movies')}
-        />
-        <MovieRow
-          title="Latest Movies"
-          movies={newReleases}
-          onSelect={onSelect}
-          onPlay={onPlay}
-          viewAllHref="/collections/latest-releases"
-          onViewAll={() => navigateTo('/collections/latest-releases')}
-        />
-        <MovieRow
-          title="TV Series"
-          movies={popularTvSeries}
-          onSelect={onSelect}
-          onPlay={onPlay}
-          viewAllHref="/tv-series"
-          onViewAll={() => navigateTo('/tv-series')}
-        />
-        {webSeriesTitles.length > 0 && (
-          <MovieRow
-            title="Web Series"
-            movies={webSeriesTitles}
-            onSelect={onSelect}
-            onPlay={onPlay}
-            viewAllHref="/tv-series?view=web-series"
-            onViewAll={() => navigateTo('/tv-series?view=web-series')}
-          />
-        )}
-        {animeTitles.length > 0 && (
-          <MovieRow
-            title="Anime"
-            movies={animeTitles}
-            onSelect={onSelect}
-            onPlay={onPlay}
-            viewAllHref="/country/japan"
-            onViewAll={() =>
-              onNavigateToCountry ? onNavigateToCountry('japan') : navigateTo('/country/japan')
-            }
-          />
-        )}
-      </div>
-
-      {/* Personalized Country Row (Rendered below Trending Now to keep strict homepage section order) */}
+      {/* Personalized Country Row */}
       {selectedCountry && personalizedCountryTitles.length > 0 && (
         <div className="relative pt-2">
           <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-3 sm:px-6 md:px-12 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-red-400 bg-red-950/50 border border-red-500/30 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
+            <span
+              className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 border ${
+                isLight
+                  ? 'text-[#6D28D9] bg-[#EDE9FE] border-[#7C3AED]/30'
+                  : 'text-[#C4B5FD] bg-[#2E1065]/55 border-[#8B5CF6]/35'
+              }`}
+            >
               <CountryFlag code={selectedCountry.code} name={selectedCountry.name} className="w-4 h-3 rounded-[2px] overflow-hidden" />
               <span>Personalized for {selectedCountry.name}</span>
             </span>
@@ -493,61 +521,48 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
             onPlay={onPlay}
             viewAllHref={`/country/${selectedCountry.slug}`}
             onViewAll={() =>
-              onNavigateToCountry ? onNavigateToCountry(selectedCountry.slug) : navigateTo(`/country/${selectedCountry.slug}`)
+              onNavigateToCountry
+                ? onNavigateToCountry(selectedCountry.slug)
+                : navigateTo(`/country/${selectedCountry.slug}`)
             }
           />
         </div>
       )}
 
-      {/* Korean Cinema & K-Drama Row */}
-      {koreanCinemaTitles.length > 0 && (
-        <MovieRow
-          title="K-Drama & Korean Cinema (Hallyu Wave)"
-          movies={koreanCinemaTitles}
-          onSelect={onSelect}
-          onPlay={onPlay}
-          viewAllHref="/country/south-korea"
-          onViewAll={() => onNavigateToCountry ? onNavigateToCountry('south-korea') : navigateTo('/country/south-korea')}
-        />
-      )}
+      {/* Popular & Latest Releases */}
+      <MovieRow
+        title="Popular Movies"
+        movies={popularMovies}
+        onSelect={onSelect}
+        onPlay={onPlay}
+        viewAllHref="/movies"
+        onViewAll={() => navigateTo('/movies')}
+      />
 
-      {/* Japanese Cinema & Anime Row (Desktop — covered under Anime on mobile) */}
-      {japaneseAnimeTitles.length > 0 && (
-        <div className="hidden lg:block">
+      <MovieRow
+        title="New Releases"
+        movies={newReleases}
+        onSelect={onSelect}
+        onPlay={onPlay}
+        viewAllHref="/collections/latest-releases"
+        onViewAll={() => navigateTo('/collections/latest-releases')}
+      />
+
+      {/* Dynamic Smart Category Sections (all 17 categories, empty sections automatically hidden) */}
+      {dynamicCategorySections.map(({ category, items }) => {
+        const categoryPath = getGenrePath(category);
+        return (
           <MovieRow
-            title="Japanese Cinema & Anime Masterworks"
-            movies={japaneseAnimeTitles}
+            key={category}
+            title={category}
+            movies={items}
             onSelect={onSelect}
             onPlay={onPlay}
-            viewAllHref="/country/japan"
-            onViewAll={() => onNavigateToCountry ? onNavigateToCountry('japan') : navigateTo('/country/japan')}
+            viewAllHref={categoryPath}
+            onViewAll={() => navigateTo(categoryPath)}
           />
-        </div>
-      )}
-
-      {/* French Cinema Row */}
-      {frenchCinemaTitles.length > 0 && (
-        <MovieRow
-          title="French Cinema & Auteur Classics"
-          movies={frenchCinemaTitles}
-          onSelect={onSelect}
-          onPlay={onPlay}
-          viewAllHref="/country/france"
-          onViewAll={() => onNavigateToCountry ? onNavigateToCountry('france') : navigateTo('/country/france')}
-        />
-      )}
-
-      {/* Turkish Dizi Row */}
-      {turkishTitles.length > 0 && (
-        <MovieRow
-          title="Turkish Dizi & Historical Sagas"
-          movies={turkishTitles}
-          onSelect={onSelect}
-          onPlay={onPlay}
-          viewAllHref="/country/turkey"
-          onViewAll={() => onNavigateToCountry ? onNavigateToCountry('turkey') : navigateTo('/country/turkey')}
-        />
-      )}
+        );
+      })}
 
       {/* Public Domain & Open Video Archive Stream Row */}
       {publicDomainStreams.length > 0 && (
@@ -561,216 +576,114 @@ export const DiscoverySections: React.FC<DiscoverySectionsProps> = ({
         />
       )}
 
-      {/* European Thrillers & Mystery Row */}
-      {europeanTitles.length > 0 && (
-        <MovieRow
-          title="European Cinema (Spain, Germany, Italy)"
-          movies={europeanTitles}
-          onSelect={onSelect}
-          onPlay={onPlay}
-        />
-      )}
-
-      {hindiAndUrduTitles.length > 0 && (
-        <MovieRow
-          title="Hindi & Urdu Cinema"
-          movies={hindiAndUrduTitles}
-          onSelect={onSelect}
-          onPlay={onPlay}
-          viewAllHref="/search?lang=Hindi"
-          onViewAll={() => onFilterByLanguage('Hindi')}
-        />
-      )}
-
-      <div className="hidden lg:block">
-        <MovieRow
-          title="Popular Movies"
-          movies={popularMovies}
-          onSelect={onSelect}
-          onPlay={onPlay}
-          viewAllHref="/movies"
-          onViewAll={() => navigateTo('/movies')}
-        />
-
-        <MovieRow
-          title="New Releases"
-          movies={newReleases}
-          onSelect={onSelect}
-          onPlay={onPlay}
-          viewAllHref="/collections/latest-releases"
-          onViewAll={() => navigateTo('/collections/latest-releases')}
-        />
-      </div>
-
-      <MovieRow
-        title="Action Movies"
-        movies={actionMovies}
-        onSelect={onSelect}
-        onPlay={onPlay}
-        viewAllHref={getGenrePath('Action')}
-        onViewAll={() => navigateTo(getGenrePath('Action'))}
-      />
-
-      <MovieRow
-        title="Horror Movies"
-        movies={horrorMovies}
-        onSelect={onSelect}
-        onPlay={onPlay}
-        viewAllHref={getGenrePath('Horror')}
-        onViewAll={() => navigateTo(getGenrePath('Horror'))}
-      />
-
-      <MovieRow
-        title="Comedy Movies"
-        movies={comedyMovies}
-        onSelect={onSelect}
-        onPlay={onPlay}
-        viewAllHref={getGenrePath('Comedy')}
-        onViewAll={() => navigateTo(getGenrePath('Comedy'))}
-      />
-
-      <MovieRow
-        title="Thriller Movies"
-        movies={thrillerMovies}
-        onSelect={onSelect}
-        onPlay={onPlay}
-        viewAllHref={getGenrePath('Thriller')}
-        onViewAll={() => navigateTo(getGenrePath('Thriller'))}
-      />
-
-      <MovieRow
-        title="Romance Movies"
-        movies={romanceMovies}
-        onSelect={onSelect}
-        onPlay={onPlay}
-        viewAllHref={getGenrePath('Romance')}
-        onViewAll={() => navigateTo(getGenrePath('Romance'))}
-      />
-
-      <MovieRow
-        title="Sci-Fi Movies"
-        movies={sciFiMovies}
-        onSelect={onSelect}
-        onPlay={onPlay}
-        viewAllHref={getGenrePath('Sci-Fi')}
-        onViewAll={() => navigateTo(getGenrePath('Sci-Fi'))}
-      />
-
       <MovieRow
         title="Editor's Picks"
         movies={editorsPicks}
         onSelect={onSelect}
         onPlay={onPlay}
+        viewAllHref="/movies"
+        onViewAll={() => navigateTo('/movies')}
       />
 
-      {/* Browse by Genre Grid */}
-      <section className="py-6 sm:py-8 px-4 sm:px-6 md:px-12 max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full">
-        <div className="flex items-center justify-between mb-5">
-          <div className="flex items-center gap-3">
-            <div className="w-1.5 h-6 sm:h-7 rounded-full bg-[#E50935]" />
-            <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2.5 tracking-tight">
-              <Compass className="w-5 h-5 text-[#E50935]" />
-              <span>Browse by Genre</span>
-            </h2>
+      {/* Browse by Category Grid (Only categories with > 0 titles) */}
+      {activeCategoryBrowseCards.length > 0 && (
+        <section className="py-6 sm:py-8 px-4 sm:px-6 md:px-12 max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full">
+          <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center gap-3">
+              <div className="w-1.5 h-6 sm:h-7 rounded-full bg-[#7C3AED]" />
+              <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2.5 tracking-tight">
+                <Compass className="w-5 h-5 text-[#7C3AED]" />
+                <span>Browse by Category</span>
+              </h2>
+            </div>
+            <a
+              href="/categories"
+              onClick={(e) => handleNavClick(e, '/categories')}
+              className={`text-xs font-semibold flex items-center gap-1 transition-colors ${
+                isLight ? 'text-[#6D28D9] hover:text-[#111216]' : 'text-[#A78BFA] hover:text-white'
+              }`}
+            >
+              <span>All Categories</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </a>
           </div>
-          <a
-            href="/categories"
-            onClick={(e) => handleNavClick(e, '/categories')}
-            className="text-xs text-[#F04478] hover:text-white font-semibold flex items-center gap-1 transition-colors"
-          >
-            <span>All Genres</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </a>
-        </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4">
-          {activeGenres.map(genre => {
-            const count = published.filter(m => (m.genres || []).includes(genre)).length;
-            const genreHref = getGenrePath(genre);
-            return (
-              <a
-                key={genre}
-                href={genreHref}
-                onClick={(e) => handleNavClick(e, genreHref, () => onFilterByGenre(genre))}
-                className="cine-card-glass group p-4 rounded-2xl text-left flex flex-col justify-between h-24 hover:scale-[1.02]"
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span className="text-[11px] font-mono text-[#B8B4BC] group-hover:text-[#F04478] transition-colors">
-                    {count} {count === 1 ? 'title' : 'titles'}
+          <div className={`grid ${genreCardGridColsClass} gap-3 sm:gap-4`}>
+            {activeCategoryBrowseCards.map(({ name, count }) => {
+              const genreHref = getGenrePath(name);
+              return (
+                <a
+                  key={name}
+                  href={genreHref}
+                  onClick={(e) => handleNavClick(e, genreHref, () => onFilterByGenre(name))}
+                  className="cine-card-glass group p-4 rounded-2xl text-left flex flex-col justify-between h-24 hover:scale-[1.02]"
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <span className="text-[11px] font-mono text-[#B8B4BC] group-hover:text-[#7C3AED] dark:group-hover:text-[#A78BFA] transition-colors">
+                      {count} {count === 1 ? 'title' : 'titles'}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#B8B4BC] group-hover:text-[#7C3AED] group-hover:translate-x-0.5 transition-all" />
+                  </div>
+                  <span className="font-cinema text-lg sm:text-xl uppercase tracking-wide text-white transition-colors truncate">
+                    {name}
                   </span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#B8B4BC] group-hover:text-[#E50935] group-hover:translate-x-0.5 transition-all" />
-                </div>
-                <span className="font-cinema text-xl uppercase tracking-wide text-white transition-colors">
-                  {genre}
-                </span>
-              </a>
-            );
-          })}
-        </div>
-      </section>
-
-      <div className="hidden lg:block">
-        <MovieRow
-          title="Popular TV Series"
-          movies={popularTvSeries}
-          onSelect={onSelect}
-          onPlay={onPlay}
-          viewAllHref="/tv-series"
-          onViewAll={() => navigateTo('/tv-series')}
-        />
-
-        <MovieRow
-          title="Latest TV Series"
-          movies={latestTvSeries}
-          onSelect={onSelect}
-          onPlay={onPlay}
-          viewAllHref="/tv-series"
-          onViewAll={() => navigateTo('/tv-series')}
-        />
-      </div>
-
-      {/* Browse by Language */}
-      <section className="py-6 px-4 sm:px-6 md:px-12 max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full">
-        <div className="flex items-center justify-between mb-5">
-          <div className="flex items-center gap-3">
-            <div className="w-1.5 h-6 sm:h-7 rounded-full bg-[#E50935]" />
-            <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2.5 tracking-tight">
-              <Globe className="w-5 h-5 text-[#E50935]" />
-              <span>Browse by Language</span>
-            </h2>
+                </a>
+              );
+            })}
           </div>
-          <span className="text-xs text-[#B8B4BC] font-mono hidden sm:inline">Global catalog</span>
-        </div>
+        </section>
+      )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
-          {activeLanguages.map(lang => {
-            const count = published.filter(m =>
-              (m.language || '').toLowerCase() === lang.toLowerCase() ||
-              (m.originalLanguage || '').toLowerCase() === lang.toLowerCase()
-            ).length;
-            return (
+      {/* Browse by Language (Only languages with > 0 titles) */}
+      {activeLanguages.length > 0 && (
+        <section className="py-6 px-4 sm:px-6 md:px-12 max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full">
+          <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center gap-3">
+              <div className="w-1.5 h-6 sm:h-7 rounded-full bg-[#7C3AED]" />
+              <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2.5 tracking-tight">
+                <Globe className="w-5 h-5 text-[#7C3AED]" />
+                <span>Browse by Language</span>
+              </h2>
+            </div>
+            <span className="text-xs text-[#B8B4BC] font-mono hidden sm:inline">Live catalog</span>
+          </div>
+
+          <div className={`grid ${languageGridColsClass} gap-3.5 sm:gap-4`}>
+            {activeLanguages.map(({ name, count }) => (
               <button
-                key={lang}
+                key={name}
                 type="button"
-                onClick={() => onFilterByLanguage(lang)}
+                onClick={() => onFilterByLanguage(name)}
                 className="cine-card-glass group p-4 rounded-2xl text-left flex items-center justify-between hover:scale-[1.02] min-h-[72px]"
               >
-                <div className="flex flex-col">
-                  <span className="font-cinema text-xl uppercase tracking-wide text-white transition-colors">
-                    {lang}
+                <div className="flex flex-col min-w-0">
+                  <span className="font-cinema text-xl uppercase tracking-wide text-white transition-colors truncate">
+                    {name}
                   </span>
                   <span className="text-xs text-[#B8B4BC] font-mono">
-                    {count > 0 ? `${count} ${count === 1 ? 'title' : 'titles'}` : 'Filter language'}
+                    {count} {count === 1 ? 'title' : 'titles'}
                   </span>
                 </div>
-                <div className="w-8 h-8 rounded-xl bg-[#141017] border border-white/10 group-hover:bg-[#E50935]/20 group-hover:border-[#E50935]/50 flex items-center justify-center transition-colors">
-                  <ArrowRight className="w-4 h-4 text-[#B8B4BC] group-hover:text-white group-hover:translate-x-0.5 transition-all" />
+                <div
+                  className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-colors shrink-0 ${
+                    isLight
+                      ? 'bg-violet-50 border-violet-200 group-hover:bg-[#7C3AED] group-hover:border-[#7C3AED]'
+                      : 'bg-[#141017] border-white/10 group-hover:bg-[#7C3AED]/20 group-hover:border-[#7C3AED]/50'
+                  }`}
+                >
+                  <ArrowRight
+                    className={`w-4 h-4 group-hover:translate-x-0.5 transition-all ${
+                      isLight
+                        ? 'text-[#565B68] group-hover:text-white'
+                        : 'text-[#B8B4BC] group-hover:text-white'
+                    }`}
+                  />
                 </div>
               </button>
-            );
-          })}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Country Selector Modal triggered by View All button */}
       <CountrySelectorModal

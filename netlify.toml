@@ -54,6 +54,7 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
   external_node_modules = ["firebase-admin", "@google/genai"]
+  included_files = ["dist/index.html"]
 
 # Route AI Assistant endpoints to Netlify Functions before SPA catch-all
 [[redirects]]
@@ -69,14 +70,68 @@
   force = true
 
 [[redirects]]
+  from = "/api/video/resolve"
+  to = "/.netlify/functions/video-resolve"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/video/check-drive"
+  to = "/.netlify/functions/video-check-drive"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/stream/drive"
+  to = "/.netlify/functions/stream-drive"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/tv/verify-live"
   to = "/.netlify/functions/tv-verify-live"
   status = 200
   force = true
 
-# SPA fallback: static files in dist/ (sitemap.xml, robots.txt, google*.html, assets/*)
-# are served directly before non-forced 200 fallback rules.
+[[redirects]]
+  from = "/api/membership/*"
+  to = "/.netlify/functions/membership/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/payments/*"
+  to = "/.netlify/functions/payments/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/streamx/*"
+  to = "/.netlify/functions/streamx/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/metadata/*"
+  to = "/.netlify/functions/metadata/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/sitemap.xml"
+  to = "/.netlify/functions/sitemap"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/robots.txt"
+  to = "/.netlify/functions/robots"
+  status = 200
+  force = true
+
+# Dynamic SEO fallback: pre-built static files in dist/ (per-route index.html, assets/*, etc.)
+# are served directly by CDN; any newly added movies, /watch/*, or unknown routes fall back to seo-ssr.
 [[redirects]]
   from = "/*"
-  to = "/index.html"
+  to = "/.netlify/functions/seo-ssr"
   status = 200

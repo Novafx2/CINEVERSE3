@@ -69,20 +69,20 @@ export const TvChannelPlayerModal: React.FC<TvChannelPlayerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#020612]/88 backdrop-blur-xl animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 animate-fadeIn"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={`${channel.name} TV Player`}
     >
       <div
-        className="cv-tv-glass-surface cv-tv-glass-hero w-full max-w-4xl rounded-3xl overflow-hidden text-white shadow-2xl flex flex-col max-h-[92vh]"
+        className="cv-tv-glass-hero w-full max-w-4xl rounded-2xl overflow-hidden text-white shadow-2xl flex flex-col max-h-[92vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-4 sm:px-6 py-4 border-b border-sky-400/20 flex items-center justify-between gap-3 bg-[#040D22]/85">
+        <div className="px-4 sm:px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3 bg-[#0D0D12]">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-[#07142E] border border-sky-400/30 p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
+            <div className="w-11 h-11 rounded-xl bg-[#14141B] border border-white/15 p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
               {channel.logoUrl && !logoFailed ? (
                 <img
                   src={channel.logoUrl}
@@ -91,7 +91,7 @@ export const TvChannelPlayerModal: React.FC<TvChannelPlayerModalProps> = ({
                   onError={() => setLogoFailed(true)}
                 />
               ) : (
-                <Tv className="w-5 h-5 text-sky-400" />
+                <Tv className="w-5 h-5 text-[#A78BFA]" />
               )}
             </div>
 
@@ -107,7 +107,7 @@ export const TvChannelPlayerModal: React.FC<TvChannelPlayerModalProps> = ({
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-2 text-xs text-sky-200/80 mt-0.5 truncate">
+              <div className="flex items-center gap-2 text-xs text-white/65 mt-0.5 truncate">
                 {country && (
                   <span className="inline-flex items-center gap-1.5">
                     {country.flagUrl ? (
@@ -136,7 +136,7 @@ export const TvChannelPlayerModal: React.FC<TvChannelPlayerModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close channel player"
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 flex items-center justify-center text-white/80 hover:text-white transition-colors shrink-0"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[#181820] hover:bg-[#22222D] border border-white/15 flex items-center justify-center text-white/80 hover:text-white transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -166,19 +166,19 @@ export const TvChannelPlayerModal: React.FC<TvChannelPlayerModalProps> = ({
               />
               {streamError && (
                 <div className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center p-6 text-center gap-3">
-                  <Radio className="w-8 h-8 text-sky-400" />
-                  <p className="text-sm text-slate-200 max-w-md">{streamError}</p>
+                  <Radio className="w-8 h-8 text-[#A78BFA]" />
+                  <p className="text-sm text-white/85 max-w-md">{streamError}</p>
                 </div>
               )}
             </>
           ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#06142E] to-[#030917] gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-sky-500/15 border border-sky-400/35 flex items-center justify-center">
-                <Tv className="w-8 h-8 text-sky-300" />
+            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-[#09090D] gap-4">
+              <div className="w-16 h-16 rounded-2xl bg-[#7C3AED]/15 border border-[#8B5CF6]/35 flex items-center justify-center">
+                <Tv className="w-8 h-8 text-[#A78BFA]" />
               </div>
               <div className="space-y-1.5 max-w-md">
                 <h3 className="text-base font-bold text-white">{channel.name} Official Broadcast</h3>
-                <p className="text-xs text-slate-300 leading-relaxed">
+                <p className="text-xs text-white/70 leading-relaxed">
                   {channel.description || `Open ${channel.name}'s official channel to watch live broadcasts and programmes.`}
                 </p>
               </div>
@@ -198,8 +198,8 @@ export const TvChannelPlayerModal: React.FC<TvChannelPlayerModalProps> = ({
         </div>
 
         {/* Footer Info & External Destinations */}
-        <div className="px-4 sm:px-6 py-4 bg-[#040D22]/90 border-t border-sky-400/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-xs text-slate-300 line-clamp-2 max-w-2xl leading-relaxed">
+        <div className="px-4 sm:px-6 py-4 bg-[#0D0D12] border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs text-white/70 line-clamp-2 max-w-2xl leading-relaxed">
             {channel.description || `${channel.name} official television channel broadcast.`}
           </p>
 
@@ -220,7 +220,7 @@ export const TvChannelPlayerModal: React.FC<TvChannelPlayerModalProps> = ({
                 href={destination.youtubeChannelUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-white/5 hover:bg-white/15 border border-sky-400/30 text-xs font-semibold text-sky-100 inline-flex items-center gap-2 transition-colors"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#181820] hover:bg-[#22222D] border border-white/20 text-xs font-semibold text-white inline-flex items-center gap-2 transition-colors"
               >
                 <span>YouTube Channel</span>
                 <ExternalLink className="w-3.5 h-3.5" />

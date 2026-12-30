@@ -1,13 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { X, Play, Bookmark, Check, Star, VideoOff, Film, ExternalLink } from 'lucide-react';
+import { X, Play, Bookmark, Check, Star, VideoOff, Film, ExternalLink, Download, Loader2 } from 'lucide-react';
 import { MovieItem, StreamingConfig } from '../types/movie';
+import { auth } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
+import { useMembership } from '../context/MembershipContext';
+import { authorizeDownloadViaServer } from '../services/membershipService';
 import {
-  getStreamingConfig,
+  fetchAuthorizedStreamingConfigResult,
   resolvePlaybackTarget,
   parseYoutubeEmbedUrl
 } from '../services/streamingService';
 import { getDescriptiveBackdropAlt, getOptimizedImageUrl } from '../utils/seoImage';
+import { MovieReviewsSection } from './MovieReviewsSection';
+import { CommunityRatingStats } from '../types/review';
+import { isMovieUnreleased } from '../services/movieAvailabilityService';
+import { NotifyMeButton } from './NotifyMeButton';
 
 interface MovieDetailsModalProps {
   movie: MovieItem | null;
@@ -16,12 +23,16 @@ interface MovieDetailsModalProps {
 }
 
 export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onClose, onPlay }) => {
-  const { isInWatchlist, toggleWatchlist } = useAuth();
+  const { user, isAdmin, isInWatchlist, toggleWatchlist } = useAuth();
+  const { isUniversalPremium, membership, openPremiumModal, refreshMembership } = useMembership();
   const [activeTab, setActiveTab] = useState<'overview' | 'episodes' | 'cast' | 'reviews'>('overview');
   const [selectedSeason, setSelectedSeason] = useState(0);
   const [streamingConfig, setStreamingConfig] = useState<StreamingConfig | null>(null);
   const [loadingStream, setLoadingStream] = useState(true);
   const [showTrailerModal, setShowTrailerModal] = useState(false);
+  const [reviewStats, setReviewStats] = useState<CommunityRatingStats | null>(null);
+  const [downloadBusy, setDownloadBusy] = useState(false);
+  const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -31,9 +42,10 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
       setShowTrailerModal(false);
       setActiveTab('overview');
       setSelectedSeason(0);
-      const cfg = await getStreamingConfig(movie.id);
+      setReviewStats(null);
+      const authResult = await fetchAuthorizedStreamingConfigResult(movie);
       if (mounted) {
-        setStreamingConfig(cfg);
+        setStreamingConfig(authResult.config);
         setLoadingStream(false);
       }
     }
@@ -86,6 +98,11 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
       : null;
 
   const effectivePrimaryPlayback = movie.type === 'tv' ? primaryTvPlayback : moviePlayback;
+  const isIncompatibleStream =
+    !loadingStream &&
+    !hasAuthorizedStream &&
+    effectivePrimaryPlayback?.streamType === 'unsupported' &&
+    Boolean(effectivePrimaryPlayback?.errorMessage);
   const isPrimaryExternalShare =
     Boolean(effectivePrimaryPlayback?.hasSource) &&
     (effectivePrimaryPlayback?.mode === 'terabox_share' ||
@@ -97,13 +114,12 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
       : effectivePrimaryPlayback?.providerName || 'Original Platform';
 
   const handlePrimaryWatch = () => {
-    if (!hasAuthorizedStream) return;
     if (movie.type === 'tv') {
       onClose();
       onPlay(movie, firstPlayableEp?.sIdx ?? 0, firstPlayableEp?.eIdx ?? 0);
     } else {
       onClose();
-      onPlay(movie);
+      onPlay(movie, 0, 0);
     }
   };
 
@@ -126,8 +142,8 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
               referrerPolicy="no-referrer"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#E50935]/20 to-[#09090D]">
-              <Film className="w-16 h-16 text-[#F04478]/50" />
+            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#7C3AED]/20 to-[#09090D]">
+              <Film className="w-16 h-16 text-[#A78BFA]/50" />
             </div>
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-[#09090D] via-[#09090D]/60 to-transparent" />
@@ -135,14 +151,14 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
           <button
             onClick={onClose}
             aria-label="Close modal"
-            className="absolute top-4 right-4 sm:top-6 sm:right-6 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-black/70 hover:bg-[#E50935] text-white backdrop-blur-md transition-colors border border-white/15"
+            className="absolute top-4 right-4 sm:top-6 sm:right-6 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-black/70 hover:bg-[#7C3AED] text-white backdrop-blur-md transition-colors border border-white/15"
           >
             <X className="w-5 h-5" />
           </button>
 
           <div className="absolute bottom-5 left-5 right-5 sm:bottom-6 sm:left-6 sm:right-6 flex flex-col gap-3">
             <div className="flex items-center gap-2.5 text-xs font-semibold text-[#B8B4BC] flex-wrap">
-              <span className="px-2.5 py-1 rounded bg-[#E50935] text-white uppercase tracking-wider text-[10px] font-bold">
+              <span className="px-2.5 py-1 rounded bg-[#7C3AED] text-white uppercase tracking-wider text-[10px] font-bold">
                 {movie.type === 'movie' ? 'Movie' : 'TV Series'}
               </span>
               <div className="flex items-center gap-1 text-amber-400">
@@ -175,33 +191,17 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
               <div className="min-h-[44px] flex items-center px-5 py-2.5 rounded-xl bg-white/5 text-[#B8B4BC] font-semibold text-xs border border-white/10">
                 Checking stream availability...
               </div>
-            ) : isPrimaryExternalShare ? (
-              <a
-                href={effectivePrimaryPlayback!.streamUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="cine-btn-primary px-6 py-3 rounded-xl text-white font-bold text-sm flex items-center gap-2 transition-all hover:scale-105"
-              >
-                <ExternalLink className="w-4 h-4" />
-                <span>
-                  {effectivePrimaryPlayback?.mode === 'terabox_share'
-                    ? 'Open in TeraBox'
-                    : `Open on ${externalProviderLabel}`}
-                </span>
-              </a>
-            ) : hasAuthorizedStream ? (
+            ) : isMovieUnreleased(movie, streamingConfig) || (!hasAuthorizedStream && !isIncompatibleStream) ? (
+              <NotifyMeButton movie={movie} size="default" showConfirmation />
+            ) : (
               <button
+                type="button"
                 onClick={handlePrimaryWatch}
-                className="cine-btn-primary px-6 py-3 rounded-xl text-white font-bold text-sm flex items-center gap-2 transition-all hover:scale-105"
+                className="cine-btn-primary px-6 py-3 rounded-xl text-white font-bold text-sm flex items-center gap-2 transition-all hover:scale-105 cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-white" />
                 <span>Watch Now</span>
               </button>
-            ) : (
-              <div className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#19151B] text-[#B8B4BC] font-semibold text-xs flex items-center gap-2 border border-white/10">
-                <VideoOff className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Streaming Not Available</span>
-              </div>
             )}
 
             {trailerEmbedUrl && (
@@ -209,7 +209,7 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
                 onClick={() => setShowTrailerModal(prev => !prev)}
                 className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white font-semibold text-sm flex items-center gap-2 border border-white/10 transition-colors"
               >
-                <Play className="w-4 h-4 text-[#F04478]" />
+                <Play className="w-4 h-4 text-[#A78BFA]" />
                 <span>{showTrailerModal ? 'Hide Trailer' : 'Watch Trailer'}</span>
               </button>
             )}
@@ -221,7 +221,102 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
               {saved ? <Check className="w-4 h-4 text-emerald-400" /> : <Bookmark className="w-4 h-4" />}
               <span>{saved ? 'In Watchlist' : 'Add to Watchlist'}</span>
             </button>
+
+            {!loadingStream && !isMovieUnreleased(movie, streamingConfig) && (hasAuthorizedStream || isIncompatibleStream) && (
+            <button
+              type="button"
+              disabled={downloadBusy}
+              data-testid="modal-download-button"
+              onClick={async () => {
+                setDownloadNotice(null);
+                const hasDownloadEntitlement =
+                  isAdmin || (Boolean(user) && isUniversalPremium && membership.hasDownloadAccess);
+                if (!hasDownloadEntitlement || !auth.currentUser) {
+                  openPremiumModal({ reason: 'download' });
+                  return;
+                }
+                setDownloadBusy(true);
+                try {
+                  const sObj =
+                    movie.type === 'tv' && firstPlayableEp && movie.seasons
+                      ? movie.seasons[firstPlayableEp.sIdx]
+                      : undefined;
+                  const eObj =
+                    sObj && firstPlayableEp
+                      ? sObj.episodes[firstPlayableEp.eIdx]
+                      : undefined;
+                  const idToken = await auth.currentUser.getIdToken();
+                  const res = await authorizeDownloadViaServer(
+                    {
+                      movieId: movie.id,
+                      seasonNumber: sObj?.seasonNumber,
+                      episodeNumber: eObj?.episodeNumber
+                    },
+                    idToken
+                  );
+                  if (!res.ok) {
+                    if (res.status === 401 || res.status === 403 || res.code === 'PREMIUM_REQUIRED') {
+                      void refreshMembership();
+                      openPremiumModal({ reason: 'download' });
+                    } else {
+                      setDownloadNotice(res.message);
+                    }
+                    return;
+                  }
+                  if (res.supported && res.downloadUrl) {
+                    const a = document.createElement('a');
+                    a.href = res.downloadUrl;
+                    if (res.method === 'direct') a.download = res.filename;
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                    a.style.display = 'none';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setDownloadNotice(
+                      res.method === 'google_drive'
+                        ? `Opening Google Drive download for ${movie.title}…`
+                        : `Starting download for ${movie.title}…`
+                    );
+                  } else {
+                    setDownloadNotice(
+                      res.reason || 'Download is not available for this title right now.'
+                    );
+                  }
+                } finally {
+                  setDownloadBusy(false);
+                }
+              }}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white font-semibold text-sm flex items-center gap-2 border border-white/10 transition-colors cursor-pointer"
+            >
+              {downloadBusy ? (
+                <Loader2 className="w-4 h-4 animate-spin text-[#A78BFA]" />
+              ) : (
+                <Download className="w-4 h-4 text-[#A78BFA]" />
+              )}
+              <span>
+                {downloadBusy
+                  ? 'Verifying…'
+                  : movie.type === 'tv'
+                    ? 'Download Series'
+                    : 'Download Movie'}
+              </span>
+            </button>
+            )}
           </div>
+
+          {downloadNotice && (
+            <div className="w-full px-3.5 py-2 rounded-xl bg-[#7C3AED]/15 border border-[#8B5CF6]/35 text-xs text-white flex items-center justify-between gap-2">
+              <span>{downloadNotice}</span>
+              <button
+                type="button"
+                onClick={() => setDownloadNotice(null)}
+                className="font-bold text-[#A78BFA] hover:underline shrink-0 cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
 
           {/* Navigation Tabs */}
           <div className="flex items-center gap-1.5 bg-[#09090D] p-1 rounded-xl border border-white/10 overflow-x-auto max-w-full">
@@ -247,9 +342,14 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
             </button>
             <button
               onClick={() => setActiveTab('reviews')}
-              className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${activeTab === 'reviews' ? 'cine-btn-primary text-white' : 'text-[#B8B4BC] hover:text-white'}`}
+              className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${activeTab === 'reviews' ? 'cine-btn-primary text-white' : 'text-[#B8B4BC] hover:text-white'}`}
             >
-              Reviews
+              <span>Reviews</span>
+              {reviewStats && reviewStats.totalReviews > 0 && (
+                <span className="font-mono tabular-nums text-[11px] opacity-90">
+                  ({reviewStats.totalReviews})
+                </span>
+              )}
             </button>
           </div>
         </div>
@@ -269,9 +369,9 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
 
         {/* Clear info banner for External Share Links vs Unavailable Streams */}
         {!loadingStream && isPrimaryExternalShare && (
-          <div className="mx-4 sm:mx-6 mt-5 p-4 rounded-2xl bg-[#19151B] border border-[#E50935]/30 text-[#B8B4BC] text-xs flex items-center justify-between gap-4 flex-wrap">
+          <div className="mx-4 sm:mx-6 mt-5 p-4 rounded-2xl bg-[#19151B] border border-[#7C3AED]/30 text-[#B8B4BC] text-xs flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-3">
-              <ExternalLink className="w-4 h-4 text-[#F04478] shrink-0" />
+              <ExternalLink className="w-4 h-4 text-[#A78BFA] shrink-0" />
               <span>
                 <strong className="text-white">{externalProviderLabel} Link Ready:</strong> This title uses an external share link and opens directly on {externalProviderLabel} for playback.
               </span>
@@ -307,7 +407,16 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
             <div className="flex items-center gap-3">
               <VideoOff className="w-4 h-4 text-amber-400 shrink-0" />
               <span>
-                <strong className="text-white">Streaming Not Available:</strong> No streaming or TeraBox link has been configured for &ldquo;{movie.title}&rdquo; yet.
+                {isIncompatibleStream ? (
+                  <>
+                    <strong className="text-white">Incompatible Video Link:</strong>{' '}
+                    {effectivePrimaryPlayback?.errorMessage}
+                  </>
+                ) : (
+                  <>
+                    <strong className="text-white">Streaming Not Available:</strong> No streaming or TeraBox link has been configured for &ldquo;{movie.title}&rdquo; yet.
+                  </>
+                )}
               </span>
             </div>
           </div>
@@ -347,7 +456,7 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
                 </div>
 
                 <div className="text-xs font-bold text-[#B8B4BC] uppercase tracking-wider pt-2">Match Score</div>
-                <div className="text-2xl font-extrabold text-[#F04478]">{movie.matchScore || 95}% Match for You</div>
+                <div className="text-2xl font-extrabold text-[#A78BFA]">{movie.matchScore || 95}% Match for You</div>
 
                 <div className="text-xs font-bold text-[#B8B4BC] uppercase tracking-wider pt-2">Streaming Status</div>
                 <div className="text-xs text-[#B8B4BC] font-mono">
@@ -360,6 +469,8 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
                         ? ` · ${moviePlayback.qualities.map(q => q.label).join(' / ')}`
                         : ''}
                     </span>
+                  ) : isIncompatibleStream ? (
+                    <span className="text-amber-300">Incompatible Link Format</span>
                   ) : (
                     <span className="text-amber-300">Streaming Not Available</span>
                   )}
@@ -401,7 +512,7 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
                         />
                       ) : (
                         <div className="w-28 h-16 rounded-xl bg-[#141017] flex items-center justify-center shrink-0">
-                          <Film className="w-5 h-5 text-[#F04478]/50" />
+                          <Film className="w-5 h-5 text-[#A78BFA]/50" />
                         </div>
                       )}
                       <div className="flex-1 min-w-0">
@@ -414,32 +525,17 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
                         <p className="text-xs text-slate-400 line-clamp-2 mt-1">{ep.synopsis}</p>
                       </div>
                       <div className="shrink-0">
-                        {epPlayback.hasSource &&
-                        (epPlayback.mode === 'terabox_share' || epPlayback.mode === 'external_share') &&
-                        epPlayback.streamUrl ? (
-                          <a
-                            href={epPlayback.streamUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="cine-btn-primary px-4 py-2 rounded-xl text-white text-xs font-bold inline-flex items-center gap-1.5"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                            <span>
-                              {epPlayback.mode === 'terabox_share'
-                                ? 'Open in TeraBox'
-                                : `Open on ${epPlayback.providerName || 'Platform'}`}
-                            </span>
-                          </a>
-                        ) : epPlayback.hasSource ? (
+                        {epPlayback.hasSource ? (
                           <button
+                            type="button"
                             onClick={() => {
                               onClose();
                               onPlay(movie, selectedSeason, epIdx);
                             }}
-                            className="cine-btn-primary px-4 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1.5"
+                            className="cine-btn-primary px-4 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                           >
                             <Play className="w-3.5 h-3.5 fill-white" />
-                            <span>Play</span>
+                            <span>Watch</span>
                           </button>
                         ) : (
                           <span className="px-3 py-1.5 rounded-xl bg-white/5 text-slate-400 text-[11px] font-mono border border-white/5 inline-flex items-center gap-1.5">
@@ -489,45 +585,7 @@ export const MovieDetailsModal: React.FC<MovieDetailsModalProps> = ({ movie, onC
           )}
 
           {activeTab === 'reviews' && (
-            <div className="flex flex-col gap-4">
-              {(movie.reviews || []).length === 0 ? (
-                <div className="text-xs text-slate-400 py-8 text-center">No viewer reviews yet.</div>
-              ) : (
-                (movie.reviews || []).map(rev => (
-                  <div key={rev.id} className="cine-card-glass p-4 rounded-2xl flex flex-col gap-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        {rev.avatar ? (
-                          <img
-                            src={rev.avatar}
-                            alt={rev.author}
-                            width={36}
-                            height={36}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-9 h-9 rounded-xl object-cover shrink-0"
-                            referrerPolicy="no-referrer"
-                          />
-                        ) : (
-                          <div className="w-9 h-9 rounded-xl bg-white/5 flex items-center justify-center text-xs font-bold text-slate-400 shrink-0">
-                            {rev.author?.[0] || '?'}
-                          </div>
-                        )}
-                        <div>
-                          <h4 className="text-sm font-bold text-white">{rev.author}</h4>
-                          <span className="text-[10px] text-slate-400">{rev.date}</span>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1 text-amber-400 text-xs font-bold">
-                        <Star className="w-3.5 h-3.5 fill-amber-400" />
-                        <span>{rev.rating}</span>
-                      </div>
-                    </div>
-                    <p className="text-sm text-slate-300">{rev.comment}</p>
-                  </div>
-                ))
-              )}
-            </div>
+            <MovieReviewsSection movie={movie} onStatsUpdate={setReviewStats} />
           )}
         </div>
 

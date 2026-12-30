@@ -194,20 +194,20 @@ const SearchableLanguageSelect: React.FC<SearchableLanguageSelectProps> = ({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full bg-[#09090D] border rounded-xl px-4 py-3 text-sm text-left flex items-center justify-between gap-2 transition-colors focus:outline-none ${
+        className={`w-full cv-admin-input rounded-xl px-4 py-3 text-sm text-left flex items-center justify-between gap-2 transition-colors focus:outline-none ${
           hasError
             ? 'border-red-500/70 focus:border-red-500'
             : isOpen
-              ? 'border-[#E50935]'
-              : 'border-white/15 hover:border-white/30'
+              ? 'border-[#8B5CF6]'
+              : 'hover:border-[#8B5CF6]/50'
         }`}
       >
-        <span className={value ? 'text-white font-medium' : 'text-[#B8B4BC]/60'}>
+        <span className={value ? 'cv-admin-text-main font-medium' : 'cv-admin-text-muted opacity-65'}>
           {value || 'Select language (e.g. Hindi, Urdu, English, Korean)...'}
         </span>
         <ChevronDown
-          className={`w-4 h-4 text-[#B8B4BC] shrink-0 transition-transform duration-150 ${
-            isOpen ? 'rotate-180 text-white' : ''
+          className={`w-4 h-4 cv-admin-text-muted shrink-0 transition-transform duration-150 ${
+            isOpen ? 'rotate-180 text-[#8B5CF6]' : ''
           }`}
         />
       </button>
@@ -215,23 +215,23 @@ const SearchableLanguageSelect: React.FC<SearchableLanguageSelectProps> = ({
       {isOpen && (
         <div
           role="listbox"
-          className="absolute z-40 left-0 right-0 mt-1.5 rounded-2xl bg-[#120F18] border border-white/15 shadow-2xl overflow-hidden"
+          className="absolute z-40 left-0 right-0 mt-1.5 rounded-2xl cv-admin-card border shadow-2xl overflow-hidden"
         >
-          <div className="p-2.5 border-b border-white/10 bg-[#0B0910] flex items-center gap-2">
-            <Search className="w-3.5 h-3.5 text-[#B8B4BC] shrink-0" />
+          <div className="p-2.5 border-b border-white/10 cv-admin-surface flex items-center gap-2">
+            <Search className="w-3.5 h-3.5 cv-admin-text-muted shrink-0" />
             <input
               ref={searchInputRef}
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search or type custom language..."
-              className="w-full bg-transparent text-xs text-white placeholder-[#B8B4BC]/55 focus:outline-none"
+              className="w-full bg-transparent text-xs cv-admin-text-main placeholder:text-slate-400 focus:outline-none"
             />
             {searchTerm && (
               <button
                 type="button"
                 onClick={() => setSearchTerm('')}
-                className="p-0.5 text-[#B8B4BC] hover:text-white"
+                className="p-0.5 cv-admin-text-muted hover:text-[#8B5CF6]"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -250,12 +250,12 @@ const SearchableLanguageSelect: React.FC<SearchableLanguageSelectProps> = ({
                   onClick={() => handleSelect(lang)}
                   className={`w-full px-3.5 py-2 text-xs text-left flex items-center justify-between transition-colors ${
                     selected
-                      ? 'bg-[#E50935]/20 text-white font-bold'
-                      : 'text-[#D6D2DC] hover:bg-white/10 hover:text-white'
+                      ? 'bg-[#6366F1]/20 text-[#8B5CF6] font-bold'
+                      : 'cv-admin-text-main hover:bg-[#6366F1]/10'
                   }`}
                 >
                   <span>{lang}</span>
-                  {selected && <Check className="w-3.5 h-3.5 text-[#E50935]" />}
+                  {selected && <Check className="w-3.5 h-3.5 text-[#8B5CF6]" />}
                 </button>
               );
             })}
@@ -264,7 +264,7 @@ const SearchableLanguageSelect: React.FC<SearchableLanguageSelectProps> = ({
               <button
                 type="button"
                 onClick={() => handleSelect(trimmedSearch)}
-                className="w-full px-3.5 py-2.5 text-xs text-left text-emerald-300 hover:bg-emerald-500/15 border-t border-white/10 flex items-center justify-between gap-2 font-semibold"
+                className="w-full px-3.5 py-2.5 text-xs text-left text-emerald-400 hover:bg-emerald-500/15 border-t border-white/10 flex items-center justify-between gap-2 font-semibold"
               >
                 <span>Use &ldquo;{trimmedSearch}&rdquo;</span>
                 <Plus className="w-3.5 h-3.5 shrink-0" />
@@ -272,7 +272,7 @@ const SearchableLanguageSelect: React.FC<SearchableLanguageSelectProps> = ({
             )}
 
             {filteredLanguages.length === 0 && !trimmedSearch && (
-              <div className="px-3.5 py-3 text-xs text-[#B8B4BC] text-center">
+              <div className="px-3.5 py-3 text-xs cv-admin-text-muted text-center">
                 No languages found.
               </div>
             )}
@@ -689,8 +689,13 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
         summary: `${draft.isNew ? 'Created' : 'Replaced/Updated'} Hero Banner "${saved.title}" (${saved.language}, ${saved.status})`
       });
 
+      const nextOrder =
+        Math.max(
+          saved.order,
+          ...banners.map((b) => (Number.isFinite(b.order) ? b.order : 0))
+        ) + 1;
       setIsFormOpen(false);
-      setDraft(createEmptyDraft(banners.length + 1));
+      setDraft(createEmptyDraft(nextOrder));
       setFeedback({
         type: 'success',
         text:
@@ -783,8 +788,13 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
         summary: `Removed Hero Banner "${deletingBanner.title}"`
       });
       if (isFormOpen && draft.id === deletingBanner.id) {
+        const remaining = banners.filter((b) => b.id !== deletingBanner.id);
+        const nextOrder =
+          remaining.length > 0
+            ? Math.max(...remaining.map((b) => (Number.isFinite(b.order) ? b.order : 0))) + 1
+            : 0;
         setIsFormOpen(false);
-        setDraft(createEmptyDraft(Math.max(0, banners.length - 1)));
+        setDraft(createEmptyDraft(nextOrder));
       }
       setFeedback({
         type: 'success',
@@ -806,15 +816,15 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
   const previewScore = Number(draft.imdbRating) > 0 ? Math.min(10, Number(draft.imdbRating)) : 0;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 font-inter">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
-            <ImageIcon className="w-6 h-6 text-[#E50935]" />
+          <h2 className="text-2xl font-bold font-space-grotesk cv-admin-text-main tracking-tight flex items-center gap-2.5">
+            <ImageIcon className="w-6 h-6 text-[#8B5CF6]" />
             <span>Hero Banner Management</span>
           </h2>
-          <p className="text-xs text-[#B8B4BC] mt-1">
+          <p className="text-xs cv-admin-text-muted mt-1">
             Manage every Hero Banner shown on the homepage ({activeCount} active · {banners.length} total). Edit details, set languages, upload custom artwork, reorder slides, or add new banners with instant updates.
           </p>
         </div>
@@ -822,7 +832,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
         <button
           type="button"
           onClick={handleStartNew}
-          className="px-4 py-2.5 rounded-xl cine-btn-primary text-white text-xs font-bold flex items-center gap-2 self-start sm:self-auto shrink-0 shadow-lg shadow-[#E50935]/25 transition-all"
+          className="px-4 py-2.5 rounded-xl cv-admin-btn-primary text-white text-xs font-bold flex items-center gap-2 self-start sm:self-auto shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Add Hero Banner</span>
@@ -830,7 +840,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
       </div>
 
       {isAutoImporting && (
-        <div className="p-4 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 text-xs flex items-center gap-2.5">
+        <div className="p-4 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs flex items-center gap-2.5">
           <Loader2 className="w-4 h-4 animate-spin shrink-0" />
           <span>Detecting and importing your existing website Hero Banners into the management list...</span>
         </div>
@@ -841,8 +851,8 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
           role="alert"
           className={`p-4 rounded-2xl border text-xs flex items-center justify-between gap-3 ${
             feedback.type === 'success'
-              ? 'bg-emerald-600/15 border-emerald-500/35 text-emerald-300'
-              : 'bg-red-600/15 border-red-500/35 text-red-300'
+              ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
+              : 'bg-red-500/15 border-red-500/35 text-red-400'
           }`}
         >
           <div className="flex items-center gap-2">
@@ -867,18 +877,18 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
       {isFormOpen && (
         <div
           ref={formContainerRef}
-          className="p-5 sm:p-6 rounded-3xl bg-[#141017] border border-white/15 shadow-2xl flex flex-col gap-6"
+          className="p-5 sm:p-6 rounded-3xl cv-admin-card shadow-2xl flex flex-col gap-6"
         >
           <div className="flex items-center justify-between gap-3 flex-wrap border-b border-white/10 pb-4">
             <div>
-              <h3 className="text-base sm:text-lg font-extrabold text-white">
+              <h3 className="text-base sm:text-lg font-bold font-space-grotesk cv-admin-text-main">
                 {draft.isNew
                   ? 'Add New Hero Banner'
                   : draft.isReplaceMode
                     ? `Replace Hero Banner: ${draft.title || 'Untitled'}`
                     : `Edit Hero Banner: ${draft.title || 'Untitled'}`}
               </h3>
-              <p className="text-[11px] text-[#B8B4BC] mt-0.5">
+              <p className="text-[11px] cv-admin-text-muted mt-0.5">
                 All changes publish immediately to the public Hero Banner when Active.
               </p>
             </div>
@@ -889,7 +899,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                 setIsFormOpen(false);
                 setFieldErrors({});
               }}
-              className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-[#B8B4BC] hover:text-white flex items-center gap-1.5 transition-colors"
+              className="px-3 py-1.5 rounded-xl cv-admin-btn-secondary text-xs font-semibold flex items-center gap-1.5"
             >
               <X className="w-3.5 h-3.5" />
               <span>Close</span>
@@ -898,17 +908,17 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
 
           {/* Live 3:1 Homepage Banner Preview */}
           <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between text-xs font-bold text-white">
+            <div className="flex items-center justify-between text-xs font-bold cv-admin-text-main">
               <span className="flex items-center gap-1.5">
-                <Eye className="w-3.5 h-3.5 text-[#E50935]" />
+                <Eye className="w-3.5 h-3.5 text-[#8B5CF6]" />
                 <span>Live Homepage Banner Preview</span>
               </span>
-              <span className="text-[11px] font-normal text-[#B8B4BC]">
+              <span className="text-[11px] font-normal cv-admin-text-muted">
                 {draft.status === 'published' ? 'Active (Live on Homepage)' : 'Inactive (Hidden)'}
               </span>
             </div>
 
-            <div className="relative w-full aspect-[3/1] min-h-[200px] rounded-2xl overflow-hidden bg-[#06050B] border border-white/15 flex flex-col justify-end shadow-2xl">
+            <div className="cv-admin-keep-white relative w-full aspect-[3/1] min-h-[200px] rounded-2xl overflow-hidden bg-[#06050B] border border-white/15 flex flex-col justify-end shadow-2xl">
               <div
                 className="pointer-events-none absolute -top-10 left-8 w-56 h-56 rounded-full blur-[90px] opacity-30 transition-colors duration-500"
                 style={{ backgroundColor: previewTheme.nebulaLeft }}
@@ -1024,8 +1034,8 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
           {/* 1. Banner / Movie Name + 2. Language */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="hero-banner-title" className="text-xs font-bold text-white uppercase tracking-wider">
-                1. Banner / Movie Name <span className="text-[#E50935]">*</span>
+              <label htmlFor="hero-banner-title" className="text-xs font-bold cv-admin-text-muted uppercase tracking-wider">
+                1. Banner / Movie Name <span className="text-[#8B5CF6]">*</span>
               </label>
               <input
                 id="hero-banner-title"
@@ -1039,7 +1049,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                   }
                 }}
                 placeholder="Enter movie or banner title..."
-                className="bg-[#09090D] border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
+                className="cv-admin-input rounded-xl px-4 py-3 text-sm"
               />
               {fieldErrors.title && (
                 <span className="text-xs text-red-400 flex items-center gap-1.5">
@@ -1050,8 +1060,8 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="hero-banner-language" className="text-xs font-bold text-white uppercase tracking-wider">
-                2. Language <span className="text-[#E50935]">*</span>
+              <label htmlFor="hero-banner-language" className="text-xs font-bold cv-admin-text-muted uppercase tracking-wider">
+                2. Language <span className="text-[#8B5CF6]">*</span>
               </label>
               <SearchableLanguageSelect
                 id="hero-banner-language"
@@ -1070,7 +1080,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                   <span>{fieldErrors.language}</span>
                 </span>
               ) : (
-                <span className="text-[11px] text-[#B8B4BC]">
+                <span className="text-[11px] cv-admin-text-muted">
                   Displayed automatically as plain small text in the Hero Banner metadata row.
                 </span>
               )}
@@ -1081,15 +1091,15 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
           <div
             ref={imageUploadRef}
             className={`flex flex-col gap-1.5 rounded-2xl transition-all ${
-              draft.isReplaceMode ? 'ring-2 ring-[#E50935]/70 p-2 bg-[#E50935]/5' : ''
+              draft.isReplaceMode ? 'ring-2 ring-[#8B5CF6]/70 p-2 bg-[#8B5CF6]/5' : ''
             }`}
           >
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <label className="text-xs font-bold text-white uppercase tracking-wider">
-                3. Poster / Banner Image <span className="text-[#E50935]">*</span>
+              <label className="text-xs font-bold cv-admin-text-muted uppercase tracking-wider">
+                3. Poster / Banner Image <span className="text-[#8B5CF6]">*</span>
               </label>
               {draft.isReplaceMode && (
-                <span className="text-[11px] font-semibold text-[#F04478]">
+                <span className="text-[11px] font-semibold text-[#8B5CF6]">
                   Click &ldquo;Replace Image&rdquo; below to upload new artwork directly from your device.
                 </span>
               )}
@@ -1120,7 +1130,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
 
           {/* 4. Description */}
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="hero-banner-description" className="text-xs font-bold text-white uppercase tracking-wider">
+            <label htmlFor="hero-banner-description" className="text-xs font-bold cv-admin-text-muted uppercase tracking-wider">
               4. Description
             </label>
             <textarea
@@ -1129,15 +1139,15 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
               value={draft.description}
               onChange={(e) => setDraft((prev) => ({ ...prev, description: e.target.value }))}
               placeholder="Short cinematic description shown on the Hero Banner..."
-              className="bg-[#09090D] border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935] resize-y"
+              className="cv-admin-input rounded-xl px-4 py-3 text-sm resize-y"
             />
           </div>
 
           {/* 5. Release Year + 6. Rating + 7. Age Rating + 8. Genre */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="hero-banner-year" className="text-xs font-bold text-white uppercase tracking-wider">
-                5. Release Year <span className="text-[10px] font-normal text-[#B8B4BC]">(Optional)</span>
+              <label htmlFor="hero-banner-year" className="text-xs font-bold cv-admin-text-muted uppercase tracking-wider">
+                5. Release Year <span className="text-[10px] font-normal opacity-75">(Optional)</span>
               </label>
               <input
                 id="hero-banner-year"
@@ -1147,13 +1157,13 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                 value={draft.releaseYear}
                 onChange={(e) => setDraft((prev) => ({ ...prev, releaseYear: e.target.value }))}
                 placeholder="e.g. 2025"
-                className="bg-[#09090D] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
+                className="cv-admin-input rounded-xl px-4 py-2.5 text-sm"
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="hero-banner-rating" className="text-xs font-bold text-white uppercase tracking-wider">
-                6. Rating <span className="text-[10px] font-normal text-[#B8B4BC]">(Optional)</span>
+              <label htmlFor="hero-banner-rating" className="text-xs font-bold cv-admin-text-muted uppercase tracking-wider">
+                6. Rating <span className="text-[10px] font-normal opacity-75">(Optional)</span>
               </label>
               <input
                 id="hero-banner-rating"
@@ -1164,13 +1174,13 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                 value={draft.imdbRating}
                 onChange={(e) => setDraft((prev) => ({ ...prev, imdbRating: e.target.value }))}
                 placeholder="e.g. 8.5"
-                className="bg-[#09090D] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
+                className="cv-admin-input rounded-xl px-4 py-2.5 text-sm"
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="hero-banner-age-rating" className="text-xs font-bold text-white uppercase tracking-wider">
-                7. Age Rating <span className="text-[10px] font-normal text-[#B8B4BC]">(Optional)</span>
+              <label htmlFor="hero-banner-age-rating" className="text-xs font-bold cv-admin-text-muted uppercase tracking-wider">
+                7. Age Rating <span className="text-[10px] font-normal opacity-75">(Optional)</span>
               </label>
               <input
                 id="hero-banner-age-rating"
@@ -1178,13 +1188,13 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                 value={draft.ageRating}
                 onChange={(e) => setDraft((prev) => ({ ...prev, ageRating: e.target.value }))}
                 placeholder="e.g. PG-13, U/A, TV-MA"
-                className="bg-[#09090D] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
+                className="cv-admin-input rounded-xl px-4 py-2.5 text-sm"
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="hero-banner-genre" className="text-xs font-bold text-white uppercase tracking-wider">
-                8. Genre <span className="text-[10px] font-normal text-[#B8B4BC]">(Optional)</span>
+              <label htmlFor="hero-banner-genre" className="text-xs font-bold cv-admin-text-muted uppercase tracking-wider">
+                8. Genre <span className="text-[10px] font-normal opacity-75">(Optional)</span>
               </label>
               <input
                 id="hero-banner-genre"
@@ -1192,7 +1202,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                 value={draft.genreText}
                 onChange={(e) => setDraft((prev) => ({ ...prev, genreText: e.target.value }))}
                 placeholder="e.g. Action, Sci-Fi"
-                className="bg-[#09090D] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
+                className="cv-admin-input rounded-xl px-4 py-2.5 text-sm"
               />
             </div>
           </div>
@@ -1200,8 +1210,8 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
           {/* 9. Watch Now URL + 10. More Info URL */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="hero-banner-watch-url" className="text-xs font-bold text-white uppercase tracking-wider">
-                9. Watch Now URL <span className="text-[10px] font-normal text-[#B8B4BC]">(Optional)</span>
+              <label htmlFor="hero-banner-watch-url" className="text-xs font-bold cv-admin-text-muted uppercase tracking-wider">
+                9. Watch Now URL <span className="text-[10px] font-normal opacity-75">(Optional)</span>
               </label>
               <input
                 id="hero-banner-watch-url"
@@ -1209,13 +1219,13 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                 value={draft.watchUrl}
                 onChange={(e) => setDraft((prev) => ({ ...prev, watchUrl: e.target.value }))}
                 placeholder="https://... or /movie/slug (optional)"
-                className="bg-[#09090D] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
+                className="cv-admin-input rounded-xl px-4 py-2.5 text-sm"
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="hero-banner-info-url" className="text-xs font-bold text-white uppercase tracking-wider">
-                10. More Info URL <span className="text-[10px] font-normal text-[#B8B4BC]">(Optional)</span>
+              <label htmlFor="hero-banner-info-url" className="text-xs font-bold cv-admin-text-muted uppercase tracking-wider">
+                10. More Info URL <span className="text-[10px] font-normal opacity-75">(Optional)</span>
               </label>
               <input
                 id="hero-banner-info-url"
@@ -1223,7 +1233,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                 value={draft.moreInfoUrl}
                 onChange={(e) => setDraft((prev) => ({ ...prev, moreInfoUrl: e.target.value }))}
                 placeholder="https://... or /movie/slug (optional)"
-                className="bg-[#09090D] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white placeholder-[#B8B4BC]/60 focus:outline-none focus:border-[#E50935]"
+                className="cv-admin-input rounded-xl px-4 py-2.5 text-sm"
               />
             </div>
           </div>
@@ -1233,16 +1243,16 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="hero-banner-linked-movie"
-                className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5"
+                className="text-xs font-bold cv-admin-text-muted uppercase tracking-wider flex items-center gap-1.5"
               >
-                <Link2 className="w-3.5 h-3.5 text-[#E50935]" />
+                <Link2 className="w-3.5 h-3.5 text-[#8B5CF6]" />
                 <span>11. Link Movie / Watchlist Integration</span>
               </label>
               <select
                 id="hero-banner-linked-movie"
                 value={draft.linkedMovieId}
                 onChange={(e) => handleLinkCatalogChange(e.target.value)}
-                className="bg-[#09090D] border border-white/15 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#E50935]"
+                className="cv-admin-input rounded-xl px-4 py-2.5 text-xs"
               >
                 <option value="">None (Standalone Hero Banner)</option>
                 {catalogOptions.map((item) => (
@@ -1251,23 +1261,23 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                   </option>
                 ))}
               </select>
-              <span className="text-[11px] text-[#B8B4BC]">
+              <span className="text-[11px] cv-admin-text-muted">
                 Preserves Watchlist, built-in player, and More Info modal when linked to a catalog title.
               </span>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-bold text-white uppercase tracking-wider">
+              <span className="text-xs font-bold cv-admin-text-muted uppercase tracking-wider">
                 12. Visibility Status
               </span>
-              <div className="flex items-center gap-2 p-1.5 rounded-xl bg-[#09090D] border border-white/15">
+              <div className="flex items-center gap-2 p-1.5 rounded-xl cv-admin-input">
                 <button
                   type="button"
                   onClick={() => setDraft((prev) => ({ ...prev, status: 'published' }))}
                   className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                     draft.status === 'published'
-                      ? 'bg-emerald-600/25 border border-emerald-500/40 text-emerald-200'
-                      : 'text-[#B8B4BC] hover:text-white'
+                      ? 'cv-admin-btn-success'
+                      : 'cv-admin-text-muted hover:text-[#8B5CF6]'
                   }`}
                 >
                   <Globe className="w-3.5 h-3.5" />
@@ -1278,15 +1288,15 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                   onClick={() => setDraft((prev) => ({ ...prev, status: 'draft' }))}
                   className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                     draft.status === 'draft'
-                      ? 'bg-amber-600/25 border border-amber-500/40 text-amber-200'
-                      : 'text-[#B8B4BC] hover:text-white'
+                      ? 'cv-admin-btn-warning'
+                      : 'cv-admin-text-muted hover:text-[#8B5CF6]'
                   }`}
                 >
                   <EyeOff className="w-3.5 h-3.5" />
                   <span>Inactive</span>
                 </button>
               </div>
-              <span className="text-[11px] text-[#B8B4BC]">
+              <span className="text-[11px] cv-admin-text-muted">
                 Active banners appear immediately in the public Hero Banner carousel.
               </span>
             </div>
@@ -1301,7 +1311,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                   const current = banners.find((b) => b.id === draft.id);
                   if (current) setDeletingBanner(current);
                 }}
-                className="px-4 py-2.5 rounded-xl bg-red-600/15 hover:bg-red-600/25 border border-red-500/30 text-red-300 text-xs font-bold flex items-center gap-1.5 mr-auto transition-colors"
+                className="px-4 py-2.5 rounded-xl cv-admin-btn-danger text-xs font-bold flex items-center gap-1.5 mr-auto"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Remove Banner</span>
@@ -1314,7 +1324,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                 setIsFormOpen(false);
                 setFieldErrors({});
               }}
-              className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-[#B8B4BC] hover:text-white text-xs font-semibold transition-colors"
+              className="px-4 py-2.5 rounded-xl cv-admin-btn-secondary text-xs font-semibold"
             >
               Cancel
             </button>
@@ -1323,7 +1333,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
               type="button"
               disabled={isSaving || uploadState.uploading}
               onClick={() => void handleSave(draft.status)}
-              className="px-6 py-2.5 rounded-xl cine-btn-primary text-white text-xs font-bold flex items-center gap-2 transition-all disabled:opacity-50"
+              className="px-6 py-2.5 rounded-xl cv-admin-btn-primary text-white text-xs font-bold flex items-center gap-2 disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
               <span>
@@ -1341,34 +1351,34 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
       )}
 
       {/* Hero Banner Management List */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-[#141017] border border-white/10 flex flex-col gap-4">
+      <div className="p-5 sm:p-6 rounded-3xl cv-admin-card flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div>
-            <h3 className="text-base font-extrabold text-white">
+            <h3 className="text-base font-bold font-space-grotesk cv-admin-text-main">
               Hero Banners ({banners.length})
             </h3>
-            <p className="text-[11px] text-[#B8B4BC] mt-0.5">
+            <p className="text-[11px] cv-admin-text-muted mt-0.5">
               {activeCount} active in homepage rotation · Use arrows to reorder, click status to activate/deactivate, or edit/replace/remove any banner.
             </p>
           </div>
         </div>
 
         {loadingBanners ? (
-          <div className="py-10 text-center text-xs text-[#B8B4BC] flex items-center justify-center gap-2">
-            <Loader2 className="w-4 h-4 animate-spin text-[#E50935]" />
+          <div className="py-10 text-center text-xs cv-admin-text-muted flex items-center justify-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-[#8B5CF6]" />
             <span>Loading Hero Banners...</span>
           </div>
         ) : banners.length === 0 ? (
-          <div className="py-12 px-4 rounded-2xl bg-[#09090D] border border-dashed border-white/15 text-center flex flex-col items-center gap-3">
-            <ImageIcon className="w-8 h-8 text-white/25" />
-            <div className="text-sm font-bold text-white">No Hero Banners in list yet</div>
-            <p className="text-xs text-[#B8B4BC] max-w-md">
+          <div className="py-12 px-4 rounded-2xl cv-admin-surface border border-dashed text-center flex flex-col items-center gap-3">
+            <ImageIcon className="w-8 h-8 cv-admin-text-muted opacity-40" />
+            <div className="text-sm font-bold font-space-grotesk cv-admin-text-main">No Hero Banners in list yet</div>
+            <p className="text-xs cv-admin-text-muted max-w-md">
               Click &ldquo;Add Hero Banner&rdquo; to upload artwork, set the movie name, language, and description, and activate it on the homepage.
             </p>
             <button
               type="button"
               onClick={handleStartNew}
-              className="px-4 py-2 rounded-xl cine-btn-primary text-white text-xs font-bold flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl cv-admin-btn-primary text-white text-xs font-bold flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
               <span>Add Hero Banner</span>
@@ -1409,12 +1419,12 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
               return (
                 <div
                   key={banner.id}
-                  className={`rounded-2xl bg-[#09090D] border p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center gap-4 transition-all ${
-                    isEditingThis ? 'border-[#E50935] shadow-lg shadow-[#E50935]/15' : 'border-white/10 hover:border-white/20'
+                  className={`rounded-2xl cv-admin-surface border p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center gap-4 transition-all ${
+                    isEditingThis ? 'border-[#8B5CF6] shadow-lg shadow-indigo-500/15' : 'hover:border-[#8B5CF6]/40'
                   }`}
                 >
                   {/* Poster / Banner Thumbnail Preview */}
-                  <div className="relative w-full lg:w-64 aspect-[3/1] rounded-xl bg-black overflow-hidden shrink-0 border border-white/10">
+                  <div className="cv-admin-keep-white relative w-full lg:w-64 aspect-[3/1] rounded-xl bg-black overflow-hidden shrink-0 border border-white/10">
                     <img
                       src={getOptimizedImageUrl(banner.heroBannerUrl, 720)}
                       alt={banner.title}
@@ -1431,7 +1441,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                   <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                     <div className="flex items-center gap-2.5 flex-wrap">
                       <h4
-                        className="text-base sm:text-lg text-white leading-tight truncate max-w-full"
+                        className="text-base sm:text-lg cv-admin-text-main leading-tight truncate max-w-full"
                         style={{
                           fontFamily: LOCKED_HERO_FONT_FAMILY,
                           fontWeight: LOCKED_HERO_FONT_WEIGHT,
@@ -1447,8 +1457,8 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                         title="Click to toggle Active / Inactive status"
                         className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-colors ${
                           isInactive
-                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/35 hover:bg-amber-500/25'
-                            : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35 hover:bg-emerald-500/25'
+                            ? 'cv-admin-btn-warning'
+                            : 'cv-admin-btn-success'
                         }`}
                       >
                         {isInactive ? <EyeOff className="w-3 h-3" /> : <Globe className="w-3 h-3" />}
@@ -1456,19 +1466,19 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                       </button>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#D6D2DC]">
-                      <span className="font-semibold text-white">
-                        Language: <span className="text-[#B8B4BC] font-normal">{displayLanguage || 'Not set'}</span>
+                    <div className="flex flex-wrap items-center gap-2 text-xs cv-admin-text-muted">
+                      <span className="font-semibold cv-admin-text-main">
+                        Language: <span className="cv-admin-text-muted font-normal">{displayLanguage || 'Not set'}</span>
                       </span>
                       {displayYear > 0 && (
                         <>
-                          <span className="text-white/25">·</span>
-                          <span className="tabular-nums text-[#B8B4BC]">{displayYear}</span>
+                          <span className="opacity-35">·</span>
+                          <span className="tabular-nums">{displayYear}</span>
                         </>
                       )}
                       {displayScore > 0 && (
                         <>
-                          <span className="text-white/25">·</span>
+                          <span className="opacity-35">·</span>
                           <span className="inline-flex items-center gap-1 text-amber-400 font-semibold tabular-nums">
                             <Star className="w-3 h-3 fill-amber-400" />
                             <span>{displayScore.toFixed(1)}</span>
@@ -1477,15 +1487,15 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                       )}
                       {displayAgeRating && (
                         <>
-                          <span className="text-white/25">·</span>
-                          <span className="px-1.5 py-0.5 rounded bg-white/5 border border-white/15 text-[10px] font-bold uppercase text-white/85">
+                          <span className="opacity-35">·</span>
+                          <span className="px-1.5 py-0.5 rounded cv-admin-input text-[10px] font-bold uppercase">
                             {displayAgeRating}
                           </span>
                         </>
                       )}
                       {banner.genres.length > 0 && (
                         <>
-                          <span className="text-white/25">·</span>
+                          <span className="opacity-35">·</span>
                           <span className="font-medium truncate" style={{ color: cardTheme.line2Color }}>
                             {banner.genres.join(' · ')}
                           </span>
@@ -1494,7 +1504,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                     </div>
 
                     {(banner.description || linked?.synopsis) && (
-                      <p className="text-xs text-[#B8B4BC] line-clamp-1">
+                      <p className="text-xs cv-admin-text-muted line-clamp-1">
                         {banner.description !== undefined ? banner.description : linked?.synopsis}
                       </p>
                     )}
@@ -1509,7 +1519,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                         onClick={() => void handleMoveOrder(index, -1)}
                         aria-label={`Move ${banner.title} up`}
                         title="Move Up"
-                        className="p-2 rounded-xl bg-white/5 hover:bg-white/15 disabled:opacity-30 disabled:pointer-events-none text-white border border-white/10 transition-colors"
+                        className="p-2 rounded-xl cv-admin-btn-secondary disabled:opacity-30 disabled:pointer-events-none"
                       >
                         <ArrowUp className="w-3.5 h-3.5" />
                       </button>
@@ -1519,7 +1529,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                         onClick={() => void handleMoveOrder(index, 1)}
                         aria-label={`Move ${banner.title} down`}
                         title="Move Down"
-                        className="p-2 rounded-xl bg-white/5 hover:bg-white/15 disabled:opacity-30 disabled:pointer-events-none text-white border border-white/10 transition-colors"
+                        className="p-2 rounded-xl cv-admin-btn-secondary disabled:opacity-30 disabled:pointer-events-none"
                       >
                         <ArrowDown className="w-3.5 h-3.5" />
                       </button>
@@ -1528,7 +1538,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                     <button
                       type="button"
                       onClick={() => handleEditBanner(banner)}
-                      className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                      className="px-3 py-2 rounded-xl cv-admin-btn-secondary text-xs font-semibold flex items-center gap-1.5"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Edit</span>
@@ -1537,7 +1547,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                     <button
                       type="button"
                       onClick={() => handleReplaceBanner(banner)}
-                      className="px-3 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 text-indigo-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                      className="px-3 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 text-indigo-400 text-xs font-semibold flex items-center gap-1.5 transition-colors"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       <span>Replace</span>
@@ -1547,7 +1557,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                       type="button"
                       onClick={() => setDeletingBanner(banner)}
                       aria-label={`Remove ${banner.title}`}
-                      className="px-3 py-2 rounded-xl bg-red-600/15 hover:bg-red-600/25 border border-red-500/30 text-red-300 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                      className="px-3 py-2 rounded-xl cv-admin-btn-danger text-xs font-semibold flex items-center gap-1.5"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Remove</span>
@@ -1562,14 +1572,14 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
 
       {/* Confirm Removal Modal */}
       {deletingBanner && (
-        <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-sm bg-[#141017] rounded-3xl border border-red-500/30 p-6 flex flex-col gap-4 shadow-2xl">
-            <div className="w-12 h-12 rounded-2xl bg-red-600/20 text-red-400 flex items-center justify-center mx-auto">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xl flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="w-full max-w-sm cv-admin-card rounded-3xl p-6 flex flex-col gap-4 shadow-2xl">
+            <div className="w-12 h-12 rounded-2xl bg-red-500/15 text-red-400 flex items-center justify-center mx-auto">
               <AlertCircle className="w-6 h-6" />
             </div>
             <div className="text-center">
-              <h4 className="text-lg font-bold text-white">Remove Hero Banner?</h4>
-              <p className="text-xs text-[#B8B4BC] mt-1">
+              <h4 className="text-lg font-bold font-space-grotesk cv-admin-text-main">Remove Hero Banner?</h4>
+              <p className="text-xs cv-admin-text-muted mt-1">
                 This will immediately remove &ldquo;{deletingBanner.title}&rdquo; from the public Hero Banner without deleting any catalog movies.
               </p>
             </div>
@@ -1578,7 +1588,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setDeletingBanner(null)}
-                className="py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white text-xs font-semibold"
+                className="py-2.5 rounded-xl cv-admin-btn-secondary text-xs font-semibold"
               >
                 Cancel
               </button>
@@ -1586,7 +1596,7 @@ export const AdminHeroBanners: React.FC<AdminHeroBannersProps> = ({
                 type="button"
                 disabled={isDeleting}
                 onClick={() => void handleConfirmDelete()}
-                className="py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold shadow-lg shadow-red-600/30 disabled:opacity-50"
+                className="py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white cv-admin-keep-white text-xs font-bold shadow-lg shadow-red-600/30 disabled:opacity-50"
               >
                 {isDeleting ? 'Removing...' : 'Remove'}
               </button>

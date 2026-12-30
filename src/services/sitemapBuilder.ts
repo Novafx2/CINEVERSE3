@@ -10,6 +10,8 @@ import {
 } from '../data/seoKeywords';
 import { isPublishedContent } from './searchService';
 
+import { CINEVERSE_CATEGORIES, getMoviesForCategory } from '../utils/smartCategories';
+
 export interface FirebaseConfigSubset {
   projectId: string;
   firestoreDatabaseId?: string;
@@ -26,8 +28,14 @@ function escapeXml(value: string): string {
 
 function normalizeOrigin(siteOrigin: string): string {
   const cleaned = (siteOrigin || '').trim().replace(/\/+$/, '');
-  if (/^https?:\/\//i.test(cleaned)) return cleaned;
-  return 'https://cineverse.app';
+  if (
+    /^https?:\/\//i.test(cleaned) &&
+    !cleaned.includes('asia-east1.run.app') &&
+    !cleaned.includes('localhost')
+  ) {
+    return cleaned;
+  }
+  return 'https://cinversemovies.netlify.app';
 }
 
 function extractStringField(fields: Record<string, any>, key: string): string | undefined {
@@ -43,6 +51,25 @@ function extractStringArrayField(fields: Record<string, any>, key: string): stri
     .filter(Boolean);
 }
 
+function extractCastArrayField(fields: Record<string, any>): MovieItem['cast'] {
+  const values = fields?.cast?.arrayValue?.values;
+  if (!Array.isArray(values)) return [];
+  const list: MovieItem['cast'] = [];
+  for (const entry of values) {
+    if (typeof entry?.stringValue === 'string' && entry.stringValue.trim()) {
+      list.push({ name: entry.stringValue.trim(), role: '', avatar: '' });
+    } else if (entry?.mapValue?.fields) {
+      const name = extractStringField(entry.mapValue.fields, 'name') || '';
+      const role = extractStringField(entry.mapValue.fields, 'role') || '';
+      const avatar = extractStringField(entry.mapValue.fields, 'avatar') || '';
+      if (name.trim()) {
+        list.push({ name: name.trim(), role: role.trim(), avatar });
+      }
+    }
+  }
+  return list;
+}
+
 /**
  * Queries Firestore REST API directly for published movies so build scripts and Node servers
  * fetch live catalog entries without leaving open Firebase SDK sockets or gRPC timers.
@@ -54,7 +81,8 @@ export async function fetchPublishedCatalogForSitemap(
     return mockMovies.filter(isPublishedContent);
   }
 
-  const databaseId = firebaseConfig.firestoreDatabaseId || '(default)';
+  const databaseId =
+    firebaseConfig.firestoreDatabaseId || 'ai-studio-cineverse-3f134967-5e9f-46c9-a48b-ceeffbb9e0be';
   const endpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
     firebaseConfig.projectId
   )}/databases/${encodeURIComponent(databaseId)}/documents:runQuery`;
@@ -107,18 +135,24 @@ export async function fetchPublishedCatalogForSitemap(
         type: extractStringField(fields, 'type') === 'tv' ? 'tv' : 'movie',
         synopsis: extractStringField(fields, 'synopsis') || '',
         releaseYear: Number(fields.releaseYear?.integerValue || fields.releaseYear?.doubleValue || 2026),
+        releaseDate: extractStringField(fields, 'releaseDate'),
         duration: extractStringField(fields, 'duration') || '',
         runtime: extractStringField(fields, 'runtime') || '',
         rating: extractStringField(fields, 'rating') || '',
         imdbRating: Number(fields.imdbRating?.doubleValue || fields.imdbRating?.integerValue || 0),
         matchScore: Number(fields.matchScore?.integerValue || 0),
+        popularity: Number(fields.popularity?.integerValue || fields.popularity?.doubleValue || 0),
         language: extractStringField(fields, 'language') || '',
         originalLanguage: extractStringField(fields, 'originalLanguage') || '',
+        countryOfOrigin: extractStringField(fields, 'countryOfOrigin'),
         genres: extractStringArrayField(fields, 'genres'),
-        cast: [],
+        cast: extractCastArrayField(fields),
         director: extractStringField(fields, 'director') || '',
         posterUrl: extractStringField(fields, 'posterUrl') || '',
         backdropUrl: extractStringField(fields, 'backdropUrl') || '',
+        trailerUrl: extractStringField(fields, 'trailerUrl') || '',
+        featured: Boolean(fields.featured?.booleanValue),
+        trending: Boolean(fields.trending?.booleanValue),
         reviews: [],
         status,
         publishingStatus,
@@ -144,6 +178,8 @@ interface SitemapUrlEntry {
   priority: string;
 }
 
+const EXCLUDED_RAW_GENRE_SLUGS = new Set(['movies', 'movie', 'tv', 'series', 'all']);
+
 export function buildSitemapXml(siteOrigin: string, publishedMovies: MovieItem[]): string {
   const origin = normalizeOrigin(siteOrigin);
   const todayIso = new Date().toISOString().split('T')[0];
@@ -154,7 +190,7 @@ export function buildSitemapXml(siteOrigin: string, publishedMovies: MovieItem[]
     { loc: `${origin}/tv-series`, lastmod: todayIso, changefreq: 'daily', priority: '0.9' },
     { loc: `${origin}/trending`, lastmod: todayIso, changefreq: 'daily', priority: '0.8' },
     { loc: `${origin}/categories`, lastmod: todayIso, changefreq: 'weekly', priority: '0.8' },
-    { loc: `${origin}/subscription`, lastmod: todayIso, changefreq: 'monthly', priority: '0.6' },
+    { loc: `${origin}/world-cinema`, lastmod: todayIso, changefreq: 'daily', priority: '0.85' },
     { loc: `${origin}/about`, lastmod: todayIso, changefreq: 'monthly', priority: '0.6' },
     { loc: `${origin}/contact`, lastmod: todayIso, changefreq: 'monthly', priority: '0.6' },
     { loc: `${origin}/privacy-policy`, lastmod: todayIso, changefreq: 'monthly', priority: '0.5' },
@@ -182,14 +218,21 @@ export function buildSitemapXml(siteOrigin: string, publishedMovies: MovieItem[]
     });
   });
 
-  // Genre hubs: include only genres that actually have published titles so sitemap never submits empty thin hubs
+  // Genre & category hubs: include active genres and smart categories with published titles
+  // Exclude noisy non-genre values like 'movies' that duplicate /movies.
   const activePublished = publishedMovies.filter(isPublishedContent);
   const genreSlugs = new Set<string>();
   activePublished.forEach(movie => {
     (movie.genres || []).forEach(g => {
       const slug = slugifyText(g);
-      if (slug) genreSlugs.add(slug);
+      if (slug && !EXCLUDED_RAW_GENRE_SLUGS.has(slug)) genreSlugs.add(slug);
     });
+  });
+  CINEVERSE_CATEGORIES.forEach(cat => {
+    const slug = slugifyText(cat);
+    if (slug && !EXCLUDED_RAW_GENRE_SLUGS.has(slug) && getMoviesForCategory(activePublished, cat).length > 0) {
+      genreSlugs.add(slug);
+    }
   });
 
   if (genreSlugs.size === 0) {

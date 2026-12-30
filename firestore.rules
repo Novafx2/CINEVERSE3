@@ -59,6 +59,17 @@ service cloud.firestore {
           && (request.auth.uid == likeId || isAdmin());
       }
 
+      match /dislikes/{dislikeId} {
+        allow read: if true;
+        allow create: if isSignedIn()
+          && request.auth.token.email_verified == true
+          && isValidSocialId(dislikeId)
+          && isValidMovieLike(request.resource.data, dislikeId);
+        allow delete: if isSignedIn()
+          && isValidSocialId(dislikeId)
+          && (request.auth.uid == dislikeId || isAdmin());
+      }
+
       match /comments/{commentId} {
         allow read: if true;
         allow create: if isSignedIn()
@@ -68,6 +79,42 @@ service cloud.firestore {
         allow delete: if isSignedIn()
           && isValidSocialId(commentId)
           && (resource.data.userId == request.auth.uid || isAdmin());
+
+        match /likes/{likeId} {
+          allow read: if true;
+          allow create: if isSignedIn()
+            && request.auth.token.email_verified == true
+            && isValidSocialId(likeId)
+            && exists(/databases/$(database)/documents/movies/$(movieId)/comments/$(commentId))
+            && isValidMovieLike(request.resource.data, likeId);
+          allow delete: if isSignedIn()
+            && isValidSocialId(likeId)
+            && (request.auth.uid == likeId || isAdmin());
+        }
+
+        match /dislikes/{dislikeId} {
+          allow read: if true;
+          allow create: if isSignedIn()
+            && request.auth.token.email_verified == true
+            && isValidSocialId(dislikeId)
+            && exists(/databases/$(database)/documents/movies/$(movieId)/comments/$(commentId))
+            && isValidMovieLike(request.resource.data, dislikeId);
+          allow delete: if isSignedIn()
+            && isValidSocialId(dislikeId)
+            && (request.auth.uid == dislikeId || isAdmin());
+        }
+
+        match /replies/{replyId} {
+          allow read: if true;
+          allow create: if isSignedIn()
+            && request.auth.token.email_verified == true
+            && isValidSocialId(replyId)
+            && exists(/databases/$(database)/documents/movies/$(movieId)/comments/$(commentId))
+            && isValidMovieComment(request.resource.data, replyId);
+          allow delete: if isSignedIn()
+            && isValidSocialId(replyId)
+            && (resource.data.userId == request.auth.uid || isAdmin());
+        }
       }
     }
 
@@ -116,14 +163,78 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    function hasActivePremiumEntitlement() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/memberships/$(request.auth.uid))
+        && get(/databases/$(database)/documents/memberships/$(request.auth.uid)).data.tier in ['basic', 'standard', 'premium']
+        && get(/databases/$(database)/documents/memberships/$(request.auth.uid)).data.status in ['active', 'cancelled'];
+    }
+
+    function hasUniversalPremiumEntitlement() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/memberships/$(request.auth.uid))
+        && get(/databases/$(database)/documents/memberships/$(request.auth.uid)).data.tier in ['basic', 'premium']
+        && get(/databases/$(database)/documents/memberships/$(request.auth.uid)).data.status in ['active', 'cancelled']
+        && get(/databases/$(database)/documents/memberships/$(request.auth.uid)).data.get('afterDarkAccess', true) == true;
+    }
+
+    function hasActiveUserGrantForContent(contentId) {
+      return isSignedIn() && (
+        (
+          exists(/databases/$(database)/documents/userGrantIndex/$(request.auth.uid + '__' + contentId)) &&
+          get(/databases/$(database)/documents/userGrantIndex/$(request.auth.uid + '__' + contentId)).data.status == 'active'
+        ) || (
+          exists(/databases/$(database)/documents/userGrantIndex/$(request.auth.uid + '__mega_unlock')) &&
+          get(/databases/$(database)/documents/userGrantIndex/$(request.auth.uid + '__mega_unlock')).data.status == 'active'
+        )
+      );
+    }
+
     // Separate authorized streaming configuration (no public collection listing; admin-only writes)
+    // Enforces Three-Tier + Admin Only + per-quality locks at Firestore level.
     match /streamingConfigs/{contentId} {
       allow list: if isAdmin();
       allow get: if isAdmin() || (
+        isValidContentKey(contentId) &&
+        exists(/databases/$(database)/documents/movies/$(contentId)) &&
+        get(/databases/$(database)/documents/movies/$(contentId)).data.status == 'published' &&
+        (
+          hasActiveUserGrantForContent(contentId) ||
+          (
+            get(/databases/$(database)/documents/movies/$(contentId)).data.get('accessTier', 'free') == 'premium' &&
+            hasUniversalPremiumEntitlement()
+          ) ||
+          (
+            get(/databases/$(database)/documents/movies/$(contentId)).data.get('accessTier', 'free') == 'standard' &&
+            hasActivePremiumEntitlement()
+          ) ||
+          (
+            get(/databases/$(database)/documents/movies/$(contentId)).data.get('accessTier', 'free') == 'free' &&
+            (
+              hasActivePremiumEntitlement() ||
+              get(/databases/$(database)/documents/movies/$(contentId)).data.get('hasQualityLocks', false) != true
+            )
+          )
+        )
+      );
+      allow write: if isAdmin();
+    }
+
+    // Redacted public mirror of streaming configurations (locked qualities/episodes stripped before write)
+    match /publicStreamingConfigs/{contentId} {
+      allow list: if isAdmin();
+      allow get: if isAdmin() || (
+        isValidContentKey(contentId) &&
         exists(/databases/$(database)/documents/movies/$(contentId)) &&
         get(/databases/$(database)/documents/movies/$(contentId)).data.status == 'published'
       );
-      allow write: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidContentKey(contentId)
+        && request.resource.data.keys().hasAll(['id', 'movieId', 'contentType', 'enabled'])
+        && request.resource.data.id == contentId
+        && request.resource.data.movieId == contentId
+        && request.resource.data.enabled is bool;
+      allow delete: if isAdmin() && isValidContentKey(contentId);
     }
 
     // Admin authorization registry
@@ -141,6 +252,11 @@ service cloud.firestore {
         'subscriptionId',
         'installId',
         'token',
+        'pushEndpoint',
+        'pushP256dh',
+        'pushAuth',
+        'pushMode',
+        'browser',
         'userId',
         'enabled',
         'topics',
@@ -153,11 +269,57 @@ service cloud.firestore {
       && data.installId is string && data.installId.size() >= 8 && data.installId.size() <= 128
       && data.enabled is bool
       && (!('token' in data) || (data.token is string && data.token.size() <= 512))
+      && (!('pushEndpoint' in data) || (data.pushEndpoint is string && data.pushEndpoint.size() <= 1000))
+      && (!('pushP256dh' in data) || (data.pushP256dh is string && data.pushP256dh.size() <= 300))
+      && (!('pushAuth' in data) || (data.pushAuth is string && data.pushAuth.size() <= 200))
+      && (!('pushMode' in data) || (data.pushMode is string && data.pushMode.size() <= 30))
+      && (!('browser' in data) || (data.browser is string && data.browser.size() <= 60))
       && (!('userId' in data) || data.userId == null || (isSignedIn() && data.userId == request.auth.uid))
-      && (!('topics' in data) || (data.topics is list && data.topics.size() <= 10))
+      && (!('topics' in data) || (data.topics is list && data.topics.size() <= 12))
       && (!('platform' in data) || (data.platform is string && data.platform.size() <= 60))
       && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 60))
       && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 60));
+    }
+
+    function isValidWatchProgress(data, contentId) {
+      return contentId is string
+        && contentId.size() >= 1
+        && contentId.size() <= 160
+        && contentId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.keys().hasAll([
+          'progressKey',
+          'movieId',
+          'contentType',
+          'seasonIdx',
+          'episodeIdx',
+          'position',
+          'duration',
+          'percent',
+          'completed',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'progressKey',
+          'movieId',
+          'contentType',
+          'seasonIdx',
+          'episodeIdx',
+          'position',
+          'duration',
+          'percent',
+          'completed',
+          'updatedAt'
+        ])
+        && data.progressKey == contentId
+        && data.movieId is string && data.movieId.size() >= 1 && data.movieId.size() <= 128
+        && data.contentType in ['movie', 'tv']
+        && data.seasonIdx is int && data.seasonIdx >= 0 && data.seasonIdx <= 200
+        && data.episodeIdx is int && data.episodeIdx >= 0 && data.episodeIdx <= 1000
+        && (data.position is int || data.position is float) && data.position >= 0 && data.position <= 86400
+        && (data.duration is int || data.duration is float) && data.duration > 0 && data.duration <= 86400
+        && (data.percent is int || data.percent is float) && data.percent >= 0 && data.percent <= 100
+        && data.completed is bool
+        && data.updatedAt is string && data.updatedAt.size() >= 10 && data.updatedAt.size() <= 60;
     }
 
     // Secure user collection & subcollections
@@ -170,7 +332,11 @@ service cloud.firestore {
       }
 
       match /watchProgress/{contentId} {
-        allow read, write: if isSignedIn() && request.auth.uid == userId;
+        allow read: if isSignedIn() && request.auth.uid == userId;
+        allow create, update: if isSignedIn()
+          && request.auth.uid == userId
+          && isValidWatchProgress(request.resource.data, contentId);
+        allow delete: if isSignedIn() && request.auth.uid == userId;
       }
     }
 
@@ -334,6 +500,1298 @@ service cloud.firestore {
         && isValidTvChannel(request.resource.data, channelId)
         && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isAdmin() && isValidTvDocId(channelId);
+    }
+
+    function isValidContentKey(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidReviewCompositeId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUserReview(data, reviewId) {
+      return isValidReviewCompositeId(reviewId)
+        && data.keys().hasAll([
+          'id', 'movieId', 'contentTitle', 'contentType', 'userId', 'userName',
+          'userVerified', 'rating', 'comment', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'movieId', 'contentTitle', 'contentType', 'userId', 'userName',
+          'userAvatar', 'userVerified', 'rating', 'comment', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id == reviewId
+        && isValidContentKey(data.movieId)
+        && data.contentTitle is string && data.contentTitle.size() >= 1 && data.contentTitle.size() <= 200
+        && data.contentType in ['movie', 'tv', 'web_series']
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120
+        && (!('userAvatar' in data) || (data.userAvatar is string && data.userAvatar.size() <= 1000))
+        && data.userVerified is bool
+        && data.rating is int && data.rating >= 1 && data.rating <= 10
+        && data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 2000
+        && data.status in ['active', 'hidden']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReviewVote(data, voteId) {
+      return isValidReviewCompositeId(voteId)
+        && data.keys().hasAll(['id', 'reviewId', 'movieId', 'userId', 'vote', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'reviewId', 'movieId', 'userId', 'vote', 'createdAt', 'updatedAt'])
+        && data.id == voteId
+        && isValidReviewCompositeId(data.reviewId)
+        && isValidContentKey(data.movieId)
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.vote in ['helpful', 'not_helpful']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReviewReply(data, replyId) {
+      return isValidReviewCompositeId(replyId)
+        && data.keys().hasAll([
+          'id', 'reviewId', 'movieId', 'userId', 'userName', 'userVerified',
+          'text', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'reviewId', 'movieId', 'userId', 'userName', 'userAvatar',
+          'userVerified', 'text', 'createdAt', 'updatedAt'
+        ])
+        && data.id == replyId
+        && isValidReviewCompositeId(data.reviewId)
+        && isValidContentKey(data.movieId)
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120
+        && (!('userAvatar' in data) || (data.userAvatar is string && data.userAvatar.size() <= 1000))
+        && data.userVerified is bool
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReviewReport(data, reportId) {
+      return isValidReviewCompositeId(reportId)
+        && data.keys().hasAll([
+          'id', 'reviewId', 'movieId', 'contentTitle', 'reviewAuthorName',
+          'reviewExcerpt', 'reporterUid', 'reporterName', 'reason', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'reviewId', 'movieId', 'contentTitle', 'reviewAuthorName',
+          'reviewExcerpt', 'reporterUid', 'reporterName', 'reason', 'details',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id == reportId
+        && isValidReviewCompositeId(data.reviewId)
+        && isValidContentKey(data.movieId)
+        && data.contentTitle is string && data.contentTitle.size() >= 1 && data.contentTitle.size() <= 200
+        && data.reviewAuthorName is string && data.reviewAuthorName.size() >= 1 && data.reviewAuthorName.size() <= 120
+        && data.reviewExcerpt is string && data.reviewExcerpt.size() >= 1 && data.reviewExcerpt.size() <= 300
+        && data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128
+        && data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 120
+        && data.reason in ['spam', 'harassment', 'spoilers', 'offensive', 'other']
+        && (!('details' in data) || (data.details is string && data.details.size() <= 500))
+        && data.status in ['pending', 'reviewed', 'dismissed', 'removed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // User Reviews: one deterministic review per user per content item ({movieId}_{userId})
+    match /reviews/{reviewId} {
+      allow list: if true;
+      allow get: if isValidReviewCompositeId(reviewId) && (
+        isAdmin() ||
+        resource.data.status == 'active' ||
+        (isSignedIn() && resource.data.userId == request.auth.uid)
+      );
+      allow create: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidUserReview(request.resource.data, reviewId)
+        && reviewId == request.resource.data.movieId + '_' + request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && (!request.resource.data.userVerified || request.auth.token.email_verified == true)
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidUserReview(request.resource.data, reviewId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.movieId == resource.data.movieId
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && (
+          isAdmin() || (
+            resource.data.userId == request.auth.uid
+            && resource.data.status == 'active'
+            && request.resource.data.status == 'active'
+            && (!request.resource.data.userVerified || request.auth.token.email_verified == true)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'rating', 'comment', 'userName', 'userAvatar', 'userVerified', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidReviewCompositeId(reviewId) && (
+        isAdmin() ||
+        (isSignedIn() && request.auth.token.email_verified == true && resource.data.userId == request.auth.uid)
+      );
+    }
+
+    // Helpful / Not Helpful Votes: one vote per user per review ({reviewId}_{userId}), cannot vote on own review
+    match /reviewVotes/{voteId} {
+      allow list: if true;
+      allow get: if isValidReviewCompositeId(voteId);
+      allow create: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidReviewVote(request.resource.data, voteId)
+        && voteId == request.resource.data.reviewId + '_' + request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && exists(/databases/$(database)/documents/reviews/$(request.resource.data.reviewId))
+        && get(/databases/$(database)/documents/reviews/$(request.resource.data.reviewId)).data.userId != request.auth.uid
+        && get(/databases/$(database)/documents/reviews/$(request.resource.data.reviewId)).data.movieId == request.resource.data.movieId;
+      allow update: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidReviewVote(request.resource.data, voteId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.reviewId == resource.data.reviewId
+        && request.resource.data.movieId == resource.data.movieId
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vote', 'updatedAt'])
+        && exists(/databases/$(database)/documents/reviews/$(resource.data.reviewId))
+        && get(/databases/$(database)/documents/reviews/$(resource.data.reviewId)).data.userId != request.auth.uid;
+      allow delete: if isValidReviewCompositeId(voteId) && (
+        isAdmin() ||
+        (isSignedIn() && request.auth.token.email_verified == true && resource.data.userId == request.auth.uid)
+      );
+    }
+
+    // Review Replies: discussion replies scoped to an existing review
+    match /reviewReplies/{replyId} {
+      allow list: if true;
+      allow get: if isValidReviewCompositeId(replyId);
+      allow create: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidReviewReply(request.resource.data, replyId)
+        && request.resource.data.userId == request.auth.uid
+        && (!request.resource.data.userVerified || request.auth.token.email_verified == true)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && exists(/databases/$(database)/documents/reviews/$(request.resource.data.reviewId))
+        && get(/databases/$(database)/documents/reviews/$(request.resource.data.reviewId)).data.movieId == request.resource.data.movieId;
+      allow update: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidReviewReply(request.resource.data, replyId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.reviewId == resource.data.reviewId
+        && request.resource.data.movieId == resource.data.movieId
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && (
+          isAdmin() || (
+            resource.data.userId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'text', 'userName', 'userAvatar', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidReviewCompositeId(replyId) && (
+        isAdmin() ||
+        (isSignedIn() && request.auth.token.email_verified == true && resource.data.userId == request.auth.uid)
+      );
+    }
+
+    // Review Reports: one report per user per review ({reviewId}_{reporterUid}); private to reporter and admins
+    match /reviewReports/{reportId} {
+      allow list: if isAdmin() || isSignedIn();
+      allow get: if isValidReviewCompositeId(reportId) && (
+        isAdmin() ||
+        (isSignedIn() && resource.data.reporterUid == request.auth.uid)
+      );
+      allow create: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidReviewReport(request.resource.data, reportId)
+        && reportId == request.resource.data.reviewId + '_' + request.auth.uid
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && exists(/databases/$(database)/documents/reviews/$(request.resource.data.reviewId))
+        && get(/databases/$(database)/documents/reviews/$(request.resource.data.reviewId)).data.userId != request.auth.uid;
+      allow update: if isAdmin()
+        && isValidReviewReport(request.resource.data, reportId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.reviewId == resource.data.reviewId
+        && request.resource.data.reporterUid == resource.data.reporterUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isValidReviewCompositeId(reportId) && isAdmin();
+    }
+
+    // =====================================================================
+    // CINEVERSE Contact Us + Real-Time Live Chat Support System
+    // =====================================================================
+    function isValidSupportConvId(id) {
+      return id is string && id.size() >= 28 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSupportMessageId(id) {
+      return id is string && id.size() >= 32 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSupportSettings(data, settingId) {
+      return settingId == 'global'
+        && data.keys().hasAll([
+          'id', 'widgetEnabled', 'liveChatEnabled', 'adminOnline',
+          'supportEmail', 'communityUrl', 'faqUrl', 'contactSupportUrl',
+          'welcomeMessage', 'offlineMessage', 'widgetPosition',
+          'notifyOnNewMessage', 'notifySoundEnabled', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'widgetEnabled', 'liveChatEnabled', 'adminOnline',
+          'supportEmail', 'communityUrl', 'faqUrl', 'contactSupportUrl',
+          'welcomeMessage', 'offlineMessage', 'widgetPosition',
+          'notifyOnNewMessage', 'notifySoundEnabled', 'updatedAt'
+        ])
+        && data.id == 'global'
+        && data.widgetEnabled is bool
+        && data.liveChatEnabled is bool
+        && data.adminOnline is bool
+        && data.supportEmail is string && data.supportEmail.size() >= 3 && data.supportEmail.size() <= 180
+        && data.communityUrl is string && data.communityUrl.size() <= 500
+        && data.faqUrl is string && data.faqUrl.size() <= 500
+        && data.contactSupportUrl is string && data.contactSupportUrl.size() <= 500
+        && data.welcomeMessage is string && data.welcomeMessage.size() >= 1 && data.welcomeMessage.size() <= 300
+        && data.offlineMessage is string && data.offlineMessage.size() >= 1 && data.offlineMessage.size() <= 400
+        && data.widgetPosition in ['bottom-right', 'bottom-left']
+        && data.notifyOnNewMessage is bool
+        && data.notifySoundEnabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportConversation(data, convId) {
+      return isValidSupportConvId(convId)
+        && data.keys().hasAll([
+          'id', 'visitorUid', 'visitorName', 'visitorEmail', 'visitorType',
+          'status', 'lastMessageText', 'lastMessageSender', 'messageCount',
+          'unreadCount', 'unreadForVisitor', 'adminLastReadSeq', 'visitorLastReadSeq',
+          'visitorOnline', 'lastMessageAt', 'visitorLastActiveAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'visitorUid', 'visitorName', 'visitorEmail', 'visitorType',
+          'status', 'lastMessageText', 'lastMessageSender', 'messageCount',
+          'unreadCount', 'unreadForVisitor', 'adminLastReadSeq', 'visitorLastReadSeq',
+          'visitorOnline', 'lastMessageAt', 'visitorLastActiveAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == convId
+        && (data.visitorUid == null || (data.visitorUid is string && data.visitorUid.size() >= 1 && data.visitorUid.size() <= 128))
+        && data.visitorName is string && data.visitorName.size() >= 1 && data.visitorName.size() <= 100
+        && data.visitorEmail is string && data.visitorEmail.size() >= 3 && data.visitorEmail.size() <= 180
+        && data.visitorType in ['member', 'guest']
+        && data.status in ['open', 'resolved']
+        && data.lastMessageText is string && data.lastMessageText.size() <= 500
+        && data.lastMessageSender in ['visitor', 'admin']
+        && data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000
+        && data.unreadCount is int && data.unreadCount >= 0 && data.unreadCount <= 10000
+        && data.unreadForVisitor is bool
+        && data.adminLastReadSeq is int && data.adminLastReadSeq >= 0 && data.adminLastReadSeq <= 10000
+        && data.visitorLastReadSeq is int && data.visitorLastReadSeq >= 0 && data.visitorLastReadSeq <= 10000
+        && data.visitorOnline is bool
+        && data.lastMessageAt is timestamp
+        && data.visitorLastActiveAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportMessage(data, msgId) {
+      return isValidSupportMessageId(msgId)
+        && data.keys().hasAll([
+          'id', 'conversationId', 'seq', 'senderType', 'senderName',
+          'senderUid', 'visitorUid', 'text', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'conversationId', 'seq', 'senderType', 'senderName',
+          'senderUid', 'visitorUid', 'text', 'createdAt'
+        ])
+        && data.id == msgId
+        && isValidSupportConvId(data.conversationId)
+        && data.seq is int && data.seq >= 1 && data.seq <= 10000
+        && msgId == data.conversationId + '_m_' + string(data.seq)
+        && data.senderType in ['visitor', 'admin']
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100
+        && (data.senderUid == null || (data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128))
+        && (data.visitorUid == null || (data.visitorUid is string && data.visitorUid.size() >= 1 && data.visitorUid.size() <= 128))
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSupportContactRequest(data, requestId) {
+      return isValidId(requestId)
+        && data.keys().hasAll([
+          'id', 'name', 'email', 'subject', 'category',
+          'message', 'status', 'visitorUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'email', 'subject', 'category',
+          'message', 'status', 'visitorUid', 'createdAt', 'updatedAt'
+        ])
+        && data.id == requestId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 140
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 2000
+        && data.status in ['unread', 'read', 'archived']
+        && (data.visitorUid == null || (data.visitorUid is string && data.visitorUid.size() >= 1 && data.visitorUid.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Public non-PII widget & live chat availability settings
+    match /supportSettings/{settingId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && isValidSupportSettings(request.resource.data, settingId)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Real-time live chat conversations: no unauthorized listing; isolated per visitorUid or secret 28+ char capability ID
+    match /supportConversations/{conversationId} {
+      allow list: if isAdmin() || (isSignedIn() && resource.data.visitorUid == request.auth.uid);
+      allow get: if isValidSupportConvId(conversationId) && (
+        isAdmin() ||
+        resource == null ||
+        (isSignedIn() && resource.data.visitorUid == request.auth.uid) ||
+        resource.data.visitorUid == null
+      );
+      allow create: if isValidSupportConversation(request.resource.data, conversationId)
+        && request.resource.data.status == 'open'
+        && request.resource.data.lastMessageSender == 'visitor'
+        && request.resource.data.unreadForVisitor == false
+        && request.resource.data.adminLastReadSeq == 0
+        && request.resource.data.messageCount >= 0 && request.resource.data.messageCount <= 1
+        && request.resource.data.unreadCount == request.resource.data.messageCount
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.lastMessageAt == request.time
+        && request.resource.data.visitorLastActiveAt == request.time
+        && (
+          (request.resource.data.visitorUid == null && request.resource.data.visitorType == 'guest') ||
+          (isSignedIn() && request.resource.data.visitorUid == request.auth.uid && request.resource.data.visitorType == 'member')
+        );
+      allow update: if isValidSupportConversation(request.resource.data, conversationId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.visitorUid == resource.data.visitorUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            (resource.data.visitorUid == null || (isSignedIn() && resource.data.visitorUid == request.auth.uid))
+            && request.resource.data.lastMessageSender == 'visitor'
+            && request.resource.data.status == 'open'
+            && request.resource.data.messageCount == resource.data.messageCount + 1
+            && request.resource.data.unreadCount == resource.data.unreadCount + 1
+            && request.resource.data.visitorLastReadSeq == resource.data.messageCount + 1
+            && request.resource.data.lastMessageAt == request.time
+            && request.resource.data.visitorLastActiveAt == request.time
+            && request.resource.data.visitorOnline == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'lastMessageText', 'lastMessageSender', 'lastMessageAt',
+              'messageCount', 'unreadCount', 'visitorLastReadSeq',
+              'visitorOnline', 'visitorLastActiveAt', 'updatedAt'
+            ])
+          ) ||
+          (
+            (resource.data.visitorUid == null || (isSignedIn() && resource.data.visitorUid == request.auth.uid))
+            && request.resource.data.unreadForVisitor == false
+            && request.resource.data.visitorLastReadSeq <= resource.data.messageCount
+            && request.resource.data.visitorLastActiveAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'unreadForVisitor', 'visitorLastReadSeq', 'visitorOnline',
+              'visitorLastActiveAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidSupportConvId(conversationId);
+    }
+
+    // Permanent live chat messages: immutable append-only records atomically synchronized with parent conversation
+    match /supportMessages/{messageId} {
+      allow list: if isAdmin() || (isSignedIn() && resource.data.visitorUid == request.auth.uid);
+      allow get: if isValidSupportMessageId(messageId) && (
+        isAdmin() ||
+        resource == null ||
+        (isSignedIn() && resource.data.visitorUid == request.auth.uid) ||
+        resource.data.visitorUid == null
+      );
+      allow create: if isValidSupportMessage(request.resource.data, messageId)
+        && request.resource.data.createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/supportConversations/$(request.resource.data.conversationId))
+        && getAfter(/databases/$(database)/documents/supportConversations/$(request.resource.data.conversationId)).data.visitorUid == request.resource.data.visitorUid
+        && request.resource.data.seq == getAfter(/databases/$(database)/documents/supportConversations/$(request.resource.data.conversationId)).data.messageCount
+        && (
+          (
+            request.resource.data.senderType == 'admin'
+            && isAdmin()
+            && request.resource.data.senderUid == request.auth.uid
+          ) ||
+          (
+            request.resource.data.senderType == 'visitor'
+            && (
+              (request.resource.data.visitorUid == null && request.resource.data.senderUid == null) ||
+              (isSignedIn() && request.resource.data.visitorUid == request.auth.uid && request.resource.data.senderUid == request.auth.uid)
+            )
+          )
+        );
+      allow update: if false;
+      allow delete: if isAdmin() && isValidSupportMessageId(messageId);
+    }
+
+    // Contact Support form submissions: visitors can submit, only admins can read, update status, or delete
+    match /supportContactRequests/{requestId} {
+      allow list: if isAdmin();
+      allow get: if isAdmin() && isValidId(requestId);
+      allow create: if isValidSupportContactRequest(request.resource.data, requestId)
+        && request.resource.data.status == 'unread'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && (
+          request.resource.data.visitorUid == null ||
+          (isSignedIn() && request.resource.data.visitorUid == request.auth.uid)
+        );
+      allow update: if isAdmin()
+        && isValidSupportContactRequest(request.resource.data, requestId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.name == resource.data.name
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.subject == resource.data.subject
+        && request.resource.data.category == resource.data.category
+        && request.resource.data.message == resource.data.message
+        && request.resource.data.visitorUid == resource.data.visitorUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    function isValidAppSettings(data, settingId) {
+      return settingId == 'global'
+        && data.keys().hasAll(['id', 'downloadAppUrl', 'platformName', 'hlsEndpoint', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'downloadAppUrl', 'platformName', 'hlsEndpoint',
+          'announcementEnabled', 'announcementText', 'announcementUrl', 'announcementButtonText',
+          'updatedAt'
+        ])
+        && data.id == 'global'
+        && data.downloadAppUrl is string && data.downloadAppUrl.size() <= 1000
+        && (data.downloadAppUrl == '' || data.downloadAppUrl.matches('^https?://.+'))
+        && data.platformName is string && data.platformName.size() >= 1 && data.platformName.size() <= 120
+        && data.hlsEndpoint is string && data.hlsEndpoint.size() <= 500
+        && (data.hlsEndpoint == '' || data.hlsEndpoint.matches('^https?://.+'))
+        && (!('announcementEnabled' in data) || data.announcementEnabled is bool)
+        && (!('announcementText' in data) || (data.announcementText is string && data.announcementText.size() <= 280))
+        && (!('announcementUrl' in data) || (data.announcementUrl is string && data.announcementUrl.size() <= 1000 && (data.announcementUrl == '' || data.announcementUrl.matches('^https?://.+') || data.announcementUrl.matches('^/[^/].*') || data.announcementUrl == '/')))
+        && (!('announcementButtonText' in data) || (data.announcementButtonText is string && data.announcementButtonText.size() <= 40))
+        && data.updatedAt is timestamp;
+    }
+
+    // Public non-PII platform settings including Admin-configured CINEVERSE Download URL and Announcement Bar
+    match /appSettings/{settingId} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && isValidAppSettings(request.resource.data, settingId)
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidAppSettings(request.resource.data, settingId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'downloadAppUrl', 'platformName', 'hlsEndpoint',
+          'announcementEnabled', 'announcementText', 'announcementUrl', 'announcementButtonText',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    function isValidMembershipConfig(data, settingId) {
+      return settingId == 'global'
+        && data.keys().hasAll([
+          'id',
+          'exclusiveSectionsEnabled',
+          'exclusiveSections',
+          'earlyAccessFeatures',
+          'freeWatchlistLimit',
+          'basicWatchlistLimit',
+          'badgeEnabled',
+          'badgeStyle',
+          'badgeGlow',
+          'badgeLabel',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'exclusiveSectionsEnabled',
+          'exclusiveSections',
+          'earlyAccessFeatures',
+          'freeWatchlistLimit',
+          'basicWatchlistLimit',
+          'badgeEnabled',
+          'badgeStyle',
+          'badgeGlow',
+          'badgeLabel',
+          'basicPlanEnabled',
+          'basicPlanDurationDays',
+          'basicPlanPrice',
+          'basicPlanCurrency',
+          'basicPlanBenefits',
+          'basicPlanAvailability',
+          'premiumPlanName',
+          'updatedAt'
+        ])
+        && data.id == 'global'
+        && data.exclusiveSectionsEnabled is bool
+        && data.exclusiveSections is map
+        && data.exclusiveSections.keys().hasAll(['collections', 'early_trailers', 'world_spotlights', 'member_lounge'])
+        && data.exclusiveSections.keys().hasOnly(['collections', 'early_trailers', 'world_spotlights', 'member_lounge'])
+        && data.exclusiveSections.collections is bool
+        && data.exclusiveSections.early_trailers is bool
+        && data.exclusiveSections.world_spotlights is bool
+        && data.exclusiveSections.member_lounge is bool
+        && data.earlyAccessFeatures is map
+        && data.earlyAccessFeatures.keys().hasAll(['enhanced_member_card', 'smart_watchlist_filters', 'beta_discovery_hub'])
+        && data.earlyAccessFeatures.keys().hasOnly(['enhanced_member_card', 'smart_watchlist_filters', 'beta_discovery_hub'])
+        && data.earlyAccessFeatures.enhanced_member_card in ['public', 'basic_early_access']
+        && data.earlyAccessFeatures.smart_watchlist_filters in ['public', 'basic_early_access']
+        && data.earlyAccessFeatures.beta_discovery_hub in ['public', 'basic_early_access']
+        && data.freeWatchlistLimit is int
+        && data.freeWatchlistLimit >= 1 && data.freeWatchlistLimit <= 500
+        && data.basicWatchlistLimit is int
+        && data.basicWatchlistLimit >= data.freeWatchlistLimit && data.basicWatchlistLimit <= 2000
+        && data.badgeEnabled is bool
+        && data.badgeStyle in ['purple_glow', 'obsidian_crown', 'minimal_pill', 'gold_standard', 'diamond_premium']
+        && data.badgeGlow is bool
+        && data.badgeLabel is string && data.badgeLabel.size() >= 1 && data.badgeLabel.size() <= 20
+        && (!('basicPlanEnabled' in data) || data.basicPlanEnabled is bool)
+        && (!('basicPlanDurationDays' in data) || (data.basicPlanDurationDays is int && data.basicPlanDurationDays >= 1 && data.basicPlanDurationDays <= 366))
+        && (!('basicPlanPrice' in data) || data.basicPlanPrice == null || ((data.basicPlanPrice is int || data.basicPlanPrice is float) && data.basicPlanPrice >= 0 && data.basicPlanPrice <= 99999))
+        && (!('basicPlanCurrency' in data) || data.basicPlanCurrency in ['USD', 'EUR', 'GBP', 'PKR', 'INR', 'AED'])
+        && (!('basicPlanBenefits' in data) || (data.basicPlanBenefits is list && data.basicPlanBenefits.size() >= 1 && data.basicPlanBenefits.size() <= 8 && data.basicPlanBenefits[0] is string))
+        && (!('basicPlanAvailability' in data) || data.basicPlanAvailability in ['coming_soon', 'available', 'paused'])
+        && (!('premiumPlanName' in data) || (data.premiumPlanName is string && data.premiumPlanName.size() >= 1 && data.premiumPlanName.size() <= 60))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContentMonetization(data, settingId) {
+      return settingId == 'monetization'
+        && data.keys().hasAll([
+          'id',
+          'premiumMovies',
+          'premiumSeries',
+          'episodeOverrides',
+          'premiumCategories',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'explicitFreeMovies',
+          'explicitFreeSeries',
+          'standardMovies',
+          'standardSeries',
+          'adminOnlyMovies',
+          'adminOnlySeries',
+          'premiumMovies',
+          'premiumSeries',
+          'episodeOverrides',
+          'premiumCategories',
+          'moviePlanAccess',
+          'seriesPlanAccess',
+          'episodePlanAccess',
+          'categoryPlanAccess',
+          'sectionPlanAccess',
+          'megaUnlockMovies',
+          'megaUnlockSeries',
+          'megaUnlockEpisodes',
+          'movieQualityRules',
+          'episodeQualityRules',
+          'movieDownloadRules',
+          'seriesDownloadRules',
+          'episodeDownloadRules',
+          'defaultNewContentAccess',
+          'defaultNewContentDownload',
+          'movieAdSettings',
+          'globalAdsEnabled',
+          'updatedAt'
+        ])
+        && data.id == 'monetization'
+        && (!('explicitFreeMovies' in data) || data.explicitFreeMovies is map)
+        && (!('explicitFreeSeries' in data) || data.explicitFreeSeries is map)
+        && (!('standardMovies' in data) || data.standardMovies is map)
+        && (!('standardSeries' in data) || data.standardSeries is map)
+        && (!('adminOnlyMovies' in data) || data.adminOnlyMovies is map)
+        && (!('adminOnlySeries' in data) || data.adminOnlySeries is map)
+        && data.premiumMovies is map
+        && data.premiumSeries is map
+        && data.episodeOverrides is map
+        && data.premiumCategories is map
+        && (!('moviePlanAccess' in data) || data.moviePlanAccess is map)
+        && (!('seriesPlanAccess' in data) || data.seriesPlanAccess is map)
+        && (!('episodePlanAccess' in data) || data.episodePlanAccess is map)
+        && (!('categoryPlanAccess' in data) || data.categoryPlanAccess is map)
+        && (!('sectionPlanAccess' in data) || data.sectionPlanAccess is map)
+        && (!('megaUnlockMovies' in data) || data.megaUnlockMovies is map)
+        && (!('megaUnlockSeries' in data) || data.megaUnlockSeries is map)
+        && (!('megaUnlockEpisodes' in data) || data.megaUnlockEpisodes is map)
+        && (!('movieQualityRules' in data) || data.movieQualityRules is map)
+        && (!('episodeQualityRules' in data) || data.episodeQualityRules is map)
+        && (!('movieDownloadRules' in data) || data.movieDownloadRules is map)
+        && (!('seriesDownloadRules' in data) || data.seriesDownloadRules is map)
+        && (!('episodeDownloadRules' in data) || data.episodeDownloadRules is map)
+        && (!('defaultNewContentAccess' in data) || data.defaultNewContentAccess in ['free', 'standard', 'premium', 'admin_only', 'unconfigured'])
+        && (!('defaultNewContentDownload' in data) || data.defaultNewContentDownload in ['free', 'standard', 'premium', 'disabled'])
+        && (!('movieAdSettings' in data) || data.movieAdSettings is map)
+        && (!('globalAdsEnabled' in data) || data.globalAdsEnabled is bool)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubscriptionPlansConfig(data, settingId) {
+      return settingId == 'plans'
+        && data.keys().hasAll(['id', 'plans', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'plans', 'updatedAt'])
+        && data.id == 'plans'
+        && data.plans is list
+        && data.plans.size() >= 1
+        && data.plans.size() <= 30
+        && data.plans[0] is map
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMegaUnlockConfig(data, settingId) {
+      return settingId == 'megaUnlock'
+        && data.keys().hasAll([
+          'id', 'enabled', 'label', 'description', 'qualities',
+          'movieIds', 'seriesIds', 'episodeKeys', 'autoIncludedPlanIds', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'enabled', 'label', 'description', 'qualities',
+          'movieIds', 'seriesIds', 'episodeKeys', 'autoIncludedPlanIds', 'updatedAt'
+        ])
+        && data.id == 'megaUnlock'
+        && data.enabled is bool
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 60
+        && data.description is string && data.description.size() <= 300
+        && data.qualities is list && data.qualities.size() <= 20 && (data.qualities.size() == 0 || data.qualities[0] is string)
+        && data.movieIds is list && data.movieIds.size() <= 500 && (data.movieIds.size() == 0 || data.movieIds[0] is string)
+        && data.seriesIds is list && data.seriesIds.size() <= 500 && (data.seriesIds.size() == 0 || data.seriesIds[0] is string)
+        && data.episodeKeys is list && data.episodeKeys.size() <= 1000 && (data.episodeKeys.size() == 0 || data.episodeKeys[0] is string)
+        && data.autoIncludedPlanIds is list && data.autoIncludedPlanIds.size() <= 30 && (data.autoIncludedPlanIds.size() == 0 || data.autoIncludedPlanIds[0] is string)
+        && data.updatedAt is timestamp;
+    }
+
+    // Public non-PII membership configuration, plans, Mega Unlock, & monetization rules (admin-only writes)
+    match /membershipConfig/{settingId} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && request.resource.data.updatedAt == request.time
+        && (
+          isValidMembershipConfig(request.resource.data, settingId)
+          || isValidContentMonetization(request.resource.data, settingId)
+          || isValidSubscriptionPlansConfig(request.resource.data, settingId)
+          || isValidMegaUnlockConfig(request.resource.data, settingId)
+        );
+      allow update: if isAdmin()
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.updatedAt == request.time
+        && (
+          (
+            isValidMembershipConfig(request.resource.data, settingId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'exclusiveSectionsEnabled',
+              'exclusiveSections',
+              'earlyAccessFeatures',
+              'freeWatchlistLimit',
+              'basicWatchlistLimit',
+              'badgeEnabled',
+              'badgeStyle',
+              'badgeGlow',
+              'badgeLabel',
+              'basicPlanEnabled',
+              'basicPlanDurationDays',
+              'basicPlanPrice',
+              'basicPlanCurrency',
+              'basicPlanBenefits',
+              'basicPlanAvailability',
+              'premiumPlanName',
+              'updatedAt'
+            ])
+          )
+          || (
+            isValidContentMonetization(request.resource.data, settingId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'explicitFreeMovies',
+              'explicitFreeSeries',
+              'standardMovies',
+              'standardSeries',
+              'adminOnlyMovies',
+              'adminOnlySeries',
+              'premiumMovies',
+              'premiumSeries',
+              'episodeOverrides',
+              'premiumCategories',
+              'moviePlanAccess',
+              'seriesPlanAccess',
+              'episodePlanAccess',
+              'categoryPlanAccess',
+              'sectionPlanAccess',
+              'megaUnlockMovies',
+              'megaUnlockSeries',
+              'megaUnlockEpisodes',
+              'movieQualityRules',
+              'episodeQualityRules',
+              'movieDownloadRules',
+              'seriesDownloadRules',
+              'episodeDownloadRules',
+              'defaultNewContentAccess',
+              'defaultNewContentDownload',
+              'movieAdSettings',
+              'globalAdsEnabled',
+              'updatedAt'
+            ])
+          )
+          || (
+            isValidSubscriptionPlansConfig(request.resource.data, settingId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'plans',
+              'updatedAt'
+            ])
+          )
+          || (
+            isValidMegaUnlockConfig(request.resource.data, settingId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'enabled',
+              'label',
+              'description',
+              'qualities',
+              'movieIds',
+              'seriesIds',
+              'episodeKeys',
+              'autoIncludedPlanIds',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    function isValidMembershipEntitlement(data, userId) {
+      return isValidId(userId)
+        && data.keys().hasAll(['userId', 'tier', 'status', 'source', 'updatedAt'])
+        && data.keys().hasOnly([
+          'userId', 'tier', 'status', 'planId', 'planName',
+          'downloadAccess', 'afterDarkAccess', 'grantedRequestId', 'grantedByUid',
+          'startedAt', 'expiresAt', 'autoRenew', 'renewalInfo', 'source', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && data.tier in ['free', 'standard', 'premium', 'basic']
+        && data.status in ['none', 'active', 'cancelled', 'expired', 'pending', 'suspended', 'revoked']
+        && data.source in ['payment_verified', 'admin_grant', 'default']
+        && (!('planId' in data) || data.planId == null || (data.planId is string && data.planId.size() <= 64))
+        && (!('planName' in data) || data.planName == null || (data.planName is string && data.planName.size() <= 80))
+        && (!('downloadAccess' in data) || data.downloadAccess is bool)
+        && (!('afterDarkAccess' in data) || data.afterDarkAccess is bool)
+        && (!('grantedRequestId' in data) || data.grantedRequestId == null || (data.grantedRequestId is string && data.grantedRequestId.size() <= 80))
+        && (!('grantedByUid' in data) || data.grantedByUid == null || (data.grantedByUid is string && data.grantedByUid.size() <= 128))
+        && (!('startedAt' in data) || data.startedAt == null || (data.startedAt is string && data.startedAt.size() <= 64))
+        && (!('expiresAt' in data) || data.expiresAt == null || (data.expiresAt is string && data.expiresAt.size() <= 64))
+        && (!('autoRenew' in data) || data.autoRenew is bool)
+        && (!('renewalInfo' in data) || data.renewalInfo == null || (data.renewalInfo is string && data.renewalInfo.size() <= 160))
+        && data.updatedAt is timestamp;
+    }
+
+    // Authoritative membership entitlements: owner/admin read only, NEVER self-writable by users
+    match /memberships/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(userId)
+        && isValidMembershipEntitlement(request.resource.data, userId)
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(userId)
+        && isValidMembershipEntitlement(request.resource.data, userId)
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'tier', 'status', 'planId', 'planName',
+          'downloadAccess', 'afterDarkAccess', 'grantedRequestId', 'grantedByUid',
+          'startedAt', 'expiresAt', 'autoRenew', 'renewalInfo', 'source', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    function isValidPublicMemberBadge(data, userId) {
+      return isValidId(userId)
+        && data.keys().hasAll(['userId', 'tier', 'status', 'updatedAt'])
+        && data.keys().hasOnly([
+          'userId', 'tier', 'status', 'planId', 'planName', 'badgeStyle', 'badgeLabel', 'badgeGlow', 'expiresAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && data.tier in ['free', 'standard', 'premium', 'basic']
+        && data.status in ['none', 'active', 'cancelled', 'expired', 'pending', 'suspended', 'revoked']
+        && (!('planId' in data) || data.planId == null || (data.planId is string && data.planId.size() <= 64))
+        && (!('planName' in data) || data.planName == null || (data.planName is string && data.planName.size() <= 80))
+        && (!('badgeStyle' in data) || data.badgeStyle in ['purple_glow', 'obsidian_crown', 'minimal_pill', 'gold_standard', 'diamond_premium'])
+        && (!('badgeLabel' in data) || (data.badgeLabel is string && data.badgeLabel.size() <= 24))
+        && (!('badgeGlow' in data) || data.badgeGlow is bool)
+        && (!('expiresAt' in data) || data.expiresAt == null || (data.expiresAt is string && data.expiresAt.size() <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    // Public read-only verified badge registry (strictly non-PII, admin-only writes)
+    match /publicMemberBadges/{userId} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && isValidId(userId)
+        && isValidPublicMemberBadge(request.resource.data, userId)
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(userId)
+        && isValidPublicMemberBadge(request.resource.data, userId)
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'tier', 'status', 'planId', 'planName', 'badgeStyle', 'badgeLabel', 'badgeGlow', 'expiresAt', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Individual User Content & Mega Unlock Grants (admin-only writes; owner/admin reads)
+    function isValidGrantId(id) {
+      return id is string && id.size() >= 12 && id.size() <= 86 && id.matches('^grant_[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUserContentGrant(data, grantId) {
+      return isValidGrantId(grantId)
+        && data.keys().hasAll([
+          'id', 'userId', 'targetKind', 'contentId', 'qualities',
+          'permanent', 'grantedByUid', 'grantedAt', 'status', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'userEmail', 'userName', 'targetKind', 'contentId',
+          'contentTitle', 'seasonNumber', 'episodeNumber', 'qualities', 'permanent',
+          'expiresAt', 'reason', 'grantedByUid', 'grantedByEmail', 'grantedAt',
+          'revokedAt', 'revokedByUid', 'status', 'updatedAt'
+        ])
+        && data.id == grantId
+        && isValidId(data.userId)
+        && (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 180))
+        && (!('userName' in data) || (data.userName is string && data.userName.size() <= 120))
+        && data.targetKind in ['movie', 'series', 'episode', 'mega_unlock']
+        && data.contentId is string && data.contentId.size() >= 2 && data.contentId.size() <= 128 && data.contentId.matches('^[a-zA-Z0-9_\\-]+$')
+        && (!('contentTitle' in data) || (data.contentTitle is string && data.contentTitle.size() <= 180))
+        && (!('seasonNumber' in data) || data.seasonNumber == null || (data.seasonNumber is int && data.seasonNumber >= 0 && data.seasonNumber <= 500))
+        && (!('episodeNumber' in data) || data.episodeNumber == null || (data.episodeNumber is int && data.episodeNumber >= 0 && data.episodeNumber <= 5000))
+        && data.qualities is list && data.qualities.size() >= 1 && data.qualities.size() <= 20 && data.qualities[0] is string
+        && data.permanent is bool
+        && (!('expiresAt' in data) || data.expiresAt == null || (data.expiresAt is string && data.expiresAt.size() <= 64))
+        && (!('reason' in data) || (data.reason is string && data.reason.size() <= 240))
+        && data.grantedByUid is string && data.grantedByUid.size() >= 8 && data.grantedByUid.size() <= 128
+        && (!('grantedByEmail' in data) || (data.grantedByEmail is string && data.grantedByEmail.size() <= 180))
+        && data.grantedAt is string && data.grantedAt.size() <= 64
+        && (!('revokedAt' in data) || data.revokedAt == null || (data.revokedAt is string && data.revokedAt.size() <= 64))
+        && (!('revokedByUid' in data) || data.revokedByUid == null || (data.revokedByUid is string && data.revokedByUid.size() <= 128))
+        && data.status in ['active', 'revoked']
+        && data.updatedAt is timestamp;
+    }
+
+    match /userContentGrants/{grantId} {
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow get: if isSignedIn() && isValidGrantId(grantId) && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isAdmin()
+        && isValidUserContentGrant(request.resource.data, grantId)
+        && request.resource.data.status == 'active'
+        && request.resource.data.grantedByUid == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidUserContentGrant(request.resource.data, grantId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.targetKind == resource.data.targetKind
+        && request.resource.data.contentId == resource.data.contentId
+        && request.resource.data.grantedByUid == resource.data.grantedByUid
+        && request.resource.data.grantedAt == resource.data.grantedAt
+        && request.resource.data.status == 'revoked'
+        && request.resource.data.revokedByUid == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'revokedAt', 'revokedByUid', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    function isValidUserGrantIndex(data, indexId) {
+      return isValidId(indexId)
+        && data.keys().hasAll(['userId', 'contentId', 'latestGrantId', 'status', 'permanent', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'contentId', 'latestGrantId', 'status', 'permanent', 'expiresAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.contentId is string && data.contentId.size() >= 2 && data.contentId.size() <= 128 && data.contentId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidGrantId(data.latestGrantId)
+        && data.status in ['active', 'revoked']
+        && data.permanent is bool
+        && (!('expiresAt' in data) || data.expiresAt == null || (data.expiresAt is string && data.expiresAt.size() <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    match /userGrantIndex/{indexId} {
+      allow list: if isAdmin();
+      allow get: if isSignedIn() && isValidId(indexId) && (isAdmin() || (resource != null && resource.data.userId == request.auth.uid));
+      allow create, update: if isAdmin()
+        && isValidUserGrantIndex(request.resource.data, indexId)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Verified payment gateway records: admin read-only; NEVER writable from client SDK or Admin UI
+    match /membershipPayments/{paymentId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // =====================================================================
+    // CINEVERSE Dynamic Payment Methods, QR Settings, Requests & Screenshots
+    // =====================================================================
+    function isValidPaymentReqId(id) {
+      return id is string && id.size() >= 9 && id.size() <= 80 && id.matches('^pr_[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsedTxKey(id) {
+      return id is string && id.size() >= 6 && id.size() <= 130 && id.matches('^[a-z0-9_\\-]+_[a-z0-9]+$');
+    }
+
+    function isValidPaymentSettingsUrl(url) {
+      return url is string && (
+        url == '' ||
+        (url.size() <= 1000 && url.matches('^https://.+')) ||
+        (url.size() <= 250000 && url.matches('^data:image/(jpeg|png|webp|svg\\+xml);base64,.+'))
+      );
+    }
+
+    function isValidPaymentSettings(data, settingId) {
+      return settingId == 'global'
+        && data.keys().hasAll([
+          'id', 'jazzcashEnabled', 'jazzcashRecipientName', 'jazzcashAccountNumber',
+          'jazzcashQrUrl', 'jazzcashInstructions', 'easypaisaEnabled', 'easypaisaRecipientName',
+          'easypaisaAccountNumber', 'easypaisaQrUrl', 'easypaisaInstructions', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'jazzcashEnabled', 'jazzcashRecipientName', 'jazzcashAccountNumber',
+          'jazzcashQrUrl', 'jazzcashInstructions', 'easypaisaEnabled', 'easypaisaRecipientName',
+          'easypaisaAccountNumber', 'easypaisaQrUrl', 'easypaisaInstructions', 'methods', 'updatedAt'
+        ])
+        && data.id == 'global'
+        && data.jazzcashEnabled is bool
+        && data.jazzcashRecipientName is string && data.jazzcashRecipientName.size() <= 120
+        && data.jazzcashAccountNumber is string && data.jazzcashAccountNumber.size() <= 40
+        && isValidPaymentSettingsUrl(data.jazzcashQrUrl)
+        && data.jazzcashInstructions is string && data.jazzcashInstructions.size() <= 600
+        && data.easypaisaEnabled is bool
+        && data.easypaisaRecipientName is string && data.easypaisaRecipientName.size() <= 120
+        && data.easypaisaAccountNumber is string && data.easypaisaAccountNumber.size() <= 40
+        && isValidPaymentSettingsUrl(data.easypaisaQrUrl)
+        && data.easypaisaInstructions is string && data.easypaisaInstructions.size() <= 600
+        && (!('methods' in data) || (data.methods is list && data.methods.size() >= 1 && data.methods.size() <= 25 && data.methods[0] is map))
+        && data.updatedAt is timestamp;
+    }
+
+    // Public non-sensitive recipient payment methods, QR codes & instructions (admin-only writes)
+    match /paymentSettings/{settingId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && isValidPaymentSettings(request.resource.data, settingId)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    function isValidPaymentRequest(data, requestId) {
+      return isValidPaymentReqId(requestId)
+        && data.keys().hasAll([
+          'id', 'userId', 'userEmail', 'profileName', 'planId', 'planName',
+          'amount', 'currency', 'durationDays', 'paymentMethod',
+          'senderAccountNumber', 'senderAccountName', 'transactionRef',
+          'transactionRefKey', 'paymentDate', 'hasScreenshot', 'status',
+          'submittedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'userEmail', 'profileName', 'planId', 'planName',
+          'amount', 'currency', 'durationDays', 'paymentMethod',
+          'paymentMethodLabel', 'paymentMethodKind',
+          'senderAccountNumber', 'senderAccountName', 'transactionRef',
+          'transactionRefKey', 'paymentDate', 'hasScreenshot', 'status',
+          'accessGranted', 'accessGrantedAt', 'accessGrantedByUid',
+          'rejectionReason', 'reviewedByUid', 'reviewedByEmail', 'reviewedAt',
+          'submittedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == requestId
+        && data.userId is string && data.userId.size() >= 8 && data.userId.size() <= 128
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 180
+        && data.profileName is string && data.profileName.size() >= 1 && data.profileName.size() <= 120
+        && data.planId is string && data.planId.size() >= 3 && data.planId.size() <= 64 && data.planId.matches('^[a-z0-9_\\-]+$')
+        && data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 80
+        && (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 99999
+        && data.currency in ['USD', 'EUR', 'GBP', 'PKR', 'INR', 'AED']
+        && data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 366
+        && data.paymentMethod is string && data.paymentMethod.size() >= 2 && data.paymentMethod.size() <= 40 && data.paymentMethod.matches('^[a-z0-9_\\-]+$')
+        && (!('paymentMethodLabel' in data) || (data.paymentMethodLabel is string && data.paymentMethodLabel.size() >= 1 && data.paymentMethodLabel.size() <= 80))
+        && (!('paymentMethodKind' in data) || data.paymentMethodKind in ['link', 'qr', 'other'])
+        && data.senderAccountNumber is string && data.senderAccountNumber.size() >= 2 && data.senderAccountNumber.size() <= 60
+        && data.senderAccountName is string && data.senderAccountName.size() >= 2 && data.senderAccountName.size() <= 120
+        && data.transactionRef is string && data.transactionRef.size() >= 4 && data.transactionRef.size() <= 80
+        && data.transactionRefKey is string && data.transactionRefKey.size() >= 4 && data.transactionRefKey.size() <= 80 && data.transactionRefKey.matches('^[a-z0-9]+$')
+        && data.paymentDate is string && data.paymentDate.size() >= 8 && data.paymentDate.size() <= 40
+        && data.hasScreenshot is bool
+        && data.status in ['pending_verification', 'approved', 'rejected']
+        && (!('accessGranted' in data) || data.accessGranted is bool)
+        && (!('accessGrantedAt' in data) || data.accessGrantedAt == null || (data.accessGrantedAt is string && data.accessGrantedAt.size() <= 64))
+        && (!('accessGrantedByUid' in data) || data.accessGrantedByUid == null || (data.accessGrantedByUid is string && data.accessGrantedByUid.size() <= 128))
+        && (!('rejectionReason' in data) || data.rejectionReason == null || (data.rejectionReason is string && data.rejectionReason.size() <= 400))
+        && (!('reviewedByUid' in data) || data.reviewedByUid == null || (data.reviewedByUid is string && data.reviewedByUid.size() <= 128))
+        && (!('reviewedByEmail' in data) || data.reviewedByEmail == null || (data.reviewedByEmail is string && data.reviewedByEmail.size() <= 180))
+        && (!('reviewedAt' in data) || data.reviewedAt == null || (data.reviewedAt is string && data.reviewedAt.size() <= 64))
+        && data.submittedAt is string && data.submittedAt.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Manual payment requests: users submit ONLY as pending_verification & read only their own; admins review & separately mark accessGranted
+    match /paymentRequests/{requestId} {
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow get: if isSignedIn() && isValidPaymentReqId(requestId) && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn()
+        && isValidPaymentRequest(request.resource.data, requestId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending_verification'
+        && request.resource.data.hasScreenshot == true
+        && (!('accessGranted' in request.resource.data) || request.resource.data.accessGranted == false)
+        && (!('accessGrantedAt' in request.resource.data) || request.resource.data.accessGrantedAt == null)
+        && (!('accessGrantedByUid' in request.resource.data) || request.resource.data.accessGrantedByUid == null)
+        && (!('rejectionReason' in request.resource.data) || request.resource.data.rejectionReason == null)
+        && (!('reviewedByUid' in request.resource.data) || request.resource.data.reviewedByUid == null)
+        && (!('reviewedAt' in request.resource.data) || request.resource.data.reviewedAt == null)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidPaymentRequest(request.resource.data, requestId)
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.transactionRefKey == resource.data.transactionRefKey
+        && request.resource.data.paymentMethod == resource.data.paymentMethod
+        && request.resource.data.amount == resource.data.amount
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && (
+          (
+            resource.data.status == 'pending_verification'
+            && request.resource.data.status in ['approved', 'rejected']
+            && request.resource.data.reviewedByUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'rejectionReason', 'reviewedByUid', 'reviewedByEmail', 'reviewedAt', 'updatedAt'
+            ])
+          ) || (
+            resource.data.status == 'approved'
+            && request.resource.data.status == 'approved'
+            && resource.data.get('accessGranted', false) == false
+            && request.resource.data.accessGranted == true
+            && request.resource.data.accessGrantedByUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'accessGranted', 'accessGrantedAt', 'accessGrantedByUid', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidPaymentReqId(requestId);
+    }
+
+    function isValidPaymentScreenshot(data, requestId) {
+      return isValidPaymentReqId(requestId)
+        && data.keys().hasAll(['requestId', 'userId', 'dataUrl', 'mimeType', 'byteSize', 'createdAt'])
+        && data.keys().hasOnly(['requestId', 'userId', 'dataUrl', 'mimeType', 'byteSize', 'createdAt'])
+        && data.requestId == requestId
+        && data.userId is string && data.userId.size() >= 8 && data.userId.size() <= 128
+        && data.mimeType in ['image/jpeg', 'image/png', 'image/webp']
+        && data.byteSize is int && data.byteSize >= 1 && data.byteSize <= 320000
+        && data.dataUrl is string && data.dataUrl.size() >= 30 && data.dataUrl.size() <= 450000
+        && data.dataUrl.matches('^data:image/(jpeg|png|webp);base64,.+')
+        && data.createdAt is timestamp;
+    }
+
+    // Private payment screenshots: owner & admin read only; immutable once created
+    match /paymentScreenshots/{requestId} {
+      allow get: if isSignedIn() && isValidPaymentReqId(requestId) && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidPaymentScreenshot(request.resource.data, requestId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidPaymentReqId(requestId);
+    }
+
+    // Atomic duplicate transaction ID guard (no PII)
+    match /usedTransactionRefs/{refKey} {
+      allow get: if isSignedIn() && isValidUsedTxKey(refKey);
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidUsedTxKey(refKey)
+        && request.resource.data.keys().hasAll(['refKey', 'paymentMethod', 'requestId', 'state', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['refKey', 'paymentMethod', 'requestId', 'state', 'createdAt'])
+        && request.resource.data.refKey == refKey
+        && request.resource.data.paymentMethod is string && request.resource.data.paymentMethod.size() >= 2 && request.resource.data.paymentMethod.size() <= 40 && request.resource.data.paymentMethod.matches('^[a-z0-9_\\-]+$')
+        && isValidPaymentReqId(request.resource.data.requestId)
+        && request.resource.data.state == 'pending'
+        && request.resource.data.createdAt is string && request.resource.data.createdAt.size() <= 64
+        && !exists(/databases/$(database)/documents/usedTransactionRefs/$(refKey));
+      allow update: if isAdmin()
+        && isValidUsedTxKey(refKey)
+        && resource.data.state != 'approved'
+        && request.resource.data.state in ['approved', 'rejected']
+        && request.resource.data.refKey == resource.data.refKey
+        && request.resource.data.paymentMethod == resource.data.paymentMethod
+        && request.resource.data.requestId == resource.data.requestId;
+      allow delete: if isAdmin() && isValidUsedTxKey(refKey);
+    }
+
+    // Protected AFTER DARK 18+ Section (Admin or Active CINEVERSE PREMIUM ACCESS members only)
+    function isValidAfterDarkId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    match /afterDarkContent/{itemId} {
+      allow list: if isAdmin() || (hasUniversalPremiumEntitlement() && resource.data.status == 'published');
+      allow get: if isValidAfterDarkId(itemId) && (isAdmin() || (hasUniversalPremiumEntitlement() && resource.data.status == 'published'));
+      allow create, update: if isAdmin() && isValidAfterDarkId(itemId);
+      allow delete: if isAdmin() && isValidAfterDarkId(itemId);
+    }
+
+    match /afterDarkSettings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    function isValidNotificationId(id) {
+      return id is string && id.size() >= 10 && id.size() <= 80 && id.matches('^notif_[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUserNotification(data, notifId) {
+      return isValidNotificationId(notifId)
+        && data.keys().hasAll(['id', 'userId', 'type', 'title', 'message', 'read', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'userId', 'type', 'title', 'message', 'relatedRequestId',
+          'movieId', 'movieTitle', 'moviePoster', 'actionUrl', 'releaseEventId',
+          'read', 'readAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == notifId
+        && isValidId(data.userId)
+        && data.type in [
+          'payment_approved', 'payment_rejected', 'premium_activated',
+          'premium_extended', 'access_revoked', 'premium_revoked',
+          'movie_available', 'system'
+        ]
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && (!('relatedRequestId' in data) || data.relatedRequestId == null || (data.relatedRequestId is string && data.relatedRequestId.size() <= 80))
+        && (!('movieId' in data) || data.movieId == null || (data.movieId is string && data.movieId.size() <= 128))
+        && (!('movieTitle' in data) || data.movieTitle == null || (data.movieTitle is string && data.movieTitle.size() <= 200))
+        && (!('moviePoster' in data) || data.moviePoster == null || (data.moviePoster is string && data.moviePoster.size() <= 1000))
+        && (!('actionUrl' in data) || data.actionUrl == null || (data.actionUrl is string && data.actionUrl.size() <= 500))
+        && (!('releaseEventId' in data) || data.releaseEventId == null || (data.releaseEventId is string && data.releaseEventId.size() <= 80))
+        && data.read is bool
+        && (!('readAt' in data) || data.readAt == null || (data.readAt is string && data.readAt.size() <= 64))
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && data.updatedAt is timestamp;
+    }
+
+    match /userNotifications/{notifId} {
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow get: if isSignedIn() && isValidNotificationId(notifId) && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isAdmin()
+        && isValidUserNotification(request.resource.data, notifId)
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidNotificationId(notifId)
+        && isValidUserNotification(request.resource.data, notifId)
+        && (isAdmin() || resource.data.userId == request.auth.uid)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.title == resource.data.title
+        && request.resource.data.message == resource.data.message
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'read', 'readAt', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidNotificationId(notifId);
+    }
+
+    // Unreleased Movie Notification Subscriptions (users manage their own; admin reads & marks notified on release)
+    function isValidCatalogMovieId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMovieNotificationSubId(id) {
+      return id is string && id.size() >= 10 && id.size() <= 128 && id.matches('^sub_[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMovieNotificationSubscription(data, subId) {
+      return isValidMovieNotificationSubId(subId)
+        && data.keys().hasAll(['id', 'movieId', 'userId', 'movieTitle', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'movieId', 'userId', 'userEmail', 'movieTitle', 'moviePoster',
+          'status', 'notifiedReleaseEventId', 'notifiedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == subId
+        && isValidCatalogMovieId(data.movieId)
+        && isValidId(data.userId)
+        && (!('userEmail' in data) || data.userEmail == null || (data.userEmail is string && data.userEmail.size() <= 160))
+        && data.movieTitle is string && data.movieTitle.size() >= 1 && data.movieTitle.size() <= 200
+        && (!('moviePoster' in data) || data.moviePoster == null || (data.moviePoster is string && data.moviePoster.size() <= 1000))
+        && data.status in ['subscribed', 'notified']
+        && (!('notifiedReleaseEventId' in data) || data.notifiedReleaseEventId == null || (data.notifiedReleaseEventId is string && data.notifiedReleaseEventId.size() <= 80))
+        && (!('notifiedAt' in data) || data.notifiedAt == null || (data.notifiedAt is string && data.notifiedAt.size() <= 64))
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && data.updatedAt is timestamp;
+    }
+
+    match /movieNotificationSubscriptions/{subId} {
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow get: if isSignedIn() && isValidMovieNotificationSubId(subId) && (isAdmin() || resource == null || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn()
+        && isValidMovieNotificationSubId(subId)
+        && isValidMovieNotificationSubscription(request.resource.data, subId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'subscribed'
+        && (!('notifiedReleaseEventId' in request.resource.data) || request.resource.data.notifiedReleaseEventId == null)
+        && (!('notifiedAt' in request.resource.data) || request.resource.data.notifiedAt == null)
+        && request.resource.data.updatedAt == request.time
+        && exists(/databases/$(database)/documents/movies/$(request.resource.data.movieId));
+      allow update: if isAdmin()
+        && isValidMovieNotificationSubId(subId)
+        && isValidMovieNotificationSubscription(request.resource.data, subId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.movieId == resource.data.movieId
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'notifiedReleaseEventId', 'notifiedAt', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidMovieNotificationSubId(subId) && (isAdmin() || resource.data.userId == request.auth.uid);
     }
   }
 }

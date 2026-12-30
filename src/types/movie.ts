@@ -85,12 +85,13 @@ export interface MovieItem {
   filmIndustry?: string; // e.g. "French Cinema", "Anime / Japanese Cinema", "K-Drama"
   isPublicDomain?: boolean;
   dataSource?: {
-    provider: 'wikidata' | 'tvmaze' | 'archive_org' | 'curated' | 'admin' | string;
+    provider: 'streamx' | 'wikidata' | 'tvmaze' | 'archive_org' | 'curated' | 'admin' | string;
     sourceId?: string;
     license?: string;
     attribution?: string;
     permalink?: string;
   };
+  imdbId?: string;
 
   // Search indexing metadata (populated automatically on save/sync)
   aliases?: string[];
@@ -102,11 +103,20 @@ export interface MovieItem {
   streamingMode?: 'direct' | 'embed' | 'terabox_share' | 'external_share';
   streamingEpisodeKeys?: string[];
 
+  // Optional monetization mirror for instant UI badges & Firestore streamingConfigs lock
+  accessTier?: 'free' | 'standard' | 'premium' | 'admin_only';
+  hasQualityLocks?: boolean;
+
   // Format classification & SEO overrides
   contentFormat?: 'movie' | 'tv_series' | 'web_series';
   seoTitle?: string;
   seoDescription?: string;
   seoKeywords?: string[];
+
+  // Unreleased movie notification & automatic availability tracking
+  releaseStatus?: 'available' | 'unreleased';
+  releaseEventId?: string;
+  releasedAt?: string;
 }
 
 export type StreamType =
@@ -122,6 +132,7 @@ export type StreamType =
 export interface QualitySource {
   label: string;
   url: string;
+  enabled?: boolean;
 }
 
 export interface SubtitleTrack {
@@ -145,6 +156,7 @@ export interface EpisodeStreamingConfig {
   backupStreamUrl?: string;
   backupStreamType?: StreamType;
   backupProviderName?: string;
+  primaryQualityLabel?: string;
   qualities: QualitySource[];
   subtitles: SubtitleTrack[];
   updatedAt?: string;
@@ -163,6 +175,7 @@ export interface StreamingConfig {
   backupStreamUrl?: string;
   backupStreamType?: StreamType;
   backupProviderName?: string;
+  primaryQualityLabel?: string;
   qualities: QualitySource[];
   subtitles: SubtitleTrack[];
   episodes?: Record<string, EpisodeStreamingConfig>; // key: s{seasonNumber}_e{episodeNumber}
