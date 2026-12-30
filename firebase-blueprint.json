@@ -664,6 +664,7 @@
         "announcementText": { "type": "string", "maxLength": 280 },
         "announcementUrl": { "type": "string", "maxLength": 1000 },
         "announcementButtonText": { "type": "string", "maxLength": 40 },
+        "monetagInPagePushEnabled": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "downloadAppUrl", "platformName", "hlsEndpoint", "updatedAt"]

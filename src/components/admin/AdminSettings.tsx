@@ -25,8 +25,13 @@ import {
   DEFAULT_APP_SETTINGS,
   isValidHttpUrl,
   saveAppSettings,
+  saveMonetagSettings,
   subscribeAppSettings
 } from '../../services/appSettingsService';
+import {
+  MONETAG_IN_PAGE_PUSH_SRC,
+  MONETAG_IN_PAGE_PUSH_ZONE
+} from '../MonetagInPagePush';
 
 type SettingsTabKey =
   | 'general'
@@ -59,6 +64,9 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
   const [supportEmail, setSupportEmail] = useState('novafx22007@gmail.com');
   const [hlsEndpoint, setHlsEndpoint] = useState(DEFAULT_APP_SETTINGS.hlsEndpoint);
   const [downloadAppUrl, setDownloadAppUrl] = useState('');
+  const [monetagEnabled, setMonetagEnabled] = useState(false);
+  const [isSavingMonetag, setIsSavingMonetag] = useState(false);
+  const [monetagError, setMonetagError] = useState<string | null>(null);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -68,9 +76,32 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
       setPlatformName(settings.platformName);
       setHlsEndpoint(settings.hlsEndpoint);
       setDownloadAppUrl(settings.downloadAppUrl);
+      setMonetagEnabled(settings.monetagInPagePushEnabled === true);
     });
     return unsubscribe;
   }, []);
+
+  const handleToggleMonetag = async () => {
+    setMonetagError(null);
+    const nextValue = !monetagEnabled;
+    setIsSavingMonetag(true);
+    try {
+      await saveMonetagSettings(nextValue);
+      setMonetagEnabled(nextValue);
+      setToastMessage(
+        nextValue
+          ? 'Monetag In-Page Push enabled (Zone 12605665).'
+          : 'Monetag In-Page Push disabled.'
+      );
+      setTimeout(() => setToastMessage(null), 3500);
+    } catch (err) {
+      setMonetagError(
+        err instanceof Error ? err.message : 'Unable to update Monetag ad setting.'
+      );
+    } finally {
+      setIsSavingMonetag(false);
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -277,6 +308,70 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
               <span>Configure Bar</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
+          </div>
+
+          {/* Monetag In-Page Push Advertising Control Card */}
+          <div className="p-5 sm:p-6 rounded-3xl cv-admin-card border border-[#8B5CF6]/20 flex flex-col gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-4 min-w-0">
+                <div className="w-12 h-12 rounded-2xl bg-[#8B5CF6]/15 border border-[#8B5CF6]/30 flex items-center justify-center text-[#A78BFA] shrink-0">
+                  <Sparkles className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-base font-bold cv-admin-text-main font-space-grotesk">
+                      Monetag In-Page Push Ads
+                    </h3>
+                    <span
+                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wide ${
+                        monetagEnabled
+                          ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                          : 'bg-slate-500/15 text-slate-400 border border-slate-500/30'
+                      }`}
+                    >
+                      {monetagEnabled ? 'Enabled' : 'Disabled'}
+                    </span>
+                  </div>
+                  <p className="text-xs cv-admin-text-muted mt-1 leading-relaxed">
+                    Loads the fixed Monetag In-Page Push script once on browsing pages. Automatically skipped on Watch pages and Admin CMS to keep video playback and controls clear.
+                  </p>
+                  <div className="flex flex-wrap gap-3 mt-2 text-[11px] font-mono cv-admin-text-muted">
+                    <span>Zone: <span className="cv-admin-text-main font-semibold">{MONETAG_IN_PAGE_PUSH_ZONE}</span></span>
+                    <span className="break-all">Source: <span className="cv-admin-text-main">{MONETAG_IN_PAGE_PUSH_SRC}</span></span>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={monetagEnabled}
+                aria-label="Toggle Monetag In-Page Push ads"
+                disabled={isSavingMonetag}
+                onClick={handleToggleMonetag}
+                className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:opacity-50 ${
+                  monetagEnabled
+                    ? 'bg-[#7C3AED] border-[#A78BFA]/60'
+                    : 'bg-slate-700/60 border-white/15'
+                }`}
+              >
+                <span
+                  className={`inline-block h-6 w-6 transform rounded-full bg-white shadow transition-transform ${
+                    monetagEnabled ? 'translate-x-7' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {monetagError && (
+              <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/35 text-red-300 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{monetagError}</span>
+              </div>
+            )}
+            <p className="text-[11px] cv-admin-text-muted">
+              Note: Custom or arbitrary scripts cannot be entered here. Changes apply to new page loads; turning it off prevents the Monetag tag from loading on future visits.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

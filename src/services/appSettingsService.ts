@@ -20,6 +20,7 @@ export interface AppSettings extends AnnouncementBarSettings {
   downloadAppUrl: string;
   platformName: string;
   hlsEndpoint: string;
+  monetagInPagePushEnabled: boolean;
   updatedAtMs: number;
 }
 
@@ -40,6 +41,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   announcementText: ANNOUNCEMENT_LIMITS.defaultText,
   announcementUrl: '',
   announcementButtonText: ANNOUNCEMENT_LIMITS.defaultButtonText,
+  monetagInPagePushEnabled: false,
   updatedAtMs: 0
 };
 
@@ -132,6 +134,7 @@ function normalizeAppSettings(data: Record<string, unknown> | undefined): AppSet
     announcementText: rawAnnouncementText,
     announcementUrl: isValidAnnouncementUrl(rawAnnouncementUrl) ? rawAnnouncementUrl : '',
     announcementButtonText: rawButtonText,
+    monetagInPagePushEnabled: data.monetagInPagePushEnabled === true,
     updatedAtMs: toMillis(data.updatedAt)
   };
 }
@@ -208,6 +211,7 @@ export async function saveAppSettings(input: {
   announcementText?: string;
   announcementUrl?: string;
   announcementButtonText?: string;
+  monetagInPagePushEnabled?: boolean;
 }): Promise<void> {
   const path = 'appSettings/global';
   const cleanUrl = (input.downloadAppUrl || '').trim().slice(0, 1000);
@@ -241,6 +245,11 @@ export async function saveAppSettings(input: {
       ? input.announcementButtonText.trim().slice(0, ANNOUNCEMENT_LIMITS.buttonTextMaxLength) || ANNOUNCEMENT_LIMITS.defaultButtonText
       : latestCachedSettings.announcementButtonText || ANNOUNCEMENT_LIMITS.defaultButtonText;
 
+  const nextMonetagInPagePushEnabled =
+    typeof input.monetagInPagePushEnabled === 'boolean'
+      ? input.monetagInPagePushEnabled
+      : latestCachedSettings.monetagInPagePushEnabled === true;
+
   const payload = {
     id: 'global',
     downloadAppUrl: cleanUrl,
@@ -250,6 +259,7 @@ export async function saveAppSettings(input: {
     announcementText: nextAnnouncementText,
     announcementUrl: nextAnnouncementUrl,
     announcementButtonText: nextAnnouncementButtonText,
+    monetagInPagePushEnabled: nextMonetagInPagePushEnabled,
     updatedAt: serverTimestamp()
   };
 
@@ -270,5 +280,18 @@ export async function saveAnnouncementSettings(input: AnnouncementBarSettings): 
     announcementText: input.announcementText,
     announcementUrl: input.announcementUrl,
     announcementButtonText: input.announcementButtonText
+  });
+}
+
+export async function saveMonetagSettings(enabled: boolean): Promise<void> {
+  await saveAppSettings({
+    downloadAppUrl: latestCachedSettings.downloadAppUrl,
+    platformName: latestCachedSettings.platformName,
+    hlsEndpoint: latestCachedSettings.hlsEndpoint,
+    announcementEnabled: latestCachedSettings.announcementEnabled,
+    announcementText: latestCachedSettings.announcementText,
+    announcementUrl: latestCachedSettings.announcementUrl,
+    announcementButtonText: latestCachedSettings.announcementButtonText,
+    monetagInPagePushEnabled: Boolean(enabled)
   });
 }

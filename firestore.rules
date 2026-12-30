@@ -989,6 +989,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'downloadAppUrl', 'platformName', 'hlsEndpoint',
           'announcementEnabled', 'announcementText', 'announcementUrl', 'announcementButtonText',
+          'monetagInPagePushEnabled',
           'updatedAt'
         ])
         && data.id == 'global'
@@ -1001,6 +1002,7 @@ service cloud.firestore {
         && (!('announcementText' in data) || (data.announcementText is string && data.announcementText.size() <= 280))
         && (!('announcementUrl' in data) || (data.announcementUrl is string && data.announcementUrl.size() <= 1000 && (data.announcementUrl == '' || data.announcementUrl.matches('^https?://.+') || data.announcementUrl.matches('^/[^/].*') || data.announcementUrl == '/')))
         && (!('announcementButtonText' in data) || (data.announcementButtonText is string && data.announcementButtonText.size() <= 40))
+        && (!('monetagInPagePushEnabled' in data) || data.monetagInPagePushEnabled is bool)
         && data.updatedAt is timestamp;
     }
 
@@ -1017,6 +1019,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'downloadAppUrl', 'platformName', 'hlsEndpoint',
           'announcementEnabled', 'announcementText', 'announcementUrl', 'announcementButtonText',
+          'monetagInPagePushEnabled',
           'updatedAt'
         ]);
       allow delete: if false;

@@ -46,6 +46,7 @@ import { lazyWithRetry } from './utils/lazyWithRetry';
 import { getSafeServiceWorker } from './utils/safeBrowser';
 import { CinverseLogo } from './components/CinverseLogo';
 import { isAfterDarkVerified } from './components/afterdark/AfterDarkAgeGate';
+import { MonetagInPagePush } from './components/MonetagInPagePush';
 
 const AfterDarkView = lazyWithRetry(() =>
   import('./components/afterdark/AfterDarkView').then((m) => ({ default: m.AfterDarkView }))
@@ -1208,6 +1209,12 @@ function MainAppContent() {
       <NotificationPromptCard
         isBlockedByOverlay={
           isWelcomeNoticeOpen || route.kind === 'watch' || Boolean(modalMovie)
+        }
+      />
+
+      <MonetagInPagePush
+        isBlockedRoute={
+          route.kind === 'watch' || route.kind === 'after-dark-watch'
         }
       />
 
