@@ -172,7 +172,7 @@ export const AdminAdsterraSettings: React.FC<AdminAdsterraSettingsProps> = ({
                 Advertisement Management — Adsterra
               </h3>
               <p className="text-xs cv-admin-text-muted">
-                All six Adsterra units are hardcoded safely and default to OFF until you enable and save them.
+                Primary advertising network. All six Adsterra units are enabled by default and can be toggled individually or sitewide.
               </p>
             </div>
           </div>
@@ -189,12 +189,12 @@ export const AdminAdsterraSettings: React.FC<AdminAdsterraSettingsProps> = ({
           </button>
         </div>
 
-        {/* Policy / AdSense Warning Notice */}
+        {/* Excluded Routes Notice */}
         <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3">
           <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
           <div className="text-[11px] leading-relaxed cv-admin-text-muted">
-            <span className="font-bold text-amber-400">Safe rollout notice:</span>{' '}
-            All Adsterra placements remain disabled by default. Because Google AdSense site review is sensitive to overlapping third-party ads, keep Adsterra OFF until you decide to activate selected units. Video player screens (<code className="font-mono">/watch/*</code>, <code className="font-mono">/after-dark/watch/*</code>) and Admin CMS routes are always excluded automatically.
+            <span className="font-bold text-amber-400">Placement policy:</span>{' '}
+            Adsterra is configured as the primary ad network with all six units enabled by default. Video player screens (<code className="font-mono">/watch/*</code>, <code className="font-mono">/after-dark/watch/*</code>) and Admin CMS routes are always excluded automatically. Unfilled or blocked slots collapse cleanly without leaving empty boxes.
           </div>
         </div>
 
@@ -212,7 +212,7 @@ export const AdminAdsterraSettings: React.FC<AdminAdsterraSettingsProps> = ({
                     : 'bg-white/5 cv-admin-text-muted border-white/10'
                 }`}
               >
-                {draft.adsterraEnabled ? `ON · ${activeUnitCount} active` : 'OFF (Default)'}
+                {draft.adsterraEnabled ? `ON · ${activeUnitCount} active` : 'OFF'}
               </span>
               {hasUnsavedChanges && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
@@ -373,11 +373,7 @@ export const AdminAdsterraSettings: React.FC<AdminAdsterraSettingsProps> = ({
           <ShieldCheck className="w-4 h-4 text-emerald-400" />
           <span>Existing Ad &amp; Verification Integrations (Preserved Untouched)</span>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px] cv-admin-text-muted">
-          <div className="p-3 rounded-xl cv-admin-surface border border-white/10">
-            <div className="font-bold cv-admin-text-main">Google AdSense</div>
-            <div className="mt-0.5">Verification script preserved in <code className="font-mono">index.html</code>.</div>
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] cv-admin-text-muted">
           <div className="p-3 rounded-xl cv-admin-surface border border-white/10">
             <div className="font-bold cv-admin-text-main">Monetag Verification</div>
             <div className="mt-0.5">Meta tag preserved in <code className="font-mono">index.html</code>.</div>
