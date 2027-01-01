@@ -29,16 +29,16 @@ export interface AdsterraSettings {
 }
 
 export const DEFAULT_ADSTERRA_SETTINGS: AdsterraSettings = {
-  adsterraEnabled: false,
-  adsterraMobileEnabled: false,
-  adsterraDesktopEnabled: false,
-  adsterraNativeEnabled: false,
-  adsterraBanner320x50: false,
-  adsterraNativeBanner: false,
-  adsterraBanner300x250: false,
-  adsterraBanner468x60: false,
-  adsterraBanner160x600: false,
-  adsterraBanner728x90: false
+  adsterraEnabled: true,
+  adsterraMobileEnabled: true,
+  adsterraDesktopEnabled: true,
+  adsterraNativeEnabled: true,
+  adsterraBanner320x50: true,
+  adsterraNativeBanner: true,
+  adsterraBanner300x250: true,
+  adsterraBanner468x60: true,
+  adsterraBanner160x600: true,
+  adsterraBanner728x90: true
 };
 
 export interface AppSettings extends AnnouncementBarSettings, AdsterraSettings {
@@ -162,16 +162,46 @@ function normalizeAppSettings(data: Record<string, unknown> | undefined): AppSet
     announcementUrl: isValidAnnouncementUrl(rawAnnouncementUrl) ? rawAnnouncementUrl : '',
     announcementButtonText: rawButtonText,
     monetagInPagePushEnabled: data.monetagInPagePushEnabled === true,
-    adsterraEnabled: data.adsterraEnabled === true,
-    adsterraMobileEnabled: data.adsterraMobileEnabled === true,
-    adsterraDesktopEnabled: data.adsterraDesktopEnabled === true,
-    adsterraNativeEnabled: data.adsterraNativeEnabled === true,
-    adsterraBanner320x50: data.adsterraBanner320x50 === true,
-    adsterraNativeBanner: data.adsterraNativeBanner === true,
-    adsterraBanner300x250: data.adsterraBanner300x250 === true,
-    adsterraBanner468x60: data.adsterraBanner468x60 === true,
-    adsterraBanner160x600: data.adsterraBanner160x600 === true,
-    adsterraBanner728x90: data.adsterraBanner728x90 === true,
+    adsterraEnabled:
+      typeof data.adsterraEnabled === 'boolean'
+        ? data.adsterraEnabled
+        : DEFAULT_ADSTERRA_SETTINGS.adsterraEnabled,
+    adsterraMobileEnabled:
+      typeof data.adsterraMobileEnabled === 'boolean'
+        ? data.adsterraMobileEnabled
+        : DEFAULT_ADSTERRA_SETTINGS.adsterraMobileEnabled,
+    adsterraDesktopEnabled:
+      typeof data.adsterraDesktopEnabled === 'boolean'
+        ? data.adsterraDesktopEnabled
+        : DEFAULT_ADSTERRA_SETTINGS.adsterraDesktopEnabled,
+    adsterraNativeEnabled:
+      typeof data.adsterraNativeEnabled === 'boolean'
+        ? data.adsterraNativeEnabled
+        : DEFAULT_ADSTERRA_SETTINGS.adsterraNativeEnabled,
+    adsterraBanner320x50:
+      typeof data.adsterraBanner320x50 === 'boolean'
+        ? data.adsterraBanner320x50
+        : DEFAULT_ADSTERRA_SETTINGS.adsterraBanner320x50,
+    adsterraNativeBanner:
+      typeof data.adsterraNativeBanner === 'boolean'
+        ? data.adsterraNativeBanner
+        : DEFAULT_ADSTERRA_SETTINGS.adsterraNativeBanner,
+    adsterraBanner300x250:
+      typeof data.adsterraBanner300x250 === 'boolean'
+        ? data.adsterraBanner300x250
+        : DEFAULT_ADSTERRA_SETTINGS.adsterraBanner300x250,
+    adsterraBanner468x60:
+      typeof data.adsterraBanner468x60 === 'boolean'
+        ? data.adsterraBanner468x60
+        : DEFAULT_ADSTERRA_SETTINGS.adsterraBanner468x60,
+    adsterraBanner160x600:
+      typeof data.adsterraBanner160x600 === 'boolean'
+        ? data.adsterraBanner160x600
+        : DEFAULT_ADSTERRA_SETTINGS.adsterraBanner160x600,
+    adsterraBanner728x90:
+      typeof data.adsterraBanner728x90 === 'boolean'
+        ? data.adsterraBanner728x90
+        : DEFAULT_ADSTERRA_SETTINGS.adsterraBanner728x90,
     updatedAtMs: toMillis(data.updatedAt)
   };
 }
